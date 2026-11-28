@@ -20,6 +20,7 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 - [Lớp manager](#lớp-manager)
 - [`DefaultAdsManager`](#defaultadsmanager)
 - [Trong Editor](#trong-editor)
+- [Nền tảng khác](#nền-tảng-khác)
 - [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
 - [Consent của SDK](#consent-của-sdk)
 - [Lịch sử thay đổi](#lịch-sử-thay-đổi)
@@ -31,8 +32,8 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của trang cài đặt |
-| `com.riseon.consent` 1.0.2 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
-| `com.riseon.utils` 2.0.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
+| `com.riseon.consent` 2.1.0 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
+| `com.riseon.utils` 2.1.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
 | `com.riseon.serializables` 1.0.6 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
 | `com.cysharp.unitask` 2.5.11 | Tự cài theo `package.json`, từ OpenUPM | Các hàm `async` |
 | `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Màn che và ad mẫu trong Editor, cửa sổ `AdsDebugger` |
@@ -65,7 +66,7 @@ cần dùng:
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "4.0.0"
+    "com.riseon.ads": "4.1.0"
   }
 }
 ```
@@ -416,8 +417,8 @@ tên mediation đang phục vụ, cùng bố cục với ad native của pack Ad
   phải trên.
 - Rewarded và rewarded interstitial: trang app (icon, tên, điểm, thể loại, video,
   nút Install ở đáy) với nhãn "Reward in N seconds" ở góc phải trên; màn dọc thì dải
-  video cao hết phần trang còn trống, chỗ video không phủ là chính hình đó phóng to và
-  tối đi; hết 5 giây nhãn thành
+  video cao hết phần trang còn trống, chỗ video không phủ là bản mờ của video, đồng tâm với video,
+  không tối đi; hết 5 giây nhãn thành
   "Reward granted", end card hiện lên và ad đóng được; đóng là nhận thưởng.
 - App open: thanh trên cùng có icon và tên game, spinner trong 2 giây đầu rồi
   "Continue to app"; bấm thanh để đóng. Dưới thanh là một thẻ bo góc (cùng nội dung
@@ -450,6 +451,19 @@ Mỗi lớp cách lớp dưới 100 (`AdsEditorLayers.Step`), nên canvas của 
 giữa hai lớp, ví dụ trên banner mà dưới collapsible.
 
 Mediation tự vẽ bản xem trước lấy các số này từ `AdsEditorLayers`.
+
+## Nền tảng khác
+
+Trên mọi nền tảng ngoài Android và iOS (WebGL, bản build desktop), SDK của các mediation (AdMob, MAX, LevelPlay) không
+chạy. Game không phải gỡ pack hay bọc code gọi pack bằng `#if` để build cho các nền
+tảng này:
+
+- Lúc chạy, `AdsSdk` ghi một lỗi vào log rồi xong khởi động mà không khởi động mediation
+  nào: `WaitUntilInitializedAsync()` hoàn thành, `IsReady` của mọi format là `false`,
+  các hàm `Show...Async` trả `false` mà không hiện gì (rewarded không thưởng), banner
+  và MRec không hiện.
+- `DefaultAdsManager` chạy như khi không mediation nào có ad: không hiện gì; ad lúc mở
+  game thôi chờ khi game rời scene đầu, game không bị chặn.
 
 ## Hướng dẫn nhanh
 

@@ -7,6 +7,9 @@
 static NSString *const kRANTag = @"NativeAdPool";
 static const NSInteger kRANMaxRetryExponent = 5;
 static const NSTimeInterval kRANRetryBaseDelay = 1.0;
+// Ads in a row that came back fitting no consumer before the pool stops
+// (ran_stall).
+static const NSInteger kRANStallAfterUnfitAds = 5;
 
 NSTimeInterval RANNativeAdPoolBackoffDelay(
         NSInteger streak
@@ -50,6 +53,17 @@ static NSTimeInterval RANNow(void) {
     BOOL _isAdLoading;
     BOOL _retryScheduled;
     NSInteger _noFillStreak;
+    // Ads that keep coming back fitting no consumer mean no place drawing
+    // from the unit can show what it serves - a place too small for every
+    // creative on this screen, or a unit serving video to places under the
+    // 120pt a video needs. Loading on would only spend the unit's requests,
+    // so past a few in a row the pool stops, logs an error and fails its
+    // consumers' load with RANNativeAdPoolStalledError. A place asking at a
+    // size none of its ads was tried at starts it again.
+    NSInteger _unfitStreak;
+    BOOL _stalled;
+    BOOL _videoUnfitReported;
+    NSMutableSet<NSNumber *> *_stalledOnSizes;
     NSTimer *_retryTimer;
     NSTimer *_cacheExpiryTimer;
 }
@@ -136,6 +150,7 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
 
 - (nullable RANNativeAdPoolCachedAd *)takeForSizeKey:(int64_t)sizeKey
                                             consumer:(id<RANNativeAdPoolConsumer>)consumer {
+    [self ran_resumeForSizeKey:sizeKey];
     [self ran_removeExpiredAds];
     for (RANNativeAdPoolCachedAd *candidate in _cachedAds) {
         if (![RANNativeAdPool ran_cached:candidate fits:sizeKey]) continue;
@@ -177,6 +192,7 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
     [self ran_scheduleCacheExpiry];
     if (unfitSizeKey != kRANNativeAdPoolAnySize) {
         NSLog(@"%@: Took back an ad unfit for size %lld: %@", kRANTag, (long long)unfitSizeKey, [self describe]);
+        if ([self ran_fitsNoConsumer:returned]) [self ran_noteUnfitAd:returned];
     }
     // The others hear of it on the next turn, after the one giving it back
     // is done.
@@ -193,8 +209,63 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
     [self ran_forgetAd:ad];
 }
 
+- (void)noteDisplayed {
+    _unfitStreak = 0;
+}
+
+- (void)ran_noteUnfitAd:(RANNativeAdPoolCachedAd *)cached {
+    if (cached.ad.mediaContent.hasVideoContent && !_videoUnfitReported) {
+        _videoUnfitReported = YES;
+        NSLog(@"%@: ERROR Ad unit %@ serves video, but no place drawing from"
+               " it holds the 120pt MediaView a video needs: set the unit's"
+               " Media type to Image in AdMob, or give a place that room. %@"
+              , kRANTag, _adUnitID, [self describe]);
+    }
+    if (++_unfitStreak >= kRANStallAfterUnfitAds && !_stalled) [self ran_stall];
+}
+
+- (void)ran_stall {
+    _stalled = YES;
+    _stalledOnSizes = [NSMutableSet set];
+    for (RANNativeAdPoolCachedAd *cached in _cachedAds) {
+        [_stalledOnSizes unionSet:cached.unfitSizes];
+    }
+    [_retryTimer invalidate];
+    _retryTimer = nil;
+    _retryScheduled = NO;
+    NSString *message = [NSString stringWithFormat:
+            @"Native pool stopped loading: the last %ld ads of ad unit %@ fit"
+             " no place drawing from it, at sizes %@. It starts again when a"
+             " place asks at another size. %@"
+          , (long)_unfitStreak
+          , _adUnitID
+          , [_stalledOnSizes.allObjects componentsJoinedByString:@", "]
+          , [self describe]];
+    NSLog(@"%@: ERROR %@", kRANTag, message);
+    [self ran_notifyLoadCompletedWithCode:RANNativeAdPoolStalledError
+                                  message:message
+                               retryDelay:kRANNativeAdPoolNoRetryScheduled];
+}
+
+- (void)ran_resumeForSizeKey:(int64_t)sizeKey {
+    if (!_stalled
+            || sizeKey == kRANNativeAdPoolAnySize
+            || [_stalledOnSizes containsObject:@(sizeKey)]) {
+        return;
+    }
+
+    _stalled = NO;
+    _unfitStreak = 0;
+    _stalledOnSizes = nil;
+    NSLog(@"%@: Native pool loading again for size %lld: %@"
+          , kRANTag, (long long)sizeKey, [self describe]);
+    [self ran_startLoad];
+}
+
 - (void)requestForSizeKey:(int64_t)sizeKey {
     if (_released) return;
+    [self ran_resumeForSizeKey:sizeKey];
+    if (_stalled) return;
     if ((NSInteger)_cachedAds.count >= [self ran_capacity]) {
         [self ran_dropUnfitAdForSizeKey:sizeKey];
     }
@@ -254,6 +325,7 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
 - (BOOL)ran_startLoad {
     UIViewController *host = [RANBaseAd unityViewController];
     if (_released
+            || _stalled
             || _isAdLoading
             || _retryScheduled
             || ![self ran_hasFreeSeat]
@@ -383,7 +455,7 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
 
 - (void)ran_handleRetry {
     _retryScheduled = NO;
-    if (_released) return;
+    if (_released || _stalled) return;
 
     [self ran_notifyPoolChanged];
     if ([self ran_startLoad]) return;
@@ -442,12 +514,13 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
 }
 
 - (NSString *)describe {
-    return [NSString stringWithFormat:@"unit=%@ muted=%d cache %lu/%ld consumers=%lu"
+    return [NSString stringWithFormat:@"unit=%@ muted=%d cache %lu/%ld consumers=%lu%@"
           , _adUnitID
           , _startMuted
           , (unsigned long)_cachedAds.count
           , (long)[self ran_capacity]
-          , (unsigned long)_consumers.allObjects.count];
+          , (unsigned long)_consumers.allObjects.count
+          , _stalled ? @" stalled" : @""];
 }
 
 @end

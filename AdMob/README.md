@@ -51,7 +51,7 @@ package:
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob": "1.2.0"
+    "com.riseon.ads.admob": "1.2.1"
   }
 }
 ```

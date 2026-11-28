@@ -6,6 +6,13 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob` được ghi ở đâ
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-11-29
+
+### Đổi
+
+- Phụ thuộc `com.riseon.ads.admob.native` 3.1.0: chữ của ô hình chữ nhật hiện đủ,
+  icon đứng thay ảnh khi ad không có ảnh vừa chỗ. Xem CHANGELOG của gói đó.
+
 ## [1.2.0] - 2026-11-27
 
 Cần `com.riseon.ads` 4.0.0: adapter bản này không chạy với Core 3.0.0.

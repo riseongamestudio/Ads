@@ -4,6 +4,7 @@ static NSString *const kRANTag = @"RectAd";
 
 static const CGFloat kRANMinNativeAdSize = 32; // dp read as pt
 static const NSInteger kRANMediaExpansionIterations = 14;
+static const NSInteger kRANSideIconFitIterations = 6;
 static const NSInteger kRANMaxExpandedMediaPlans = 8;
 // Size is what a player sees, so it is scored as drawn: the headline by the
 // size it ends up at, the media by the share of the cell it visibly takes.
@@ -56,17 +57,18 @@ CGFloat RANClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
 
 - (instancetype)init {
     self = [super init];
-    if (self != nil) _textScale = 1;
+    if (self != nil) {
+        _textScale = 1;
+        _headlineNudge = 1;
+        _bodyNudge = 1;
+        _advertiserNudge = 1;
+    }
     return self;
 }
 
 @end
 
 NSString *RANRectAdTemplateName(RANRectAdTemplate layoutTemplate) {
-    if (layoutTemplate == RANRectAdTemplateCompactRow) return @"COMPACT_ROW";
-    if (layoutTemplate == RANRectAdTemplateCompactColumn) {
-        return @"COMPACT_COLUMN";
-    }
     if (layoutTemplate == RANRectAdTemplateMediaLeft) return @"MEDIA_LEFT";
     if (layoutTemplate == RANRectAdTemplateMediaTop) return @"MEDIA_TOP";
     if (layoutTemplate == RANRectAdTemplateMediaBackground) {
@@ -83,6 +85,7 @@ NSString *RANRectAdTierName(RANRectAdTier tier) {
 
 NSString *RANRectAdMediaName(RANRectAdLayoutPlan *plan) {
     if (!plan.showMedia) return @"NONE";
+    if (plan.iconMedia) return @"ICON";
     return plan.renderVideo ? @"VIDEO" : @"IMAGE";
 }
 
@@ -112,6 +115,7 @@ NSString *RANRectAdDescribePlan(RANRectAdLayoutPlan *plan) {
 @property (nonatomic) BOOL showAdvertiser;
 @property (nonatomic) BOOL showRating;
 @property (nonatomic) BOOL showIcon;
+@property (nonatomic) BOOL callToActionBelow;
 @end
 
 @implementation RANCachedProbeLayout
@@ -193,34 +197,43 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                                width:(CGFloat)width
                               height:(CGFloat)height {
     RANRectAdAssetViews *views = probeLayout.views;
-    [self ran_nudgeTextWhole:plan.marqueeHeadline ? nil : views.headline
-                    inProbe:probeLayout.root
-                      width:width
-                     height:height];
-    [self ran_nudgeTextWhole:plan.marqueeSecondary ? nil : views.body
-                    inProbe:probeLayout.root
-                      width:width
-                     height:height];
-    [self ran_nudgeTextWhole:plan.marqueeSecondary ? nil : views.advertiser
-                    inProbe:probeLayout.root
-                      width:width
-                     height:height];
+    plan.headlineNudge =
+            [self ran_nudgeTextWhole:plan.marqueeHeadline ? nil : views.headline
+                             minimum:kRANHeadlineMinSize
+                             inProbe:probeLayout.root
+                               width:width
+                              height:height];
+    plan.bodyNudge =
+            [self ran_nudgeTextWhole:plan.marqueeSecondary ? nil : views.body
+                             minimum:kRANSecondaryMinSize
+                             inProbe:probeLayout.root
+                               width:width
+                              height:height];
+    plan.advertiserNudge =
+            [self ran_nudgeTextWhole:plan.marqueeSecondary ? nil : views.advertiser
+                             minimum:kRANSecondaryMinSize
+                             inProbe:probeLayout.root
+                               width:width
+                              height:height];
 }
 
-- (void)ran_nudgeTextWhole:(RANAdTextLabel *)text
-                  inProbe:(UIView *)probeRoot
-                    width:(CGFloat)width
-                   height:(CGFloat)height {
-    if (text == nil || text.hidden) return;
+// The size the text ends at, as a share of the size it started at.
+- (CGFloat)ran_nudgeTextWhole:(RANAdTextLabel *)text
+                     minimum:(CGFloat)minimum
+                     inProbe:(UIView *)probeRoot
+                       width:(CGFloat)width
+                      height:(CGFloat)height {
+    if (text == nil || text.hidden) return 1;
 
-    CGFloat floorSize = text.font.pointSize * kRANNudgeTextFloor;
+    CGFloat start = text.font.pointSize;
+    CGFloat floorSize = MAX(text.font.pointSize * kRANNudgeTextFloor, minimum);
     for (NSInteger step = 0; step < kRANNudgeTextMaxSteps; ++step) {
         CGFloat labelWidth = text.frame.size.width;
         if (labelWidth <= 0) labelWidth = text.ran_measuredSize.width;
-        if ([text ran_showsEntireTextForWidth:labelWidth]) return;
+        if ([text ran_showsEntireTextForWidth:labelWidth]) break;
 
         CGFloat next = text.font.pointSize * kRANNudgeTextStep;
-        if (next < floorSize) return;
+        if (next < floorSize) break;
 
         text.font = [text.font fontWithSize:next];
         [probeRoot ran_measureWithWidthSpec:
@@ -229,6 +242,7 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                         RANMeasureSpecMake(RANMeasureSpecExactly, height)];
         [probeRoot ran_layoutWithFrame:CGRectMake(0, 0, width, height)];
     }
+    return text.font.pointSize / start;
 }
 
 - (void)ran_recordRejectionForTemplate:(RANRectAdTemplate)layoutTemplate
@@ -256,7 +270,7 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
 
 - (NSString *)describeLastRejections {
     NSMutableArray<NSString *> *parts = [NSMutableArray array];
-    for (NSInteger layoutTemplate = RANRectAdTemplateCompactRow;
+    for (NSInteger layoutTemplate = RANRectAdTemplateMediaLeft;
          layoutTemplate <= RANRectAdTemplateMediaRight;
          ++layoutTemplate) {
         NSString *reason = _rejectionReasons[@(layoutTemplate)];
@@ -289,15 +303,73 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
         return plans;
     }
 
-    NSMutableArray<RANRectAdLayoutPlan *> *generalVariants =
-            [NSMutableArray array];
-    NSMutableArray<RANRectAdLayoutPlan *> *videoVariants =
-            [NSMutableArray array];
+    CGFloat width = MAX(1, MIN(screenWidth, desiredWidth));
+    // Video takes a video layout or none: Google serves video only into a
+    // media view of 120pt or more, and the validator flags any smaller one,
+    // or none, once the bound ad carries video. A rect that cannot host one
+    // fails the layout, and the pool offers the ad to its other places
+    // (RANNativeAdPool). A picture takes its own layouts; only when none of
+    // them fits does the icon stand in for it, in the same layouts. A
+    // creative with no picture starts there.
+    NSMutableArray<RANRectAdLayoutPlan *> *variants = [NSMutableArray array];
+    if (hasVideo) {
+        [self ran_collectVariants:variants
+                            video:YES
+                        iconMedia:NO
+                            width:width
+                    desiredHeight:desiredHeight
+                      screenWidth:screenWidth
+                     screenHeight:screenHeight];
+    } else {
+        if (hasMainImage) {
+            [self ran_collectVariants:variants
+                                video:NO
+                            iconMedia:NO
+                                width:width
+                        desiredHeight:desiredHeight
+                          screenWidth:screenWidth
+                         screenHeight:screenHeight];
+        }
+        if (variants.count == 0 && [_viewFactory hasRenderableIcon]) {
+            [self ran_collectVariants:variants
+                                video:NO
+                            iconMedia:YES
+                                width:width
+                        desiredHeight:desiredHeight
+                          screenWidth:screenWidth
+                         screenHeight:screenHeight];
+        } else if (variants.count == 0) {
+            for (NSInteger layoutTemplate = RANRectAdTemplateMediaLeft;
+                 layoutTemplate <= RANRectAdTemplateMediaRight;
+                 ++layoutTemplate) {
+                [self ran_recordRejectionForTemplate:(RANRectAdTemplate)layoutTemplate
+                                               tier:RANRectAdTierCompact
+                                             reason:@"no picture and no icon "
+                                                     "for the media slot"];
+            }
+        }
+    }
+
+    [plans addObjectsFromArray:variants];
+    [self ran_finalizePlanList:plans];
+
+    [self clear];
+    return plans;
+}
+
+// Every variant of one kind of media: each optional asset on or off, at
+// every tier, the best of each kept.
+- (void)ran_collectVariants:(NSMutableArray<RANRectAdLayoutPlan *> *)variants
+                      video:(BOOL)video
+                  iconMedia:(BOOL)iconMedia
+                      width:(CGFloat)width
+              desiredHeight:(CGFloat)desiredHeight
+                screenWidth:(CGFloat)screenWidth
+               screenHeight:(CGFloat)screenHeight {
     BOOL hasBody = _nativeAd.body.length > 0;
     BOOL hasAdvertiser = _nativeAd.advertiser.length > 0;
     BOOL hasRating = [_viewFactory hasValidStarRating];
     BOOL hasIcon = [_viewFactory hasRenderableIcon];
-    CGFloat width = MAX(1, MIN(screenWidth, desiredWidth));
     for (NSInteger tier = RANRectAdTierCompact;
          tier <= RANRectAdTierRoomy;
          ++tier) {
@@ -316,62 +388,53 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                 continue;
             }
 
-            if (hasVideo) {
-                [self ran_updateVariantBest:videoVariants
-                                 candidate:[self ran_evaluatePlanForTemplate:RANRectAdTemplateMediaLeft
-                                        tier:(RANRectAdTier)tier
-                                   showMedia:YES
-                                 renderVideo:YES
-                                    showBody:showBody
-                              showAdvertiser:showAdvertiser
-                                  showRating:showRating
-                                    showIcon:showIcon
-                              candidateWidth:width
-                               desiredHeight:desiredHeight
-                                 screenWidth:screenWidth
-                                screenHeight:screenHeight]];
-                // Video never serves as a background: a veil over a playing
-                // video is a viewability problem, not a layout. The
-                // background template is images only.
-                // A video creative has no way down from a video plan: Google
-                // serves video only into a MediaView of 120pt or more, and
-                // the validator flags any smaller one, or none, once the
-                // bound ad carries video. A rect that cannot host one fails
-                // the layout, and the slot fetches another creative at once.
-                continue;
-            }
-
-            for (NSInteger compactTemplate = RANRectAdTemplateCompactRow;
-                 compactTemplate <= RANRectAdTemplateCompactColumn;
-                 ++compactTemplate) {
-                [self ran_updateVariantBest:generalVariants
-                                 candidate:[self ran_evaluatePlanForTemplate:(RANRectAdTemplate)compactTemplate
-                                        tier:(RANRectAdTier)tier
-                                   showMedia:NO
-                                 renderVideo:NO
-                                    showBody:showBody
-                              showAdvertiser:showAdvertiser
-                                  showRating:showRating
-                                    showIcon:showIcon
-                              candidateWidth:width
-                               desiredHeight:desiredHeight
-                                 screenWidth:screenWidth
-                                screenHeight:screenHeight]];
-            }
-
-            if (hasMainImage) {
-                for (NSInteger mediaTemplate = RANRectAdTemplateMediaLeft;
-                     mediaTemplate <= RANRectAdTemplateMediaRight;
-                     ++mediaTemplate) {
-                    [self ran_updateVariantBest:generalVariants
-                                     candidate:[self ran_evaluatePlanForTemplate:(RANRectAdTemplate)mediaTemplate
+            // Video never serves as a background: a veil over a playing
+            // video is a viewability problem, not a layout.
+            if (video) {
+                for (int below = 0; below < 2; ++below) {
+                    [self ran_updateVariantBest:variants
+                                     candidate:[self ran_evaluatePlanForTemplate:RANRectAdTemplateMediaLeft
                                             tier:(RANRectAdTier)tier
                                        showMedia:YES
-                                     renderVideo:NO
+                                     renderVideo:YES
+                                       iconMedia:NO
                                         showBody:showBody
                                   showAdvertiser:showAdvertiser
                                       showRating:showRating
                                         showIcon:showIcon
+                               callToActionBelow:below == 1
+                                  candidateWidth:width
+                                   desiredHeight:desiredHeight
+                                     screenWidth:screenWidth
+                                    screenHeight:screenHeight]];
+                }
+                continue;
+            }
+            for (NSInteger mediaTemplate = RANRectAdTemplateMediaLeft;
+                 mediaTemplate <= RANRectAdTemplateMediaRight;
+                 ++mediaTemplate) {
+                // The icon never serves as one either: veiled under the text
+                // it shows nothing the text's own icon does not.
+                if (iconMedia
+                        && mediaTemplate == RANRectAdTemplateMediaBackground) {
+                    continue;
+                }
+                // Standing in as the picture, the icon is shown once: a
+                // second copy beside the headline repeats it.
+                if (iconMedia && showIcon) continue;
+                int ways = RANRectAdTemplateIsMediaSide((RANRectAdTemplate)mediaTemplate) ? 2 : 1;
+                for (int below = 0; below < ways; ++below) {
+                    [self ran_updateVariantBest:variants
+                                     candidate:[self ran_evaluatePlanForTemplate:(RANRectAdTemplate)mediaTemplate
+                                            tier:(RANRectAdTier)tier
+                                       showMedia:YES
+                                     renderVideo:NO
+                                       iconMedia:iconMedia
+                                        showBody:showBody
+                                  showAdvertiser:showAdvertiser
+                                      showRating:showRating
+                                        showIcon:showIcon
+                               callToActionBelow:below == 1
                                   candidateWidth:width
                                    desiredHeight:desiredHeight
                                      screenWidth:screenWidth
@@ -380,14 +443,6 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
             }
         }
     }
-
-    NSMutableArray<RANRectAdLayoutPlan *> *primaryVariants =
-            hasVideo ? videoVariants : generalVariants;
-    [plans addObjectsFromArray:primaryVariants];
-    [self ran_finalizePlanList:plans];
-
-    [self clear];
-    return plans;
 }
 
 - (void)ran_finalizePlanList:(NSMutableArray<RANRectAdLayoutPlan *> *)plans {
@@ -400,11 +455,19 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
     }];
     [self ran_pruneDominatedPlans:plans];
     NSInteger expandedMediaPlans = 0;
-    for (NSUInteger index = 0;
-         index < plans.count && expandedMediaPlans < kRANMaxExpandedMediaPlans;
-         ++index) {
+    // The best of each arrangement grows whatever its rank: a picture beside
+    // the text starts at its floor and ranks low until grown.
+    NSMutableSet<NSNumber *> *grownFamilies = [NSMutableSet set];
+    for (NSUInteger index = 0; index < plans.count; ++index) {
         RANRectAdLayoutPlan *plan = plans[index];
         if (!plan.showMedia) continue;
+
+        NSNumber *family = @(2 * plan.layoutTemplate + (plan.callToActionBelow ? 1 : 0));
+        BOOL firstOfFamily = ![grownFamilies containsObject:family];
+        [grownFamilies addObject:family];
+        if (!firstOfFamily && expandedMediaPlans >= kRANMaxExpandedMediaPlans) {
+            continue;
+        }
         [self ran_expandMediaWithinPlan:plan];
         ++expandedMediaPlans;
     }
@@ -426,7 +489,9 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
             if (kept.layoutTemplate != plan.layoutTemplate
                     || kept.tier != plan.tier
                     || kept.showMedia != plan.showMedia
-                    || kept.renderVideo != plan.renderVideo) {
+                    || kept.renderVideo != plan.renderVideo
+                    || kept.iconMedia != plan.iconMedia
+                    || kept.callToActionBelow != plan.callToActionBelow) {
                 continue;
             }
             hasFamily = YES;
@@ -455,10 +520,12 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                 && current.tier == candidate.tier
                 && current.showMedia == candidate.showMedia
                 && current.renderVideo == candidate.renderVideo
+                && current.iconMedia == candidate.iconMedia
                 && current.showBody == candidate.showBody
                 && current.showAdvertiser == candidate.showAdvertiser
                 && current.showRating == candidate.showRating
-                && current.showIcon == candidate.showIcon) {
+                && current.showIcon == candidate.showIcon
+                && current.callToActionBelow == candidate.callToActionBelow) {
             if (candidate.score < current.score) {
                 variants[index] = candidate;
             }
@@ -475,10 +542,12 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                 && probe.tier == plan.tier
                 && probe.showMedia == plan.showMedia
                 && probe.renderVideo == plan.renderVideo
+                && probe.iconMedia == plan.iconMedia
                 && cached.showBody == plan.showBody
                 && cached.showAdvertiser == plan.showAdvertiser
                 && cached.showRating == plan.showRating
-                && cached.showIcon == plan.showIcon) {
+                && cached.showIcon == plan.showIcon
+                && cached.callToActionBelow == plan.callToActionBelow) {
             return probe;
         }
     }
@@ -490,6 +559,7 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
     cached.showAdvertiser = plan.showAdvertiser;
     cached.showRating = plan.showRating;
     cached.showIcon = plan.showIcon;
+    cached.callToActionBelow = plan.callToActionBelow;
     [_probeLayouts addObject:cached];
     return probe;
 }
@@ -505,20 +575,21 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                                               tier:(RANRectAdTier)tier
                                          showMedia:(BOOL)showMedia
                                        renderVideo:(BOOL)renderVideo
+                                         iconMedia:(BOOL)iconMedia
                                           showBody:(BOOL)showBody
                                     showAdvertiser:(BOOL)showAdvertiser
                                         showRating:(BOOL)showRating
                                           showIcon:(BOOL)showIcon
+                                 callToActionBelow:(BOOL)callToActionBelow
                                     candidateWidth:(CGFloat)candidateWidth
                                      desiredHeight:(CGFloat)desiredHeight
                                        screenWidth:(CGFloat)screenWidth
                                       screenHeight:(CGFloat)screenHeight {
-    CGFloat minWidth = [_viewFactory minimumWidthForTier:tier];
-    BOOL compactWithoutMedia = !renderVideo
-            && !showMedia
-            && (layoutTemplate == RANRectAdTemplateCompactRow
-                    || layoutTemplate == RANRectAdTemplateCompactColumn);
-    if (!compactWithoutMedia && candidateWidth < minWidth) {
+    CGFloat minWidth = [_viewFactory
+            minimumWidthForTier:tier
+                     mediaFloor:[_viewFactory mediaFloorForIconMedia:iconMedia
+                                                            template:layoutTemplate]];
+    if (candidateWidth < minWidth) {
         [self ran_recordRejectionForTemplate:layoutTemplate
                                        tier:tier
                                      reason:[NSString stringWithFormat:
@@ -541,9 +612,12 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
     plan.tier = tier;
     plan.showMedia = showMedia;
     plan.renderVideo = renderVideo;
+    plan.iconMedia = iconMedia;
     plan.showBody = showBody && _nativeAd.body.length > 0;
     plan.showAdvertiser = showAdvertiser && _nativeAd.advertiser.length > 0;
     plan.showIcon = showIcon;
+    plan.callToActionBelow =
+            callToActionBelow && RANRectAdTemplateIsMediaSide(layoutTemplate);
     plan.showRating = showRating && [_viewFactory hasValidStarRating];
     if (renderVideo) {
         plan.showBody = NO;
@@ -571,6 +645,9 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
         plan.marqueeHeadline = textMode == RANTextModeAllMarquee;
         plan.marqueeSecondary = textMode != RANTextModeWrapped;
         plan.textScale = kRANTextLadderScales[rung];
+        plan.headlineNudge = 1;
+        plan.bodyNudge = 1;
+        plan.advertiserNudge = 1;
         plan.mediaWidth = baseMediaWidth;
         plan.mediaHeight = baseMediaHeight;
 
@@ -614,6 +691,16 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                                                  plan:plan
                                            logFailure:NO]) {
             NSString *validationReason = _validator.lastFailureReason;
+            CGFloat sideNaturalHeight =
+                    [self ran_fitSideIconToTextForPlan:plan
+                                                 probe:probeLayout
+                                                 width:plan.width
+                                         desiredHeight:desiredHeight];
+            if (sideNaturalHeight >= 0) {
+                naturalContentHeight = sideNaturalHeight;
+                fitted = YES;
+                break;
+            }
             lastFailure = [NSString stringWithFormat:@"%@ at text x%g"
                   , validationReason ?: @"asset geometry rejected"
                   , plan.textScale];
@@ -682,6 +769,95 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
     return plan;
 }
 
+// Beside the text the icon standing in for the picture gives way to it: text
+// that is not whole beside the icon at its starting size gets the width of
+// the largest icon, down to the icon's floor, it is whole beside, before the
+// rung gives up. The natural height at that icon, or -1 when not even the
+// floor leaves the text whole.
+- (CGFloat)ran_fitSideIconToTextForPlan:(RANRectAdLayoutPlan *)plan
+                                  probe:(RANRectAdProbeLayout *)probeLayout
+                                  width:(CGFloat)width
+                          desiredHeight:(CGFloat)desiredHeight {
+    if (!RANRectAdTemplateIsMediaSide(plan.layoutTemplate)
+            || !plan.iconMedia
+            || plan.mediaWidth <= 0
+            || plan.mediaHeight <= 0) {
+        return -1;
+    }
+
+    CGFloat floorSize = [_viewFactory mediaFloorForIconMedia:YES
+                                                    template:plan.layoutTemplate];
+    CGFloat startHeight = plan.mediaHeight;
+    if (startHeight <= floorSize) return -1;
+
+    CGFloat aspect = plan.mediaWidth / plan.mediaHeight;
+    if ([self ran_trySideIconHeight:floorSize aspect:aspect plan:plan
+                              probe:probeLayout width:width
+                      desiredHeight:desiredHeight] < 0) {
+        return -1;
+    }
+    CGFloat best = floorSize;
+    CGFloat low = floorSize + 1;
+    CGFloat high = startHeight - 1;
+    for (NSInteger iteration = 0;
+         iteration < kRANSideIconFitIterations && low <= high;
+         ++iteration) {
+        CGFloat middle = floor((low + high) / 2);
+        if ([self ran_trySideIconHeight:middle aspect:aspect plan:plan
+                                  probe:probeLayout width:width
+                          desiredHeight:desiredHeight] >= 0) {
+            best = middle;
+            low = middle + 1;
+        } else {
+            high = middle - 1;
+        }
+    }
+    // The probe and the plan's nudges left as the size chosen has them.
+    return [self ran_trySideIconHeight:best aspect:aspect plan:plan
+                                 probe:probeLayout width:width
+                         desiredHeight:desiredHeight];
+}
+
+// The natural height with the icon this tall, or -1 when the text beside it
+// is not whole.
+- (CGFloat)ran_trySideIconHeight:(CGFloat)height
+                          aspect:(CGFloat)aspect
+                            plan:(RANRectAdLayoutPlan *)plan
+                           probe:(RANRectAdProbeLayout *)probeLayout
+                           width:(CGFloat)width
+                   desiredHeight:(CGFloat)desiredHeight {
+    plan.mediaHeight = height;
+    plan.mediaWidth = MAX(1, ceil(height * aspect));
+    plan.headlineNudge = 1;
+    plan.bodyNudge = 1;
+    plan.advertiserNudge = 1;
+    [_viewFactory configureProbeLayout:probeLayout forPlan:plan];
+    [_viewFactory dodgeAdChoicesMarkInProbe:probeLayout
+                                       plan:plan
+                                      width:width
+                                     height:desiredHeight];
+    UIView *root = probeLayout.root;
+    CGFloat naturalHeight = [self ran_measureNaturalContentHeight:root
+                                                           width:width];
+    if (naturalHeight > desiredHeight) return -1;
+
+    [root ran_measureWithWidthSpec:
+                  RANMeasureSpecMake(RANMeasureSpecExactly, width)
+                       heightSpec:
+                  RANMeasureSpecMake(RANMeasureSpecExactly, desiredHeight)];
+    [root ran_layoutWithFrame:CGRectMake(0, 0, width, desiredHeight)];
+    [self ran_nudgeCutTextsWholeInProbe:probeLayout
+                                  plan:plan
+                                 width:width
+                                height:desiredHeight];
+    return [_validator validateAssetGeometryForRoot:root
+                                              views:probeLayout.views
+                                               plan:plan
+                                         logFailure:NO]
+            ? naturalHeight
+            : -1;
+}
+
 // A still image gives up size before the plan gives up the image: on top it
 // frees height for the text below, beside the text it fits a cell shorter
 // than the tier's media size. Never under the media floor.
@@ -701,9 +877,11 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
 
     CGFloat originalMediaWidth = plan.mediaWidth;
     CGFloat originalMediaHeight = plan.mediaHeight;
-    // The validator holds any MediaView to the media policy floor, so
-    // shrinking below it manufactures plans that can never validate.
-    CGFloat minimumMediaSide = [_viewFactory mediaPolicyFloor];
+    // The validator holds the slot to its floor, so shrinking below it
+    // manufactures plans that can never validate.
+    CGFloat minimumMediaSide =
+            [_viewFactory mediaFloorForIconMedia:plan.iconMedia
+                                        template:plan.layoutTemplate];
     CGFloat minimumScale = MAX(
             minimumMediaSide / originalMediaWidth
           , minimumMediaSide / originalMediaHeight);
@@ -886,12 +1064,13 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
         return NO;
     }
 
-    CGFloat aspect = [self ran_mediaAspectRatioForVideo:plan.renderVideo];
+    CGFloat aspect = [self ran_mediaAspectRatioForPlan:plan];
     if (plan.layoutTemplate == RANRectAdTemplateMediaBackground) {
-        // Both dimensions carry the registered MediaView, the cell less its
-        // corner clearance, so both are held to the media minimum - video's
-        // floor for a video creative, the far lower image floor otherwise.
-        CGFloat minSide = [_viewFactory mediaPolicyFloor];
+        // Both dimensions carry the slot, the cell less its corner
+        // clearance, so both are held to the slot's floor.
+        CGFloat minSide =
+                [_viewFactory mediaFloorForIconMedia:plan.iconMedia
+                                            template:plan.layoutTemplate];
         CGFloat mediaHeight = [self ran_contentHeightForPlan:plan];
         if (contentWidth < minSide || mediaHeight < minSide) {
             [self ran_recordRejectionForTemplate:plan.layoutTemplate
@@ -912,7 +1091,26 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
         return YES;
     }
 
+    // The icon standing in for the picture starts as large as the plan
+    // leaves it, up to the picture's 120pt: as tall as the height left once
+    // the button's row is off when the button sits under it, and as wide as
+    // the width left beside the text's narrowest column. A picture's 120pt
+    // often does not fit, and at its own floor the icon, kept off the curve
+    // inside its slot, would fall under it. The expansion grows it on.
     CGFloat height = [_viewFactory mediaSizeForTier:plan.tier];
+    if (plan.iconMedia) {
+        CGFloat room = [self ran_contentHeightForPlan:plan];
+        if (plan.callToActionBelow) {
+            room -= [_viewFactory callToActionHeightForPlan:plan]
+                    + [_viewFactory gapForTier:plan.tier];
+        }
+        CGFloat across = floor((contentWidth
+                                - [_viewFactory gapForTier:plan.tier]
+                                - [self ran_requiredTextSlotWidthForPlan:plan])
+                               / aspect);
+        height = MAX([_viewFactory mediaFloorForIconMedia:YES template:plan.layoutTemplate]
+                   , MIN(height, MIN(room, across)));
+    }
     CGFloat width;
     if (plan.renderVideo) {
         CGFloat maximumMediaWidth = contentWidth
@@ -972,8 +1170,19 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
     return CGSizeMake(width, height);
 }
 
-- (CGFloat)ran_mediaAspectRatioForVideo:(BOOL)renderVideo {
-    if (renderVideo) {
+- (CGFloat)ran_mediaAspectRatioForPlan:(RANRectAdLayoutPlan *)plan {
+    // The icon standing in for the picture is sized, scored and weighed
+    // against the text by its own shape: a band wider than the icon is room
+    // it never shows anything in.
+    if (plan.iconMedia) {
+        CGSize icon = _nativeAd.icon.image.size;
+        return icon.width > 0 && icon.height > 0
+                ? RANClamp(icon.width / icon.height
+                         , kRANMinMediaAspectRatio
+                         , kRANMaxMediaAspectRatio)
+                : 1;
+    }
+    if (plan.renderVideo) {
         GADMediaContent *content = _nativeAd.mediaContent;
         if (content != nil && content.aspectRatio > 0) {
             return RANClamp(

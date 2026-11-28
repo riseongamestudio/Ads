@@ -181,6 +181,25 @@ final class RectAdLayoutValidator {
                         logFailure
                       , "fitted video is below the 120dp/256px minimum");
             }
+        } else if (plan.iconMedia) {
+            // The icon standing in for the picture: no MediaView, which the
+            // policy allows, so only its own floor holds - on the icon as
+            // drawn, not the slot it is fitted into.
+            int floor = Math.max(
+                    MIN_VISIBLE_ASSET_SIZE_PX
+                  , viewFactory.MediaFloorPx(true, plan.template));
+            if (!AddValidatedAsset(
+                    root
+                  , views.media instanceof IconMediaView
+                            ? ((IconMediaView) views.media).icon
+                            : views.media
+                  , "icon media"
+                  , floor
+                  , floor
+                  , visibleAssets
+                  , logFailure)) {
+                return false;
+            }
         } else if (plan.showMedia
                 && !AddValidatedAsset(
                         root

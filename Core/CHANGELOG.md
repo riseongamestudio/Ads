@@ -6,6 +6,25 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-11-29
+
+### Thêm
+
+- WebGL và bản build desktop: game build được mà không phải gỡ pack. Trên nền tảng ngoài
+  Android và iOS, `AdsSdk` ghi một lỗi lúc khởi động rồi xong khởi động mà không khởi
+  động mediation nào, nên không hiện ad nào. Xem mục Nền tảng khác của README.
+
+### Đổi
+
+- Phụ thuộc `com.riseon.consent` 2.1.0, bản build được cho WebGL. Consent 2.0.0 là bản
+  major: game đang dùng Consent 1.x cần xem CHANGELOG của gói đó.
+- Ad giả trong Editor: badge "Ad" và AdChoices bo cả 4 góc như nhau, trên mọi build
+  target và mọi format.
+- Ad giả toàn màn hình: ảnh đứng trên bản mờ của chính nó ở mọi cỡ màn hình, như trên
+  máy; bản mờ không bị làm tối và đồng tâm với ảnh.
+- Ad giả rewarded: end card hiện trên bản mờ của trang app dưới một lớp tối.
+- Ad giả app open: thanh trên cùng chạy tới mép màn hình.
+
 ## [4.0.0] - 2026-11-27
 
 Bản lớn: màu của ad không còn là setting, cách đóng ad native đi theo từng lần hiện,

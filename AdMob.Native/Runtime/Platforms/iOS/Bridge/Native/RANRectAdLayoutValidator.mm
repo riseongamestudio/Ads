@@ -1,4 +1,5 @@
 #import "RANRectAdLayoutValidator.h"
+#import "RANBaseAd.h"
 
 static NSString *const kRANTag = @"RectAd";
 
@@ -308,6 +309,26 @@ static const int64_t kRANGeometryHashPrime = 1099511628211LL;
             return [self ran_failure:logFailure
                              reason:@"fitted video is below the "
                                      "120dp/256px minimum"];
+        }
+    } else if (plan.iconMedia) {
+        // The icon standing in for the picture: no media view, which the
+        // policy allows, so only its own floor holds.
+        CGFloat floor = MAX(
+                minVisible
+              , [_viewFactory mediaFloorForIconMedia:YES
+                                            template:plan.layoutTemplate]);
+        // On the icon as drawn, not the slot it is fitted into.
+        UIView *iconMedia = [views.media isKindOfClass:RANIconMediaView.class]
+                ? ((RANIconMediaView *)views.media).icon
+                : views.media;
+        if (![self ran_addValidatedAsset:iconMedia
+                                   root:rootView
+                                   name:@"icon media"
+                               minWidth:floor
+                              minHeight:floor
+                                 assets:visibleAssets
+                             logFailure:logFailure]) {
+            return NO;
         }
     } else if (plan.showMedia) {
         // Video's floor for a video creative, the image floor otherwise: the

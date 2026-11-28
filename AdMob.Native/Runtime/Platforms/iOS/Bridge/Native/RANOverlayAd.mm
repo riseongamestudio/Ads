@@ -738,6 +738,7 @@ static const int64_t kRANPanelSizeTag = 1LL << 62;
         if (strongSelf != nil
                 && !strongSelf.released
                 && strongSelf->_activeNativeAd == weakAd) {
+            [strongSelf->_pool noteDisplayed];
             [strongSelf notifyDisplayed];
         }
     };

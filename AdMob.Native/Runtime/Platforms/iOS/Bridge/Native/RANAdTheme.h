@@ -15,15 +15,11 @@ static const uint32_t kRANThemeAttributionText = 0xFFFFFFFF;
 // The Ad tag's corners: a small rounding, not round ends.
 static const CGFloat kRANThemeBadgeCorner = 4;
 
-// The Ad tag's shape: corners slightly round; flush in a square corner, a
-// tab - square along the corner's edges, round where it reaches into the ad.
-static inline void RANShapeBadge(UIView *badge, BOOL tab) {
+// The Ad tag's shape: all four corners slightly round wherever it stands,
+// flush in a corner too.
+static inline void RANShapeBadge(UIView *badge) {
     badge.layer.cornerRadius = kRANThemeBadgeCorner;
     badge.layer.masksToBounds = YES;
-    badge.layer.maskedCorners = tab
-            ? kCALayerMaxXMaxYCorner
-            : kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner
-                    | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
 }
 
 // The rating's stars: Google's yellow filled on both appearances; the empty

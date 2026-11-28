@@ -11,8 +11,6 @@ import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Rect;
-import android.graphics.RenderEffect;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -97,6 +95,11 @@ final class OverlayAdContentView extends FrameLayout {
     // The same over what is dark: a dark theme's panel or the dimmed game.
     private static final String DARK_BACKDROP_DISC_COLOR = "#24FFFFFF";
     private static final String DARK_BACKDROP_GLYPH_COLOR = "#FFE3E3E3";
+    // Over the creative's blurred copy, which takes any colour the creative
+    // has: a dark translucent disc and a white glyph, as a video player's
+    // controls, readable over light and dark alike.
+    private static final String COPY_DISC_COLOR = "#66000000";
+    private static final String COPY_GLYPH_COLOR = "#FFFFFFFF";
     // Sized to fill the chip: a mark lost in the middle of its box leaves
     // the box reading as empty space.
     private static final float CLOSE_TEXT_SIZE_SP = 20f;
@@ -111,8 +114,6 @@ final class OverlayAdContentView extends FrameLayout {
     private static final float COUNTDOWN_TEXT_SIZE_SP = 15f;
     private static final String CTA_TEXT_COLOR = "#FFFFFFFF";
     private static final String CTA_RIPPLE_COLOR = "#55FFFFFF";
-    // An icon's corners, as a launcher rounds them.
-    private static final float ICON_CORNER_RATIO = 0.22f;
 
     // The full-screen arrangements, ordinals shared with the C#
     // FullScreenLayout.
@@ -122,7 +123,6 @@ final class OverlayAdContentView extends FrameLayout {
     // Behind media narrower or shorter than its box, a picture's or a
     // video's: light, so the letterbox reads as part of the card. Black bars
     // beside a tall video merged into a dark panel and cut the card in two.
-    private static final String CARD_MEDIA_BACKDROP_COLOR = "#FFF1F3F4";
     private static final int CARD_CORNER_DP = 20;
     // The card's rim on the dark ground behind it, where a dark picture or a
     // dark card would merge into it and lose its edge.
@@ -144,6 +144,10 @@ final class OverlayAdContentView extends FrameLayout {
     private static final int CARD_CTA_HEIGHT_DP = 52;
     private static final int CARD_CONTROL_INSET_DP = 12;
     private static final int CARD_CONTROL_TOP_DP = 8;
+    // Without a picture the badge and the AdChoices mark stand in a row
+    // under the controls' strip (FollowCardMedia): the badge's height and
+    // a gap under it, which the face's content keeps clear of.
+    private static final int NO_MEDIA_MARK_ROW_DP = 26;
     // Where the SDK's AdChoices mark sits on the card: 6dp in from its
     // corner, where the Ads placeholders and the Editor preview draw it.
     private static final int CARD_AD_CHOICES_INSET_DP = 6;
@@ -330,8 +334,13 @@ final class OverlayAdContentView extends FrameLayout {
     // Below this the panel is a strip, and the strip is one row: icon and
     // headline sharing the line with the call to action, the corner controls
     // overlaid at its ends, the headline scrolling when long.
-    private static final int TICKER_MAX_PANEL_DP = 120;
-    private static final int TICKER_CTA_MIN_HEIGHT_DP = 32;
+    // The icon standing in for the picture (IconMediaView): a list's avatar
+    // at least.
+    private static final float ICON_MEDIA_FLOOR_DP = 48f;
+    // Under a picture's floor a panel holds no column: one row there
+    // (rowLayout), its button this tall at least.
+    private static final int ROW_MAX_PANEL_DP = 120;
+    private static final int ROW_CTA_MIN_HEIGHT_DP = 32;
 
     private final NativeAd nativeAd;
     private long countDownRemainingMs;
@@ -347,7 +356,7 @@ final class OverlayAdContentView extends FrameLayout {
     private boolean sideBodySpilled;
     private boolean controlAvoidanceActive;
     private LinearLayout avoidanceColumn;
-    private MediaView avoidanceMediaView;
+    private View avoidanceMediaView;
     private TextView avoidanceBodyView;
     private ImageView avoidanceIconView;
     private Button avoidanceCallToAction;
@@ -366,6 +375,9 @@ final class OverlayAdContentView extends FrameLayout {
     // its final shape.
     private int lastResortPanelHeight;
     private boolean mediaIsVideo;
+    // The picture's slot shows the icon (IconMediaView), and no MediaView is
+    // registered.
+    private boolean iconMedia;
     // Every layout was tried and none can show this creative in this panel.
     // The ad is not renderable here and the only answer is a different ad.
     private boolean layoutUnrenderable;
@@ -411,20 +423,20 @@ final class OverlayAdContentView extends FrameLayout {
     // The column each control stands in at the side of a landscape face.
     private int cardControlColumnPx;
     private View appBar;
+    private int appBarSidePx;
+    private int appBarOverhangPx;
     private View appBarSpinner;
     private View appBarReady;
     // What FitCard needs once the assets are bound: the arrangement is
     // decided before, the sizes only after, as they depend on the text.
     private LinearLayout cardFitColumn;
-    private MediaView cardMedia;
+    private View cardMedia;
     private TextView cardBody;
     private ImageView cardIcon;
     private int cardFitWidthPx;
     private int cardMaxHeightPx;
     private int cardMinimumMediaPx;
     private int cardNaturalMediaHeightPx;
-    // The portrait picture's inset from the card's sides (CardMediaInsetPx).
-    private int cardMediaInsetPx;
     private boolean cardLandscape;
     // The landscape picture's height: the creative's own at its width, so a
     // player never letterboxes it in black.
@@ -437,7 +449,7 @@ final class OverlayAdContentView extends FrameLayout {
     // The stacked half panel's column and picture, which FollowCardMedia
     // follows as it follows the card's.
     private LinearLayout halfColumn;
-    private MediaView halfMedia;
+    private View halfMedia;
     private final Rect cardMarkPadding = new Rect();
     // What BuildCard arranged the card from, kept so a window that changes
     // size while the ad shows - a foldable opening, split screen, a turn -
@@ -455,11 +467,17 @@ final class OverlayAdContentView extends FrameLayout {
     private NativeAdStarRatingView cardStarRating;
     private Button cardCallToAction;
     // The end card's store figures beside the rating - the price and the
-    // store - and the dimmed, blurred copy of the creative its banner stands
+    // store - and the blurred copy of the creative its banner stands
     // on (ArrangeEndCardListing, PlaceEndCardBackdrop).
     private TextView cardPrice;
     private TextView cardStore;
     private View cardBackdrop;
+    // The view whose top ends the interstitial's stage in portrait; null on
+    // the other faces, whose backdrop ends at the picture's foot.
+    private View cardStageFoot;
+    // The app open card's: the copy its picture stands on, painted by the
+    // card behind its children (FollowCardMedia sizes it).
+    private CreativeBackdrop cardMediaBackdrop;
     private boolean cardBodyBound;
     private final Runnable onClose;
     private CountDownTimer timer;
@@ -474,7 +492,7 @@ final class OverlayAdContentView extends FrameLayout {
     private TextView countdown;
     private TextView close;
     // The tone the controls were last given (StyleControls).
-    private Boolean controlsDark;
+    private String controlsDisc;
     private boolean closeSlopTouch;
     private Button callToActionView;
     private boolean released;
@@ -848,47 +866,58 @@ final class OverlayAdContentView extends FrameLayout {
                         && mainMediaImage == null
                         ? FindFallbackMediaImage()
                         : null;
-        boolean hasDisplayableMedia =
+        boolean hasPicture =
                 hasVideoContent
                         || mainMediaImage != null
                         || fallbackMediaImage != null;
-        int minimumMediaSize =
+        int pictureFloor =
                 (int) Math.ceil(
                         (hasVideoContent
                                 ? MIN_VIDEO_MEDIA_SIZE_DP
                                 : MIN_IMAGE_MEDIA_SIZE_DP)
                                 * density);
-        float mediaAspectRatio =
-                GetMediaAspectRatio(fallbackMediaImage);
         int controlStripHeight = (int) ((fullScreen
                         ? CONTROL_STRIP_HEIGHT_DP
                         : HALF_CONTROL_STRIP_DP)
                 * density);
-        boolean panelHostsMedia = fullScreen
+        // A video stands above the text or nowhere: Google serves it only
+        // into a MediaView of 120dp or more, unveiled, and flags it without
+        // one. A still picture needs only its own floor of the panel, as the
+        // scrim can lay the text over it (ApplyScrimLayout).
+        boolean panelHostsPicture = fullScreen
                 || requestedPanelHeight
-                        >= minimumMediaSize
-                                + (int) (MIN_MEDIA_LOWER_CONTENT_DP
-                                        * density);
-        // With the media dropped - or a creative that never had any - the
-        // registered icon stands in for it, the way the rect ad already
-        // works: it leaves the identity row and takes the media's band.
-        boolean tickerLayout = !fullScreen
+                        >= pictureFloor
+                                + (hasVideoContent
+                                        ? (int) (MIN_MEDIA_LOWER_CONTENT_DP
+                                                * density)
+                                        : 0);
+        // A panel under a picture's floor holds no column: one row - the
+        // icon, the name and the button - on the theme's surface, the corner
+        // controls beside it. No picture fits there, and the icon is already
+        // in the row: nothing stands in the picture's place.
+        boolean rowLayout = !fullScreen
                 && requestedPanelHeight
-                        < (int) (TICKER_MAX_PANEL_DP * density);
-        boolean iconHero = !fullScreen
-                && !tickerLayout
-                && (!hasDisplayableMedia || !panelHostsMedia)
-                && nativeAd.getIcon() != null
-                && nativeAd.getIcon().getDrawable() != null;
-        hasDisplayableMedia = hasDisplayableMedia
-                && panelHostsMedia
-                && !tickerLayout;
-        // A video has no way down to the icon or the ticker: Google serves
-        // it only into a MediaView of 120dp or more and flags it without
-        // one. A panel that cannot hold one drops the creative.
-        if (hasVideoContent && !hasDisplayableMedia) {
+                        < (int) (ROW_MAX_PANEL_DP * density);
+        Drawable iconDrawable = nativeAd.getIcon() != null
+                ? nativeAd.getIcon().getDrawable()
+                : null;
+        // A creative with no picture, or a still one the panel cannot hold,
+        // shows its icon in the picture's place, in the same layouts: the
+        // icon keeps its own cell too.
+        iconMedia = !hasVideoContent
+                && !rowLayout
+                && (!hasPicture || !panelHostsPicture)
+                && iconDrawable != null;
+        boolean hasDisplayableMedia =
+                hasPicture && panelHostsPicture || iconMedia;
+        if (hasVideoContent && !panelHostsPicture) {
             layoutUnrenderable = true;
         }
+        int minimumMediaSize = iconMedia
+                ? (int) Math.ceil(ICON_MEDIA_FLOOR_DP * density)
+                : pictureFloor;
+        float mediaAspectRatio =
+                GetMediaAspectRatio(fallbackMediaImage);
         // A picture directly above the identity row is its own separator;
         // the row's top padding would only widen a seam already there.
         mediaAboveIdentity = hasDisplayableMedia;
@@ -897,13 +926,16 @@ final class OverlayAdContentView extends FrameLayout {
                 : requestedPanelHeight;
         cardLayout = fullScreen;
         bleedLayout = fullScreen && layout != LAYOUT_APP_OPEN;
+        // The icon in the picture's place stands only above the text, on
+        // its blurred copy: a side column letterboxes in black.
         sideMediaLayout = !cardLayout
                 && hasDisplayableMedia
+                && !iconMedia
                 && ShouldUseSideMedia(
                         displayMetrics
                       , mediaAspectRatio
                       , sidePanelHeight);
-        boolean stackedHalf = !cardLayout && !sideMediaLayout && !tickerLayout;
+        boolean stackedHalf = !cardLayout && !sideMediaLayout && !rowLayout;
         int horizontalPadding = (int) ((stackedHalf
                         ? STACKED_TEXT_INSET_DP
                         : HORIZONTAL_PADDING_DP)
@@ -925,14 +957,32 @@ final class OverlayAdContentView extends FrameLayout {
         // inset, so the padding cannot cost the picture anything.
         contentColumn.setClipToPadding(false);
 
-        MediaView mediaView = new MediaView(context);
+        View mediaView;
+        if (iconMedia) {
+            mediaView = new IconMediaView(context, iconDrawable);
+        } else {
+            MediaView pictureView = new MediaView(context);
+            pictureView.setImageScaleType(ImageView.ScaleType.FIT_CENTER);
+            if (hasVideoContent || mainMediaImage != null) {
+                pictureView.setMediaContent(mediaContent);
+            } else if (fallbackMediaImage != null) {
+                ImageView fallbackImageView = new ImageView(context);
+                fallbackImageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                fallbackImageView.setImageDrawable(fallbackMediaImage);
+                pictureView.addView(
+                        fallbackImageView
+                      , new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                          , ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            mediaView = pictureView;
+        }
         mediaView.setMinimumWidth(minimumMediaSize);
         mediaView.setMinimumHeight(minimumMediaSize);
         // Deliberately black, not the panel color: when a creative reports
         // one ratio but renders less inside it, the black ground makes the
         // shortfall visible instead of hiding it.
         mediaView.setBackgroundColor(Color.BLACK);
-        mediaView.setImageScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams mediaCreateParams =
                 new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT
@@ -940,18 +990,6 @@ final class OverlayAdContentView extends FrameLayout {
         mediaCreateParams.leftMargin = -horizontalPadding;
         mediaCreateParams.rightMargin = -horizontalPadding;
         mediaView.setLayoutParams(mediaCreateParams);
-        if (hasVideoContent || mainMediaImage != null) {
-            mediaView.setMediaContent(mediaContent);
-        } else if (fallbackMediaImage != null) {
-            ImageView fallbackImageView = new ImageView(context);
-            fallbackImageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            fallbackImageView.setImageDrawable(fallbackMediaImage);
-            mediaView.addView(
-                    fallbackImageView
-                  , new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                      , ViewGroup.LayoutParams.MATCH_PARENT));
-        }
 
         LinearLayout identityRow = new LinearLayout(context);
         identityRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -971,21 +1009,13 @@ final class OverlayAdContentView extends FrameLayout {
 
         ImageView icon = new ImageView(context);
         icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        RoundCorners(icon, ICON_CORNER_RATIO);
         LinearLayout.LayoutParams iconLayoutParams =
                 new LinearLayout.LayoutParams(
                         (int) (MIN_ICON_SIZE_DP * density)
                       , (int) (MIN_ICON_SIZE_DP * density));
         iconLayoutParams.setMarginEnd((int) (ICON_GAP_DP * density));
-        // A white tile under the icon, as a launcher draws one: an icon with
-        // a transparent ground otherwise loses its dark marks on a dark
-        // surface.
-        if (!iconHero) icon.setBackgroundColor(Color.WHITE);
-        if (iconHero) {
-            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        } else if (!sideMediaLayout) {
-            identityRow.addView(icon, iconLayoutParams);
-        }
+        AdTheme.ShapeIcon(icon);
+        if (!sideMediaLayout) identityRow.addView(icon, iconLayoutParams);
 
         LinearLayout identityText = new LinearLayout(context);
         identityText.setOrientation(LinearLayout.VERTICAL);
@@ -1158,7 +1188,7 @@ final class OverlayAdContentView extends FrameLayout {
             // The rail is narrow, so the icon never shares a line with text
             // here: it stands alone and the identity stack follows below at
             // the rail's full width.
-            if (!iconHero) {
+            {
                 int railWidth = Math.max(
                         0
                       , railOuterWidth - railGap - sideRowRightPadding);
@@ -1227,58 +1257,45 @@ final class OverlayAdContentView extends FrameLayout {
                       , belowCallToActionParams);
             }
             sideRail = rail;
-        } else if (tickerLayout) {
+        } else if (rowLayout) {
             contentColumn.setPadding(0, 0, 0, 0);
             body.setVisibility(View.GONE);
             advertiser.setVisibility(View.GONE);
             starRating.setVisibility(View.GONE);
-            headline.setSingleLine(true);
             headline.setMaxLines(1);
+            MarqueeWhenTooLong(headline);
             callToAction.setMinHeight(
-                    (int) (TICKER_CTA_MIN_HEIGHT_DP * density));
+                    (int) (ROW_CTA_MIN_HEIGHT_DP * density));
             callToAction.setMinimumHeight(
-                    (int) (TICKER_CTA_MIN_HEIGHT_DP * density));
+                    (int) (ROW_CTA_MIN_HEIGHT_DP * density));
 
-            LinearLayout ticker = new LinearLayout(context);
-            ticker.setOrientation(LinearLayout.HORIZONTAL);
-            ticker.setGravity(Gravity.CENTER_VERTICAL);
-            int tickerControlReserve =
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            int controlReserve =
                     (int) ((CONTROL_STRIP_HEIGHT_DP
                                     + RIGHT_CONTROL_INSET_DP)
                             * density);
-            ticker.setPadding(
-                    tickerControlReserve
-                  , 0
-                  , tickerControlReserve
-                  , 0);
+            row.setPadding(controlReserve, 0, controlReserve, 0);
             identityRow.setPadding(0, 0, 0, 0);
-            ticker.addView(
+            row.addView(
                     identityRow
                   , new LinearLayout.LayoutParams(
                         0
                       , ViewGroup.LayoutParams.WRAP_CONTENT
                       , 1f));
-            ticker.addView(
+            row.addView(
                     callToAction
                   , new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT
                       , ViewGroup.LayoutParams.WRAP_CONTENT));
             contentColumn.addView(
-                    ticker
+                    row
                   , new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT
                       , ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
-            if (hasDisplayableMedia) {
-                contentColumn.addView(mediaView);
-            } else if (iconHero) {
-                contentColumn.addView(
-                        icon
-                      , new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                          , 0
-                          , 1f));
-            }
+            if (hasDisplayableMedia) contentColumn.addView(mediaView);
             contentColumn.addView(identityRow);
             contentColumn.addView(body);
             contentColumn.addView(
@@ -1313,7 +1330,6 @@ final class OverlayAdContentView extends FrameLayout {
             // out (FollowCardMedia).
             int badgeInset = CardMediaInsetPx(density);
             attributionLayoutParams.setMargins(badgeInset, badgeInset, 0, 0);
-            AdTheme.ShapeBadge(attribution, true);
         } else if (sideMediaLayout) {
             attributionLayoutParams.leftMargin =
                     sideRowLeftInsetPx
@@ -1360,6 +1376,13 @@ final class OverlayAdContentView extends FrameLayout {
             cardAttribution = attribution;
             halfColumn = contentColumn;
             halfMedia = mediaView;
+            // The strip and the picture on the creative's blurred copy, as
+            // the end card's banner: the panel's rounded corners cut the
+            // copy, never the creative.
+            if (mediaView != null) {
+                mediaView.setBackgroundColor(Color.TRANSPARENT);
+                EnsureEndCardBackdrop(context);
+            }
             cardMarkPadding.setEmpty();
             contentColumn.addOnLayoutChangeListener(
                     (view, left, top, right, bottom
@@ -1410,18 +1433,18 @@ final class OverlayAdContentView extends FrameLayout {
         // rules belong to the adaptive pipeline.
         if (cardLayout) settleColumn = null;
         // One anchor per block: where the icon stands alone above the text
-        // - the rail beside a side media, or the icon standing in for a
-        // missing picture - the text centers under it. A centered icon over
-        // left-aligned lines reads as two blocks that never agreed. Text
-        // that spilled below the row belongs to the full-width block and
-        // keeps its left edge.
-        if (sideMediaLayout || iconHero) {
+        // - the rail beside a side media - the text centers under it. A
+        // centered icon over left-aligned lines reads as two blocks that
+        // never agreed. Text that spilled below the row belongs to the
+        // full-width block and keeps its left edge.
+        if (sideMediaLayout) {
             CentreUnderIcon(headline);
             CentreUnderIcon(advertiser);
             CentreUnderIcon(starRating);
             if (!sideBodySpilled) CentreUnderIcon(body);
         }
-        if (!fullScreen && !tickerLayout) {
+        // The row is complete as built: one line in the panel's middle.
+        if (!fullScreen && !rowLayout) {
             if (sideMediaLayout) {
                 ConfigureResponsiveSideRail(
                         sideRail
@@ -1438,7 +1461,7 @@ final class OverlayAdContentView extends FrameLayout {
                       , advertiser
                       , starRating
                       , body
-                      , iconHero ? null : icon
+                      , icon
                       , callToAction);
             } else {
                 ConfigureResponsiveCollapsibleContent(
@@ -1456,13 +1479,13 @@ final class OverlayAdContentView extends FrameLayout {
                       , advertiser
                       , starRating
                       , body
-                      , iconHero ? null : icon
+                      , icon
                       , callToAction);
             }
         }
         // Same condition the listener carried: the icon only follows the
         // text where it actually stands beside it.
-        if (!cardLayout && !iconHero && !sideMediaLayout) {
+        if (!cardLayout && !sideMediaLayout) {
             settleIcon = icon;
             settleIdentityText = identityText;
             settleIdentityRow = identityRow;
@@ -1478,13 +1501,13 @@ final class OverlayAdContentView extends FrameLayout {
                   , mediaView
                   , body
                   , identityRow
-                  , iconHero ? null : icon
+                  , icon
                   , callToAction
                   , displayMetrics.heightPixels);
         }
         // Registered here, after the template is decided.
-        if (hasDisplayableMedia) {
-            nativeAdView.setMediaView(mediaView);
+        if (hasDisplayableMedia && !iconMedia) {
+            nativeAdView.setMediaView((MediaView) mediaView);
         }
         nativeAdView.setNativeAd(nativeAd);
         nativeAdContainer = new SingleClickNativeAdContainer(context);
@@ -1521,17 +1544,26 @@ final class OverlayAdContentView extends FrameLayout {
               , (int) (CONTROL_GAP_DP * density));
         // The stacked half panel's strip holds the controls alone, the marks
         // being on the picture: both sides in by the panel's inset, the disc
-        // in the strip's middle.
-        int leftControlInset = stackedHalf
+        // in the strip's middle. On the scrim the picture is the whole panel
+        // and its marks take the panel's corners: the controls step in
+        // beside them.
+        boolean controlsInStrip = stackedHalf && !scrimLayoutActive;
+        int leftControlInset = controlsInStrip
                 ? (int) (HALF_MARK_INSET_DP * density)
                 : attribution.getMinWidth() + controlGap;
-        int rightControlInset = (int) ((stackedHalf
+        int rightControlInset = (int) ((controlsInStrip
                         ? HALF_MARK_INSET_DP
                         : RIGHT_CONTROL_INSET_DP)
                 * density);
+        // The row has no strip above it: the controls stand level with it,
+        // in the panel's middle.
         int controlTop = cardLayout
                 ? 0
-                : Math.max(0, (controlStripHeight - controlSize) / 2);
+                : Math.max(
+                        0
+                      , ((rowLayout ? requestedPanelHeight : controlStripHeight)
+                                - controlSize)
+                              / 2);
 
         countdown = CreateControlView(
                 context
@@ -1559,7 +1591,7 @@ final class OverlayAdContentView extends FrameLayout {
               , ""
               , CLOSE_TEXT_SIZE_SP
               , CLOSE_BACKGROUND_COLOR);
-        StyleControls(false);
+        StyleControls(scrimLayoutActive);
         close.setVisibility(View.GONE);
         close.setContentDescription(CLOSE_CONTENT_DESCRIPTION);
         FrameLayout.LayoutParams closeLayoutParams =
@@ -1620,16 +1652,19 @@ final class OverlayAdContentView extends FrameLayout {
             return;
         }
         if (cardLayout) return;
+        // The icon may have given its place up to the text (ConfigureResponsiveCollapsibleContent).
+        boolean mediaShown = hasDisplayableMedia
+                && mediaView.getVisibility() != View.GONE;
         ResolveContentHeight(
                 displayMetrics
               , horizontalPadding
               , minimumMediaSize
               , mediaAspectRatio
-              , hasDisplayableMedia
+              , mediaShown
               , requestedPanelHeight
               , contentColumn
               , mediaView);
-        if (hasDisplayableMedia && !sideMediaLayout
+        if (mediaShown && !sideMediaLayout
                 && !controlAvoidanceActive
                 && !scrimLayoutActive) {
             ObserveMediaSize(
@@ -1640,13 +1675,14 @@ final class OverlayAdContentView extends FrameLayout {
         }
         // The stacked half panel's controls keep the strip's own insets:
         // its badge is on the picture, not beside them.
-        if (!stackedHalf) {
+        if (!controlsInStrip) {
             ObserveBadgePositions(
                     attribution
                   , countdown
                   , close
                   , controlGap
-                  , rightControlInset);
+                  , rightControlInset
+                  , rowLayout ? controlTop : 0);
         }
     }
 
@@ -1659,7 +1695,7 @@ final class OverlayAdContentView extends FrameLayout {
           , int requestedPanelHeight
           , float density
           , LinearLayout contentColumn
-          , MediaView mediaView
+          , View mediaView
           , LinearLayout identityRow
           , TextView headline
           , TextView advertiser
@@ -1727,17 +1763,35 @@ final class OverlayAdContentView extends FrameLayout {
                 // The plan came back with nowhere to put the picture: the
                 // text alone has taken the panel. The panel is fixed, so the
                 // layout gives way instead - the same scrim, for the same
-                // reason. Done here rather than after the settle because the
-                // media may only be reparented before setNativeAd binds it.
+                // reason, or the icon's place given up. Done here rather than
+                // after the settle because the media may only be reparented
+                // before setNativeAd binds it.
                 if (avoidanceFoundNoBand) {
                     controlAvoidanceActive = false;
-                    layoutUnrenderable = mediaIsVideo
-                            || !ApplyScrimLayout(
-                                    contentColumn
-                                  , mediaView
-                                  , density
+                    layoutUnrenderable = iconMedia
+                            ? !FitWithoutIconMedia(
+                                    displayMetrics
                                   , horizontalPadding
-                                  , requestedPanelHeight);
+                                  , minimumMediaSize
+                                  , mediaAspectRatio
+                                  , requestedPanelHeight
+                                  , density
+                                  , contentColumn
+                                  , mediaView
+                                  , identityRow
+                                  , headline
+                                  , advertiser
+                                  , starRating
+                                  , body
+                                  , icon
+                                  , callToAction)
+                            : mediaIsVideo
+                                    || !ApplyScrimLayout(
+                                            contentColumn
+                                          , mediaView
+                                          , density
+                                          , horizontalPadding
+                                          , requestedPanelHeight);
                 }
                 return;
             }
@@ -1780,13 +1834,73 @@ final class OverlayAdContentView extends FrameLayout {
         // A video has no rung here: Google serves it only into a MediaView of
         // 120dp or more, unveiled, and flags it without one. The creative is
         // dropped and another requested.
-        layoutUnrenderable = mediaIsVideo
-                || !ApplyScrimLayout(
-                        contentColumn
-                      , mediaView
-                      , density
+        layoutUnrenderable = iconMedia
+                ? !FitWithoutIconMedia(
+                        displayMetrics
                       , horizontalPadding
-                      , requestedPanelHeight);
+                      , minimumMediaSize
+                      , mediaAspectRatio
+                      , requestedPanelHeight
+                      , density
+                      , contentColumn
+                      , mediaView
+                      , identityRow
+                      , headline
+                      , advertiser
+                      , starRating
+                      , body
+                      , icon
+                      , callToAction)
+                : mediaIsVideo
+                        || !ApplyScrimLayout(
+                                contentColumn
+                              , mediaView
+                              , density
+                              , horizontalPadding
+                              , requestedPanelHeight);
+    }
+
+    // The icon stands in for a picture only where the panel holds it at its
+    // floor. It never goes under the scrim: veiled behind the text, it would
+    // show nothing the row's own icon does not. It gives its place up, and
+    // the text has the panel to itself; false when even that does not fit.
+    private boolean FitWithoutIconMedia(
+            DisplayMetrics displayMetrics
+          , int horizontalPadding
+          , int minimumMediaSize
+          , float mediaAspectRatio
+          , int requestedPanelHeight
+          , float density
+          , LinearLayout contentColumn
+          , View mediaView
+          , LinearLayout identityRow
+          , TextView headline
+          , TextView advertiser
+          , NativeAdStarRatingView starRating
+          , TextView body
+          , ImageView icon
+          , Button callToAction) {
+        mediaView.setVisibility(View.GONE);
+        mediaAboveIdentity = false;
+        mediaAvoidsControlStrip = false;
+        RestoreOptionalRows(advertiser, starRating, body);
+        return RunCollapsibleFitPipeline(
+                displayMetrics
+              , horizontalPadding
+              , minimumMediaSize
+              , mediaAspectRatio
+              , false
+              , requestedPanelHeight
+              , density
+              , contentColumn
+              , mediaView
+              , identityRow
+              , headline
+              , advertiser
+              , starRating
+              , body
+              , icon
+              , callToAction);
     }
 
     // Turns the built column into the scrim template in place. The column is
@@ -1796,7 +1910,7 @@ final class OverlayAdContentView extends FrameLayout {
     // column stops filling the panel and hugs its bottom edge.
     private boolean ApplyScrimLayout(
             LinearLayout contentColumn
-          , MediaView mediaView
+          , View mediaView
           , float density
           , int horizontalPadding
           , int panelHeight) {
@@ -1875,7 +1989,7 @@ final class OverlayAdContentView extends FrameLayout {
           , int requestedPanelHeight
           , float density
           , LinearLayout contentColumn
-          , MediaView mediaView
+          , View mediaView
           , LinearLayout identityRow
           , TextView headline
           , TextView advertiser
@@ -2334,7 +2448,7 @@ final class OverlayAdContentView extends FrameLayout {
     }
 
     private static void SetMediaSideBleed(
-            MediaView mediaView
+            View mediaView
           , int bleedPx) {
         LinearLayout.LayoutParams mediaLayoutParams =
                 (LinearLayout.LayoutParams) mediaView.getLayoutParams();
@@ -2430,7 +2544,7 @@ final class OverlayAdContentView extends FrameLayout {
           , boolean hasDisplayableMedia
           , int panelHeight
           , LinearLayout contentColumn
-          , MediaView mediaView) {
+          , View mediaView) {
         int contentWidth = Math.max(
                 0
               , displayMetrics.widthPixels - 2 * horizontalPadding);
@@ -2454,7 +2568,7 @@ final class OverlayAdContentView extends FrameLayout {
           , boolean hasDisplayableMedia
           , int panelHeight
           , LinearLayout contentColumn
-          , MediaView mediaView) {
+          , View mediaView) {
         int contentWidth = Math.max(
                 0
               , displayMetrics.widthPixels - 2 * horizontalPadding);
@@ -2503,7 +2617,7 @@ final class OverlayAdContentView extends FrameLayout {
           , int mediaHeight
           , int panelHeight
           , LinearLayout contentColumn
-          , MediaView mediaView) {
+          , View mediaView) {
         if (hasDisplayableMedia) {
             int resolvedMediaHeight = Math.max(
                     minimumMediaSize
@@ -2706,7 +2820,7 @@ final class OverlayAdContentView extends FrameLayout {
           , int minimumMediaSize
           , float mediaAspectRatio
           , LinearLayout contentColumn
-          , MediaView mediaView
+          , View mediaView
           , TextView body
           , LinearLayout identityRow
           , ImageView icon
@@ -2862,7 +2976,40 @@ final class OverlayAdContentView extends FrameLayout {
         // or a better creative, never a smaller picture: NO BAND sends
         // an image to the scrim and a video to the drop.
         int mediaFloor = avoidanceMinimumMediaSize;
-        for (int[] candidate : candidates) {
+        // A creative of known shape grows on the panel's center line until it
+        // touches the panel's sides, the stack below or a corner control - and
+        // the controls are discs, so a box a little wider than the gap between
+        // them rises nearly to the top while one far wider stays under them,
+        // every width between finding its own height (ControlClearancePx).
+        // Fitting only gets harder as the box grows, so the search halves.
+        if (mediaAspectReported) {
+            int low = 0;
+            int high = Math.max(0, availableHeight - mediaSeam);
+            while (low < high) {
+                int middle = (low + high + 1) / 2;
+                int middleWidth = Math.round(middle * avoidanceMediaAspect);
+                if (middleWidth <= panelWidth
+                        && availableHeight - mediaSeam - middle
+                                >= ControlClearancePx(
+                                        middleWidth
+                                      , panelWidth
+                                      , controlColumn)) {
+                    low = middle;
+                } else {
+                    high = middle - 1;
+                }
+            }
+            int boxWidth = Math.round(low * avoidanceMediaAspect);
+            if (low >= mediaFloor && boxWidth >= mediaFloor) {
+                bestScore = (long) boxWidth * low;
+                bestBoxWidth = boxWidth;
+                bestBoxHeight = low;
+                bestTop = ControlClearancePx(boxWidth, panelWidth, controlColumn);
+                bestIntervalLeft = 0;
+                bestIntervalWidth = iconMedia ? boxWidth : panelWidth;
+            }
+        }
+        for (int[] candidate : mediaAspectReported ? new int[0][] : candidates) {
             int top = candidate[0];
             int intervalLeft = Math.max(0, candidate[1]);
             int intervalRight = Math.min(panelWidth, candidate[2]);
@@ -2993,6 +3140,24 @@ final class OverlayAdContentView extends FrameLayout {
         }
     }
 
+    // How far down from the panel's top a box this wide, centered, has to
+    // start for its top corners to clear the corner controls. Each control
+    // claims the disc inscribed in its corner square; past a disc's center
+    // the box starts under the disc, clear of it the box reaches the top, and
+    // between the two it starts where the disc's edge stands over its corner.
+    private static int ControlClearancePx(
+            int boxWidth
+          , int panelWidth
+          , int controlColumn) {
+        double radius = controlColumn / 2.0;
+        double boxRight = (panelWidth + boxWidth) / 2.0;
+        double inFromCentre = (panelWidth - radius) - boxRight;
+        if (inFromCentre >= radius) return 0;
+        if (inFromCentre <= 0) return controlColumn;
+        return (int) Math.ceil(radius
+                + Math.sqrt(radius * radius - inFromCentre * inFromCentre));
+    }
+
     // A media that ran out of height before it reached the sides is
     // starving, and the chrome below it is what it is starving for: the
     // button drops to its floor, the icon to its own, and the rows give up
@@ -3063,8 +3228,8 @@ final class OverlayAdContentView extends FrameLayout {
     // across the width, or up to the screen's top between the two controls'
     // columns, whichever is larger - and the app's strip at the foot, read
     // from the left: the icon beside the name, the pitch, the button. The end
-    // card as the app's store page: the picture as a banner over its dimmed,
-    // blurred copy, then the listing (ArrangeEndCardListing) and the button at
+    // card as the app's store page: the picture as a banner over its blurred
+    // copy, then the listing (ArrangeEndCardListing) and the button at
     // the foot. The app open ad a rounded card in the middle of the dimmed
     // game: the picture across its top, then the app, the pitch and the
     // button, centred. In landscape the picture takes the left and the rest
@@ -3076,7 +3241,7 @@ final class OverlayAdContentView extends FrameLayout {
           , DisplayMetrics displayMetrics
           , float density
           , LinearLayout card
-          , MediaView mediaView
+          , View mediaView
           , float mediaAspectRatio
           , int minimumMediaSize
           , LinearLayout identityText
@@ -3161,9 +3326,9 @@ final class OverlayAdContentView extends FrameLayout {
         shape.setShape(GradientDrawable.RECTANGLE);
         shape.setColor(AdTheme.Surface(context));
         if (bleedLayout) {
-            // The end card's face is see-through: its banner's backdrop
-            // stands behind it, on the surface the panel paints.
-            card.setBackground(endCard ? null : shape);
+            // The face spread over the screen is see-through: the creative's
+            // backdrop stands behind it, on the surface the panel paints.
+            card.setBackground(null);
             card.setClipToOutline(false);
             card.setForeground(null);
         } else {
@@ -3230,13 +3395,21 @@ final class OverlayAdContentView extends FrameLayout {
                       , Math.round(CARD_CTA_HEIGHT_DP * density));
         callToActionParams.topMargin = Math.round(16 * density);
 
+        cardMediaBackdrop = null;
+        cardStageFoot = null;
+        if (mediaView != null && !bleedLayout) {
+            // The app open card's picture on the creative's blurred copy,
+            // which runs out to the card's rounded edges from the top (in
+            // landscape the left) to the picture's foot (right): the
+            // rounding cuts the copy, the picture stands clear of it.
+            cardMediaBackdrop = NewBackdrop(context);
+            card.setBackground(new LayerDrawable(
+                    new Drawable[] { card.getBackground(), cardMediaBackdrop }));
+        }
         if (mediaView != null) {
-            // Spread over the screen there is no card to cut in two: the
-            // letterbox is the surface the rest stands on.
-            mediaView.setBackgroundColor(
-                    bleedLayout
-                            ? AdTheme.Surface(context)
-                            : Color.parseColor(CARD_MEDIA_BACKDROP_COLOR));
+            // The letterbox is the creative's blurred copy behind: the
+            // card's, or spread over the screen the stage's.
+            mediaView.setBackgroundColor(Color.TRANSPARENT);
             mediaView.setMinimumWidth(0);
             mediaView.setMinimumHeight(0);
         }
@@ -3247,14 +3420,17 @@ final class OverlayAdContentView extends FrameLayout {
         info.setPadding(padding, padding, padding, padding);
 
         if (landscape && bleedLayout) {
-            // The text's column keeps the controls' strip at its top.
+            // The text's column keeps the controls' strip at its top, and
+            // without a picture the marks' row under it.
             info.setPadding(
                     padding
-                  , Math.max(
-                        padding
-                      , Math.round(
-                            (CONTROL_STRIP_HEIGHT_DP + 2 * CARD_CONTROL_TOP_DP)
-                                    * density))
+                  , mediaView == null
+                        ? NoMediaMarkBandPx(density)
+                        : Math.max(
+                            padding
+                          , Math.round(
+                                (CONTROL_STRIP_HEIGHT_DP + 2 * CARD_CONTROL_TOP_DP)
+                                        * density))
                   , padding
                   , padding);
         }
@@ -3309,6 +3485,11 @@ final class OverlayAdContentView extends FrameLayout {
                 info.addView(icon, iconParams);
                 info.addView(identityText, textParams);
                 info.addView(body, new LinearLayout.LayoutParams(textParams));
+                // The interstitial's stage, as the end card's banner: the
+                // picture on its blurred copy from the screen's left edge.
+                if (bleedLayout && mediaView != null) {
+                    EnsureEndCardBackdrop(context);
+                }
             }
             info.addView(callToAction, callToActionParams);
             card.addView(
@@ -3318,7 +3499,6 @@ final class OverlayAdContentView extends FrameLayout {
                       , ViewGroup.LayoutParams.MATCH_PARENT
                       , 1f));
             cardLandscape = true;
-            cardMediaInsetPx = 0;
             cardFitColumn = info;
             cardFitWidthPx = cardWidthPx
                     - mediaWidth
@@ -3339,10 +3519,8 @@ final class OverlayAdContentView extends FrameLayout {
                         ViewGroup.LayoutParams.MATCH_PARENT
                       , 0);
         mediaParams.gravity = Gravity.CENTER_HORIZONTAL;
-        // In from the card's top and sides (CardMediaInsetPx).
-        int mediaInset = CardMediaInsetPx(density);
-        mediaParams.setMargins(mediaInset, mediaInset, mediaInset, 0);
-        cardMediaInsetPx = mediaInset;
+        // On the app open card FitCard keeps it off the card's rounding
+        // (CardCornerClearancePx).
         LinearLayout.LayoutParams footParams =
                 new LinearLayout.LayoutParams(
                         textWidth - 2 * padding
@@ -3370,6 +3548,12 @@ final class OverlayAdContentView extends FrameLayout {
             // beside the name and the advertiser, the figures a store shows,
             // the pitch - and the button at the foot.
             if (mediaView != null) PlaceCardMedia(card, mediaView, mediaParams);
+            // Without the banner the listing stands in the middle of what
+            // the button leaves.
+            if (mediaView == null) {
+                card.addView(new Space(context), new LinearLayout.LayoutParams(0, NoMediaMarkBandPx(density)));
+                card.addView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1f));
+            }
             info.setPadding(padding, padding, padding, 0);
             ArrangeEndCardListing(
                     context
@@ -3382,6 +3566,27 @@ final class OverlayAdContentView extends FrameLayout {
                   , advertiser
                   , starRating
                   , body);
+            // With the page to itself the name takes the card's lines.
+            if (mediaView == null) headline.setMaxLines(CARD_HEADLINE_MAX_LINE_COUNT);
+            card.addView(
+                    info
+                  , new LinearLayout.LayoutParams(
+                        textWidth
+                      , ViewGroup.LayoutParams.WRAP_CONTENT));
+            card.addView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1f));
+            card.addView(callToAction, footParams);
+        } else if (mediaView == null) {
+            // Without a picture the interstitial is the app's page, centred
+            // in what the button leaves: the icon as large as the end card's,
+            // the name, the advertiser and the stars, the pitch.
+            int pageIcon = Math.round(END_CARD_ICON_DP * density);
+            iconParams.width = pageIcon;
+            iconParams.height = pageIcon;
+            info.addView(icon, iconParams);
+            info.addView(identityText, textParams);
+            info.addView(body, new LinearLayout.LayoutParams(textParams));
+            card.addView(new Space(context), new LinearLayout.LayoutParams(0, NoMediaMarkBandPx(density)));
+            card.addView(new Space(context), new LinearLayout.LayoutParams(0, 0, 1f));
             card.addView(
                     info
                   , new LinearLayout.LayoutParams(
@@ -3434,6 +3639,11 @@ final class OverlayAdContentView extends FrameLayout {
                         textWidth
                       , ViewGroup.LayoutParams.WRAP_CONTENT));
             card.addView(callToAction, footParams);
+            // The whole stage on the creative's blurred copy, as the end
+            // card's banner: from the screen's top down to the app's strip,
+            // the picture in its middle.
+            cardStageFoot = info;
+            EnsureEndCardBackdrop(context);
         }
 
         cardLandscape = false;
@@ -3445,7 +3655,39 @@ final class OverlayAdContentView extends FrameLayout {
         cardIcon = icon;
         cardMinimumMediaPx = minimumMediaSize;
         cardNaturalMediaHeightPx =
-                Math.round((cardWidthPx - 2 * mediaInset) / mediaAspectRatio);
+                Math.round(cardWidthPx / mediaAspectRatio);
+    }
+
+    // How far down from the face's top a picture this wide, centered, has
+    // to start for its top corners to keep out of the corner controls: each
+    // a disc with the strip's margin round it. Past a disc's center the
+    // picture starts under the strip; clear of the disc it reaches the top;
+    // between the two it starts where the margin's edge stands over its
+    // corner.
+    private static int CardControlClearancePx(int width, int faceWidth, float density) {
+        double radius = CONTROL_STRIP_HEIGHT_DP / 2.0 * density;
+        double reach = radius + CARD_CONTROL_TOP_DP * density;
+        double centreFromSide = (CARD_CONTROL_INSET_DP * density) + radius;
+        double centreFromTop = (CARD_CONTROL_TOP_DP * density) + radius;
+        double inFromCentre = (faceWidth - centreFromSide) - (faceWidth + width) / 2.0;
+        if (inFromCentre >= reach) return 0;
+        if (inFromCentre <= 0) return (int) Math.ceil(centreFromTop + reach);
+        return (int) Math.ceil(centreFromTop
+                + Math.sqrt(reach * reach - inFromCentre * inFromCentre));
+    }
+
+    // How far down from the app open card's top a picture this wide,
+    // centered, has to start for its top corners to stay inside the card's
+    // rounding: the radius down across the card's whole width, nothing once
+    // it stands a radius in from the sides, and between the two where the
+    // curve passes over its corner. Not a pixel of the creative is cut: the
+    // native policy lets a picture lose only width, a video nothing.
+    private static int CardCornerClearancePx(int width, int faceWidth, float density) {
+        double radius = CARD_CORNER_DP * density;
+        double inFromSide = (faceWidth - width) / 2.0;
+        if (inFromSide >= radius) return 0;
+        double across = radius - Math.max(0, inFromSide);
+        return (int) Math.ceil(radius - Math.sqrt(radius * radius - across * across));
     }
 
     // Sizes the card BuildCard arranged, now that its text is bound. In
@@ -3487,14 +3729,10 @@ final class OverlayAdContentView extends FrameLayout {
                         * (!bleedLayout
                                 ? CARD_PORTRAIT_MEDIA_SHARE
                                 : endCard ? END_CARD_MEDIA_SHARE : 1f));
-        // The controls stand in the face's top corners. The picture either
-        // keeps under the strip they stand in, at the face's whole width,
-        // or rises to the face's top between the columns they stand in; the
-        // larger picture wins.
+        // The controls stand in the face's top corners: under the strip they
+        // stand in the picture has the face's whole width.
         int strip = Math.round(
                 (CONTROL_STRIP_HEIGHT_DP + 2 * CARD_CONTROL_TOP_DP) * density);
-        int column = Math.round(
-                (CONTROL_STRIP_HEIGHT_DP + 2 * CARD_CONTROL_INSET_DP) * density);
         for (int step = 0; ; ++step) {
             cardFitColumn.setPadding(0, 0, 0, 0);
             // The picture's row measures at zero, so this is the text alone.
@@ -3507,17 +3745,56 @@ final class OverlayAdContentView extends FrameLayout {
                         , Math.min(mediaCap, room - (bleedLayout ? strip : 0)));
             int top = bleedLayout && cardMedia != null ? strip : 0;
             if (bleedLayout && cardMedia != null) {
-                int between = Math.min(
-                        Math.round((cardFitWidthPx - 2 * column) / cardMediaAspectRatio)
-                      , Math.min(mediaCap, room));
-                int underWidth = Math.min(
-                        cardFitWidthPx
-                      , Math.round(mediaHeight * cardMediaAspectRatio));
-                int betweenWidth = Math.round(between * cardMediaAspectRatio);
-                if ((long) betweenWidth * between > (long) underWidth * mediaHeight) {
-                    mediaHeight = between;
-                    top = 0;
+                // The picture grows on the face's center line until it meets
+                // the text, its own proportions or a control - and the
+                // controls are discs, so a picture a little wider than the
+                // gap between them rises nearly to the top while one far
+                // wider keeps under them, every width between finding its
+                // own height (CardControlClearancePx). Fitting only gets
+                // harder as it grows, so the search halves.
+                int low = 0;
+                int high = Math.max(
+                        0
+                      , Math.min(cardNaturalMediaHeightPx, Math.min(mediaCap, room)));
+                while (low < high) {
+                    int middle = (low + high + 1) / 2;
+                    if (middle <= room - CardControlClearancePx(
+                            Math.round(middle * cardMediaAspectRatio)
+                          , cardFitWidthPx
+                          , density)) {
+                        low = middle;
+                    } else {
+                        high = middle - 1;
+                    }
                 }
+                mediaHeight = low;
+                top = CardControlClearancePx(
+                        Math.round(low * cardMediaAspectRatio)
+                      , cardFitWidthPx
+                      , density);
+            } else if (cardMedia != null) {
+                // The app open card's picture grows the same way against the
+                // card's rounding: across the whole card it starts a radius
+                // down, and narrower, in from the sides, it rises until its
+                // corners meet the curve (CardCornerClearancePx).
+                int low = 0;
+                int high = Math.max(0, mediaHeight);
+                while (low < high) {
+                    int middle = (low + high + 1) / 2;
+                    if (middle <= room - CardCornerClearancePx(
+                            CardMediaWidthPx(middle)
+                          , cardFitWidthPx
+                          , density)) {
+                        low = middle;
+                    } else {
+                        high = middle - 1;
+                    }
+                }
+                mediaHeight = low;
+                top = CardCornerClearancePx(
+                        CardMediaWidthPx(low)
+                      , cardFitWidthPx
+                      , density);
             }
             boolean fits = cardMedia == null
                     ? textHeight <= cardMaxHeightPx
@@ -3529,7 +3806,16 @@ final class OverlayAdContentView extends FrameLayout {
             }
             if (!GiveWay(step, cardHeadline, cardBody, cardIcon, density)) {
                 if (cardMedia != null) {
-                    cardFitColumn.setPadding(0, bleedLayout ? strip : 0, 0, 0);
+                    cardFitColumn.setPadding(
+                            0
+                          , bleedLayout
+                                ? strip
+                                : CardCornerClearancePx(
+                                    CardMediaWidthPx(cardMinimumMediaPx)
+                                  , cardFitWidthPx
+                                  , density)
+                          , 0
+                          , 0);
                     SizeCardMedia(cardMinimumMediaPx);
                 }
                 return;
@@ -3543,10 +3829,14 @@ final class OverlayAdContentView extends FrameLayout {
     private void SizeCardMedia(int height) {
         ViewGroup.LayoutParams params = cardMedia.getLayoutParams();
         params.height = height;
-        params.width = Math.min(
-                cardFitWidthPx - 2 * cardMediaInsetPx
-              , Math.round(height * cardMediaAspectRatio));
+        params.width = CardMediaWidthPx(height);
         cardMedia.requestLayout();
+    }
+
+    private int CardMediaWidthPx(int height) {
+        return Math.min(
+                cardFitWidthPx
+              , Math.round(height * cardMediaAspectRatio));
     }
 
     // The card's column and view at the height FitCard settled on.
@@ -3560,6 +3850,14 @@ final class OverlayAdContentView extends FrameLayout {
                 && nativeAdView.getParent() != null) {
             nativeAdView.setLayoutParams(CardParams());
         }
+    }
+
+    // What a face spread over the screen without a picture keeps clear at its
+    // top: the controls' strip and the marks' row under it.
+    private static int NoMediaMarkBandPx(float density) {
+        return Math.round(
+                (CONTROL_STRIP_HEIGHT_DP + 2 * CARD_CONTROL_TOP_DP + NO_MEDIA_MARK_ROW_DP)
+                        * density);
     }
 
     // The badge and the SDK's AdChoices mark on the picture's top corners,
@@ -3587,21 +3885,57 @@ final class OverlayAdContentView extends FrameLayout {
         boolean onMedia = media != null
                 && media.getVisibility() == View.VISIBLE
                 && media.getWidth() > 0;
-        int mediaLeft = onMedia ? media.getLeft() : 0;
-        int mediaTop = onMedia ? media.getTop() : 0;
-        int mediaRight = onMedia ? media.getRight() : column.getWidth();
+        // Under the scrim the picture is the whole panel, whatever padding
+        // the panel had when it was laid out.
+        int mediaLeft = onMedia && !scrimLayoutActive ? media.getLeft() : 0;
+        int mediaTop = onMedia && !scrimLayoutActive ? media.getTop() : 0;
+        int mediaRight = onMedia && !scrimLayoutActive
+                ? media.getRight()
+                : column.getWidth();
+        // Standing in for the picture, the icon is fitted inside the
+        // picture's slot: the marks take the icon's corners.
+        if (onMedia && !scrimLayoutActive && media instanceof IconMediaView) {
+            View icon = ((IconMediaView) media).icon;
+            mediaLeft += icon.getLeft();
+            mediaTop += icon.getTop();
+            mediaRight = media.getLeft() + icon.getRight();
+        }
         PlaceEndCardBackdrop(media, onMedia);
+        if (cardMediaBackdrop != null) {
+            if (onMedia) CentreCopyOn(cardMediaBackdrop, column, media);
+            if (!onMedia) {
+                cardMediaBackdrop.SetBand(0, 0, 0, 0);
+            } else if (cardLandscape) {
+                cardMediaBackdrop.SetBand(
+                        0, 0, media.getRight(), column.getHeight());
+            } else {
+                cardMediaBackdrop.SetBand(
+                        0, 0, column.getWidth(), media.getBottom());
+            }
+        }
         // Flush on the picture's top corners, as on the rect ads: they are
         // square everywhere, the app open card's picture standing clear of
-        // its rounding (CardMediaInsetPx). A half panel with no picture keeps
-        // them off its corners instead.
-        int markInset = !cardLayout && !onMedia
-                ? Math.round(HALF_MARK_INSET_DP * density)
+        // its rounding (CardCornerClearancePx, CardMediaInsetPx). With no
+        // picture the app open card
+        // keeps them on its own corners; a face spread over the screen and a
+        // half panel, whose corners the controls hold, keep them under the
+        // controls' strip, off its sides.
+        boolean underControls = !onMedia && (!cardLayout || bleedLayout);
+        int markInset = underControls
+                ? Math.round(
+                    (cardLayout ? CARD_CONTROL_INSET_DP : HALF_MARK_INSET_DP)
+                            * density)
                 : 0;
-        AdTheme.ShapeBadge(cardAttribution, markInset == 0);
+        int markTop = underControls
+                ? Math.round(
+                    (cardLayout
+                            ? CONTROL_STRIP_HEIGHT_DP + 2 * CARD_CONTROL_TOP_DP
+                            : HALF_CONTROL_STRIP_DP)
+                            * density)
+                : 0;
         Rect padding = new Rect(
                 0
-              , mediaTop + markInset
+              , mediaTop + markTop
               , Math.max(0, column.getWidth() - mediaRight) + markInset
               , 0);
         if (padding.equals(cardMarkPadding)) return;
@@ -3625,17 +3959,17 @@ final class OverlayAdContentView extends FrameLayout {
                 (FrameLayout.LayoutParams) cardAttribution.getLayoutParams();
         badgeParams.setMargins(
                 mediaLeft + markInset - padding.left
-              , mediaTop + markInset - padding.top
+              , mediaTop + markTop - padding.top
               , 0
               , 0);
         cardAttribution.setLayoutParams(badgeParams);
     }
 
-    // How far the app open card's picture stands in from each edge it
-    // meets: by what the card's rounding takes from a corner, so its own
-    // corners touch the curve and not a pixel of the creative is cut - the
-    // native policy lets a picture lose only width, a video nothing.
-    // Nothing on the full-screen faces, whose corners are square.
+    // How far the app open card's landscape picture stands in from the
+    // card's left, top and bottom: by what the card's rounding takes from a
+    // corner, no more - its own corners touch the curve, and not a pixel of
+    // the creative is cut. Nothing on the full-screen faces, whose corners
+    // are square.
     private int CardMediaInsetPx(float density) {
         return cardLayout && !bleedLayout
                 ? RectAdViewFactory.CornerInsetForRadius(
@@ -3834,31 +4168,20 @@ final class OverlayAdContentView extends FrameLayout {
           , NativeAdStarRatingView starRating
           , TextView body) {
         for (View text : new View[] { identityText, headline, advertiser, body }) {
-            AlignStart(text);
+            CentreUnderIcon(text);
         }
-        identityText.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        identityText.setGravity(Gravity.CENTER_HORIZONTAL);
         headline.setMaxLines(2);
-        headline.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
+        headline.setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);
         body.setMaxLines(3);
-        body.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
+        body.setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);
         body.setPadding(0, Math.round(16 * density), 0, 0);
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        iconParams.gravity = Gravity.CENTER_VERTICAL;
-        iconParams.bottomMargin = 0;
-        iconParams.rightMargin = Math.round(16 * density);
-        row.addView(icon, iconParams);
-        row.addView(
-                identityText
-              , new LinearLayout.LayoutParams(
-                    0
-                  , ViewGroup.LayoutParams.WRAP_CONTENT
-                  , 1f));
-        // Centred down the column beside a landscape picture.
-        info.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        // The icon on a line of its own, every line under it centred; the
+        // whole listing centred down the column beside a landscape picture.
+        info.setGravity(Gravity.CENTER);
+        info.addView(icon, iconParams);
         info.addView(
-                row
+                identityText
               , new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT
                   , ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -3934,50 +4257,41 @@ final class OverlayAdContentView extends FrameLayout {
         return figure;
     }
 
-    // The dimmed, blurred copy of the creative's picture the end card's
-    // banner stands on, behind the ad view; a plain tone when the ad carries
-    // no picture to copy. Blurred where the platform can (Android 12 on).
+    // The creative's blurred copy: of its picture, or of the icon where the
+    // icon stands in for one.
+    private CreativeBackdrop NewBackdrop(Context context) {
+        return iconMedia
+                ? new CreativeBackdrop(context, nativeAd.getIcon().getDrawable())
+                : new CreativeBackdrop(context, nativeAd);
+    }
+
+    // The blurred copy of the creative's picture the end card's
+    // banner, the interstitial's stage and the half panel's picture stand
+    // on, behind the ad view (CreativeBackdrop).
     private void EnsureEndCardBackdrop(Context context) {
         if (cardBackdrop != null) return;
 
-        FrameLayout backdrop = new FrameLayout(context);
-        backdrop.setBackgroundColor(AdTheme.IsDark(context) ? 0xFF1F1F1F : 0xFFE9EEF6);
-        backdrop.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        Drawable image = FindFallbackMediaImage();
-        com.google.android.gms.ads.MediaContent mediaContent = nativeAd.getMediaContent();
-        if (image == null && mediaContent != null) image = mediaContent.getMainImage();
-        if (image != null) {
-            Drawable.ConstantState state = image.getConstantState();
-            ImageView copy = new ImageView(context);
-            copy.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            copy.setImageDrawable(state != null ? state.newDrawable().mutate() : image);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                float radius = 24 * context.getResources().getDisplayMetrics().density;
-                copy.setRenderEffect(
-                        RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+        CreativeBackdrop copy = NewBackdrop(context);
+        View backdrop = new View(context) {
+            @Override
+            protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+                super.onSizeChanged(width, height, oldWidth, oldHeight);
+                copy.SetBand(0, 0, width, height);
             }
-            backdrop.addView(
-                    copy
-                  , new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                      , ViewGroup.LayoutParams.MATCH_PARENT));
-            View dim = new View(context);
-            dim.setBackgroundColor(0x8C000000);
-            backdrop.addView(
-                    dim
-                  , new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                      , ViewGroup.LayoutParams.MATCH_PARENT));
-        }
+        };
+        backdrop.setBackground(copy);
+        backdrop.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         // Drawn from the screen's edge, through this view's cutout padding.
         setClipToPadding(false);
         addView(backdrop, 0, new FrameLayout.LayoutParams(0, 0));
         cardBackdrop = backdrop;
     }
 
-    // Across the screen from its top edge to the foot of the picture, or in
-    // landscape down the screen from its left edge to the picture's right:
-    // the controls stand on it, clear of the creative.
+    // Across the screen from its top edge to the foot of the picture - the
+    // interstitial's to the top of the app's strip, the stage the picture
+    // stands in the middle of - or in landscape down the screen from its
+    // left edge to the picture's right: the controls stand on it, clear of
+    // the creative.
     private void PlaceEndCardBackdrop(View media, boolean onMedia) {
         if (cardBackdrop == null) return;
 
@@ -3990,12 +4304,33 @@ final class OverlayAdContentView extends FrameLayout {
         int[] selfAt = new int[2];
         media.getLocationInWindow(mediaAt);
         getLocationInWindow(selfAt);
+        View drawn = media instanceof IconMediaView
+                ? ((IconMediaView) media).icon
+                : media;
+        int[] drawnAt = new int[2];
+        drawn.getLocationInWindow(drawnAt);
+        // The stage's view stands at this view's own corner, its margins
+        // taking back the padding.
+        int drawnLeft = drawnAt[0] - selfAt[0];
+        int drawnTop = drawnAt[1] - selfAt[1];
+        ((CreativeBackdrop) cardBackdrop.getBackground()).SetCreative(
+                drawnLeft
+              , drawnTop
+              , drawnLeft + drawn.getWidth()
+              , drawnTop + drawn.getHeight());
         int width = cardLandscape
                 ? mediaAt[0] - selfAt[0] + media.getWidth()
                 : getWidth();
-        int height = cardLandscape
-                ? getHeight()
-                : mediaAt[1] - selfAt[1] + media.getHeight();
+        int height;
+        if (cardLandscape) {
+            height = getHeight();
+        } else if (cardStageFoot != null) {
+            int[] footAt = new int[2];
+            cardStageFoot.getLocationInWindow(footAt);
+            height = footAt[1] - selfAt[1];
+        } else {
+            height = mediaAt[1] - selfAt[1] + media.getHeight();
+        }
         FrameLayout.LayoutParams params =
                 (FrameLayout.LayoutParams) cardBackdrop.getLayoutParams();
         if (params.width == width
@@ -4009,6 +4344,21 @@ final class OverlayAdContentView extends FrameLayout {
         params.leftMargin = -getPaddingLeft();
         params.topMargin = -getPaddingTop();
         cardBackdrop.setLayoutParams(params);
+    }
+
+    // The copy centred on the picture as drawn, from where its host stands:
+    // the icon standing in for the picture, or the picture's own view.
+    private static void CentreCopyOn(CreativeBackdrop copy, View host, View media) {
+        View drawn = media instanceof IconMediaView
+                ? ((IconMediaView) media).icon
+                : media;
+        int[] drawnAt = new int[2];
+        int[] hostAt = new int[2];
+        drawn.getLocationInWindow(drawnAt);
+        host.getLocationInWindow(hostAt);
+        int left = drawnAt[0] - hostAt[0];
+        int top = drawnAt[1] - hostAt[1];
+        copy.SetCreative(left, top, left + drawn.getWidth(), top + drawn.getHeight());
     }
 
     private static void Detach(View view) {
@@ -4030,6 +4380,8 @@ final class OverlayAdContentView extends FrameLayout {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         int side = Math.round(14 * density);
         bar.setPadding(side, 0, side, 0);
+        appBarSidePx = side;
+        appBarOverhangPx = Math.round(barHeight / 2f);
         GradientDrawable shape = new GradientDrawable();
         shape.setShape(GradientDrawable.RECTANGLE);
         shape.setColor(AdTheme.Surface(context));
@@ -4046,7 +4398,7 @@ final class OverlayAdContentView extends FrameLayout {
         ImageView gameIcon = new ImageView(context);
         gameIcon.setScaleType(ImageView.ScaleType.CENTER_CROP);
         gameIcon.setImageDrawable(packages.getApplicationIcon(application));
-        RoundCorners(gameIcon, ICON_CORNER_RATIO);
+        RoundCorners(gameIcon, AdTheme.ICON_CORNER_RATIO);
         int iconSize = Math.round(APP_BAR_ICON_DP * density);
         LinearLayout.LayoutParams iconParams =
                 new LinearLayout.LayoutParams(iconSize, iconSize);
@@ -4129,13 +4481,28 @@ final class OverlayAdContentView extends FrameLayout {
               , barHeight
               , Gravity.TOP | Gravity.END);
         barParams.topMargin = Math.round(APP_BAR_GAP_DP * density);
-        // The right end runs off the screen, as AdMob's bar does.
-        barParams.rightMargin = -Math.round(barHeight / 2f);
         addView(bar, barParams);
         appBar = bar;
         appBarSpinner = spinner;
         appBarReady = ready;
+        PlaceAppBar();
         SyncAppBar();
+    }
+
+    // The bar's right end runs off the screen, as AdMob's bar does: through
+    // a cutout's band on that side too, what it holds staying clear of it.
+    private void PlaceAppBar() {
+        if (appBar == null) return;
+
+        int band = getPaddingRight();
+        FrameLayout.LayoutParams params =
+                (FrameLayout.LayoutParams) appBar.getLayoutParams();
+        int margin = -(appBarOverhangPx + band);
+        if (params.rightMargin == margin) return;
+
+        params.rightMargin = margin;
+        appBar.setLayoutParams(params);
+        appBar.setPadding(appBarSidePx, 0, appBarSidePx + band, 0);
     }
 
     // Where the app bar is the way out, it shows the countdown's state and
@@ -4264,6 +4631,7 @@ final class OverlayAdContentView extends FrameLayout {
         setOnApplyWindowInsetsListener((view, windowInsets) -> {
             Rect insets = SafeInsets(windowInsets.getDisplayCutout());
             view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            PlaceAppBar();
             if (cardLayout && !insets.equals(cardBuiltCutout)) {
                 cardBuiltHeightPx = 0;
                 post(this::RefitCard);
@@ -4360,7 +4728,6 @@ final class OverlayAdContentView extends FrameLayout {
         background.setShape(GradientDrawable.RECTANGLE);
         background.setColor(AdTheme.ATTRIBUTION);
         attribution.setBackground(background);
-        AdTheme.ShapeBadge(attribution, false);
         return attribution;
     }
 
@@ -4417,36 +4784,35 @@ final class OverlayAdContentView extends FrameLayout {
         }
     }
 
-    // The close and the countdown take the tone of what they stand on: dark
-    // over the dimmed game around the app open ad's card, over the end card's
-    // dimmed copy of its creative, and over a dark theme's surface.
-    private void StyleControls(boolean onEndCardBackdrop) {
+    // The close and the countdown take the tone of what they stand on: their
+    // own dark disc over the creative's copy, light over the dimmed game around
+    // the app open ad's card and over a dark theme's surface.
+    private void StyleControls(boolean onCopy) {
         boolean darkBackdrop = (cardLayout && !bleedLayout)
-                || onEndCardBackdrop
                 || AdTheme.IsDark(getContext());
-        if (controlsDark != null && controlsDark == darkBackdrop) return;
+        String disc = onCopy
+                ? COPY_DISC_COLOR
+                : darkBackdrop ? DARK_BACKDROP_DISC_COLOR : CLOSE_BACKGROUND_COLOR;
+        String glyph = onCopy
+                ? COPY_GLYPH_COLOR
+                : darkBackdrop ? DARK_BACKDROP_GLYPH_COLOR : CLOSE_GLYPH_COLOR;
+        if (disc.equals(controlsDisc)) return;
 
-        controlsDark = darkBackdrop;
-        ApplyCloseGlyph(close, getResources().getDisplayMetrics().density, darkBackdrop);
-        countdown.setBackground(
-                Disc(darkBackdrop ? DARK_BACKDROP_DISC_COLOR : CLOSE_BACKGROUND_COLOR));
-        countdown.setTextColor(
-                Color.parseColor(darkBackdrop ? DARK_BACKDROP_GLYPH_COLOR : CLOSE_GLYPH_COLOR));
+        controlsDisc = disc;
+        ApplyCloseGlyph(close, getResources().getDisplayMetrics().density, disc, glyph);
+        countdown.setBackground(Disc(disc));
+        countdown.setTextColor(Color.parseColor(glyph));
     }
 
-    // The tonal disc and its cross, for a light or a dark backdrop.
+    // The disc and its cross.
     private static void ApplyCloseGlyph(
             TextView close
           , float density
-          , boolean darkBackdrop) {
+          , String disc
+          , String glyph) {
         close.setBackground(new LayerDrawable(new Drawable[] {
-                Disc(darkBackdrop ? DARK_BACKDROP_DISC_COLOR : CLOSE_BACKGROUND_COLOR)
-              , new CloseGlyphDrawable(
-                    density
-                  , Color.parseColor(
-                        darkBackdrop
-                                ? DARK_BACKDROP_GLYPH_COLOR
-                                : CLOSE_GLYPH_COLOR)) }));
+                Disc(disc)
+              , new CloseGlyphDrawable(density, Color.parseColor(glyph)) }));
     }
 
     private static Drawable Disc(String color) {
@@ -4626,7 +4992,7 @@ final class OverlayAdContentView extends FrameLayout {
           , boolean hasDisplayableMedia
           , int requestedPanelHeight
           , LinearLayout contentColumn
-          , MediaView mediaView) {
+          , View mediaView) {
         // The strip inset exists so nothing that matters can sit under the
         // corner controls - but the controls and badges draw on top with their
         // own opaque backgrounds, exactly how Google's interstitial overlays
@@ -4668,7 +5034,7 @@ final class OverlayAdContentView extends FrameLayout {
           , float mediaAspectRatio
           , int requestedPanelHeight
           , LinearLayout contentColumn
-          , MediaView mediaView) {
+          , View mediaView) {
         int contentWidth = Math.max(
                 0
               , displayMetrics.widthPixels - 2 * horizontalPadding);
@@ -4716,6 +5082,9 @@ final class OverlayAdContentView extends FrameLayout {
             DisplayMetrics displayMetrics
           , float mediaAspectRatio
           , int panelHeight) {
+        // Beside the text the icon standing in for the picture would sit
+        // next to the identity row's own icon, the same picture twice.
+        if (iconMedia) return false;
         if (mediaAspectRatio >= SIDE_MEDIA_MAX_ASPECT) return false;
         if (panelHeight > displayMetrics.widthPixels
                 * SIDE_MEDIA_MAX_PANEL_HEIGHT_RATIO) {
@@ -4784,7 +5153,7 @@ final class OverlayAdContentView extends FrameLayout {
     private void ObserveMediaSize(
             int minimumMediaSize
           , LinearLayout contentColumn
-          , MediaView mediaView
+          , View mediaView
           , Drawable fallbackMediaImage) {
         Runnable matchMediaSize = () -> MatchMediaSizeToAvailableSpace(
                 minimumMediaSize
@@ -4799,7 +5168,7 @@ final class OverlayAdContentView extends FrameLayout {
     private void MatchMediaSizeToAvailableSpace(
             int minimumMediaSize
           , LinearLayout contentColumn
-          , MediaView mediaView
+          , View mediaView
           , Drawable fallbackMediaImage) {
         // Full column width, padding included: the media bleeds through the
         // side padding by negative margins, so capping it at the padded width
@@ -4855,7 +5224,7 @@ final class OverlayAdContentView extends FrameLayout {
 
     private static int ResolveNonMediaContentHeight(
             LinearLayout contentColumn
-          , MediaView mediaView) {
+          , View mediaView) {
         int resolvedHeight =
                 contentColumn.getPaddingTop()
                         + contentColumn.getPaddingBottom();
@@ -4887,14 +5256,15 @@ final class OverlayAdContentView extends FrameLayout {
           , TextView countdown
           , TextView close
           , int controlGap
-          , int rightControlInset) {
+          , int rightControlInset
+          , int topInset) {
         Runnable alignControlsToBadges = () -> {
             // The left control follows the attribution badge - which in the
             // side-media layout already stepped off the picture to the
             // media's edge.
             int measuredLeftInset = attribution.getRight() + controlGap;
             int measuredRightInset = rightControlInset;
-            int measuredTopInset = 0;
+            int measuredTopInset = topInset;
             UpdateControlInsets(
                     countdown
                   , measuredLeftInset
@@ -4983,6 +5353,18 @@ final class OverlayAdContentView extends FrameLayout {
 
     private float GetMediaAspectRatio(Drawable fallbackMediaImage) {
         mediaAspectReported = true;
+        // The icon is weighed by its own shape: a box wider than the icon is
+        // room it never shows anything in.
+        if (iconMedia) {
+            Drawable icon = nativeAd.getIcon() != null
+                    ? nativeAd.getIcon().getDrawable()
+                    : null;
+            return icon != null
+                    && icon.getIntrinsicWidth() > 0
+                    && icon.getIntrinsicHeight() > 0
+                    ? icon.getIntrinsicWidth() / (float) icon.getIntrinsicHeight()
+                    : 1f;
+        }
         if (fallbackMediaImage != null
                 && fallbackMediaImage.getIntrinsicWidth() > 0
                 && fallbackMediaImage.getIntrinsicHeight() > 0) {

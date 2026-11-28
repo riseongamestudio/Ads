@@ -1,5 +1,6 @@
 ﻿using RiseOn.Ads.Editor;
 using RiseOn.Consent.Editor;
+using RiseOn.Utils.Editor;
 using UnityEditor;
 using UnityEngine;
 
@@ -14,6 +15,7 @@ namespace RiseOn.Ads.Max.Editor {
 
         static MaxEditor() {
             AdsEditorHooks.RegisterMediationDrawer(typeof(MaxMediation), _ => {
+                SettingsIssue.Draw(MaxSwiftPackages.Issues());
                 AdsSdkSettingsGui.Draw(AppLovinSettings.Instance, Draw);
                 networks.Draw();
             });

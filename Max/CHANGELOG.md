@@ -6,6 +6,15 @@ Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-29
+
+### Thêm
+
+- Build iOS dừng khi External Dependency Manager bật Swift Package Manager mà có
+  adapter AppLovin ghi phiên bản Swift package EDM không đọc được (như `8.2.1.0.0`,
+  `{IOS_ADAPTER_VERSION}`): EDM lỗi sau khi export và project Xcode thiếu thư viện iOS.
+  Trang **RiseOn > Ads** báo lỗi dưới mediation MAX kèm nút **Use CocoaPods**.
+
 ## [1.2.0] - 2026-11-27
 
 Cần `com.riseon.ads` 4.0.0: adapter bản này không chạy với Core 3.0.0.

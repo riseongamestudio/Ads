@@ -19,6 +19,9 @@ public abstract class BaseAd {
     protected static final String TAG = "BaseAd";
     protected static final int INTERNAL_LOAD_ERROR = -1;
     protected static final int INTERNAL_PRESENTATION_ERROR = -2;
+    // The pool stopped loading: its ads fit no place drawing from it
+    // (NativeAdPool.Stall). AdError.PoolStalled on the C# side.
+    static final int POOL_STALLED_ERROR = -3;
     private static final double MICROS_PER_CURRENCY_UNIT = 1_000_000.0d;
 
     protected final AtomicInteger loadGeneration = new AtomicInteger();

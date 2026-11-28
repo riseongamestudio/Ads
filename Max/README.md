@@ -56,7 +56,7 @@ package:
     }
   ],
   "dependencies": {
-    "com.riseon.ads.max": "1.2.0"
+    "com.riseon.ads.max": "1.3.0"
   }
 }
 ```
@@ -104,6 +104,14 @@ Dưới mediation trên trang **RiseOn > Ads** hiện, đọc và ghi thẳng v�
 **Consent flow của MAX phải tắt** (Integration Manager > Privacy Settings), vì nó hiện
 form và popup ATT lần nữa. Khi nó bật, trang **RiseOn > Consent** báo lỗi kèm nút
 **Turn it off**, và build dừng.
+
+**Build iOS kéo thư viện qua CocoaPods.** Nhiều adapter của AppLovin ghi phiên bản
+Swift package mà External Dependency Manager không đọc được, như `8.2.1.0.0` và
+`{IOS_ADAPTER_VERSION}`. Khi EDM bật Swift Package Manager (Assets > External
+Dependency Manager > iOS Resolver > Settings), bước resolve của nó lỗi sau khi export,
+và project Xcode thiếu thư viện iOS. Lúc đó, dưới mediation trên trang **RiseOn > Ads**
+có lỗi kèm tên các package ấy và nút **Use CocoaPods** (tắt Swift Package Manager của
+EDM), và build iOS dừng.
 
 ## Network
 

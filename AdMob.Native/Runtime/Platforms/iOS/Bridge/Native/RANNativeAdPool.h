@@ -93,6 +93,8 @@ NSTimeInterval RANNativeAdPoolNow(void);
       unfitSizeKey:(int64_t)unfitSizeKey;
 // An ad that was displayed, or that its holder is done with.
 - (void)destroyAd:(nullable GADNativeAd *)ad;
+// From a consumer that displayed an ad: the pool's ads do fit somewhere.
+- (void)noteDisplayed;
 // From a consumer that found nothing for its size: makes room in a full
 // pool, then loads when it may.
 - (void)requestForSizeKey:(int64_t)sizeKey;

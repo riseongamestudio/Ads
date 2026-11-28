@@ -340,6 +340,7 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
     }
 
     void NotifyDisplayed() {
+        if (pool != null) pool.NoteDisplayed();
         RectAdListener current = listener;
         if (current == null) return;
         AdEventDispatcher.Post(() -> {

@@ -125,6 +125,12 @@ namespace RiseOn.Ads {
         public async UniTaskVoid InitializeAsync() {
             var cancellationToken = lifetime.Token;
             try {
+                // The mediations' SDKs run on Android and iOS alone: elsewhere the pack stays up and shows nothing.
+                if (!Application.isEditor && Application.platform is not RuntimePlatform.Android and not RuntimePlatform.IPhonePlayer) {
+                    Debug.LogError($"{nameof(AdsSdk)}: ads do not run on {Application.platform}, only on Android and iOS; nothing is shown");
+                    return;
+                }
+
                 // Side by side: Remote Config fetches while the player answers the consent form.
                 var resolving = ResolvePrioritiesAsync();
                 var consent   = await ConsentFlow.WaitUntilCompleteAsync();

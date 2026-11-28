@@ -1,5 +1,7 @@
 #import "RANOverlayAdContentView.h"
 #import "RANAdTheme.h"
+#import "RANBaseAd.h"
+#import "RANCreativeBackdrop.h"
 
 #import "RANAdTextLabel.h"
 #import "RANNativeAdStarRatingView.h"
@@ -120,8 +122,16 @@ static const CGFloat kRANAvoidIconSize = 28;
 static const CGFloat kRANMinMediaLowerContent = 88;
 static const CGFloat kRANMinPanelHeight = 48;
 // Below this the panel is a strip, and the strip is one row.
-static const CGFloat kRANTickerMaxPanelHeight = 120;
-static const CGFloat kRANTickerCtaMinHeight = 32;
+// The icon standing in for the picture (RANIconMediaView): a list's avatar
+// at least.
+static const CGFloat kRANIconMediaFloor = 48;
+// Under a picture's floor a panel holds no column: one row there
+// (_rowLayout), its button this tall at least.
+static const CGFloat kRANRowMaxPanelHeight = 120;
+static const CGFloat kRANRowCtaMinHeight = 32;
+// The row's button: a pill round its word, never a disc, a gap either side.
+static const CGFloat kRANRowCtaMinWidth = 48;
+static const CGFloat kRANRowCtaGap = 8;
 static const CGFloat kRANMinBadgeSize = 15;
 static const CGFloat kRANAttributionWidth = 26;
 static const CGFloat kRANAttributionHeight = 18;
@@ -200,8 +210,8 @@ static const NSTimeInterval kRANClosePressSeparation = 0.1;
 // REDIRECT_TIMEOUT_MS.
 static const NSTimeInterval kRANRedirectTimeout = 3.0;
 
-// An icon's corners, as a launcher rounds them.
-static const CGFloat kRANIconCornerRatio = 0.22f;
+// The app bar's icon corners, as a launcher rounds them.
+static const CGFloat kRANAppBarIconCornerRatio = 0.22f;
 
 // The full-screen arrangements, ordinals shared with the C# FullScreenLayout.
 static const int32_t kRANLayoutAppOpen = 1;
@@ -209,7 +219,6 @@ static const int32_t kRANLayoutEndCard = 2;
 // Behind media narrower or shorter than its box, a picture's or a video's:
 // light, so the letterbox reads as part of the card. Black bars beside a tall
 // video merged into a dark panel and cut the card in two.
-static const uint32_t kRANCardMediaBackdropColor = 0xFFF1F3F4;
 static const CGFloat kRANCardCorner = 20;
 static const CGFloat kRANCardMargin = 16;
 static const CGFloat kRANCardMaxWidth = 440;
@@ -228,9 +237,12 @@ static const CGFloat kRANEndCardIconSize = 88;
 static const CGFloat kRANCardCallToActionHeight = 52;
 static const CGFloat kRANCardControlInset = 12;
 static const CGFloat kRANCardControlTop = 8;
-// Where the AdChoices view sits on the card: 6pt in from its corner, where
-// the Ads placeholders and the Editor preview draw the mark.
-static const CGFloat kRANCardAdChoicesInset = 6;
+// Without a picture the badge and the AdChoices mark stand in a row under
+// the controls' strip: the badge's height and a gap under it, which the
+// face's content keeps clear of.
+static const CGFloat kRANNoMediaMarkRow = 26;
+static const CGFloat kRANNoMediaMarkBand =
+        kRANControlStripHeight + 2 * kRANCardControlTop + kRANNoMediaMarkRow;
 // The text and the button of a full-screen face, at most, so a tablet's lines
 // stay readable while the picture spans the screen.
 static const CGFloat kRANBleedTextMaxWidth = 560;
@@ -246,6 +258,11 @@ static const uint32_t kRANCloseDiscColor = 0x14000000;
 static const uint32_t kRANCloseGlyphColor = 0xFF444746;
 static const uint32_t kRANDarkBackdropDiscColor = 0x24FFFFFF;
 static const uint32_t kRANDarkBackdropGlyphColor = 0xFFE3E3E3;
+// Over the creative's blurred copy, which takes any colour the creative has: a
+// dark translucent disc and a white glyph, as a video player's controls,
+// readable over light and dark alike.
+static const uint32_t kRANCopyDiscColor = 0x66000000;
+static const uint32_t kRANCopyGlyphColor = 0xFFFFFFFF;
 // The app open ad's bar back to the game, as AdMob draws its own: the theme's
 // surface, its left end round, running off the screen's right edge.
 // The way out, so a full finger target.
@@ -379,7 +396,8 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
 
     GADNativeAdView *_nativeAdView;
     RANLinearLayoutView *_contentColumn;
-    GADMediaView *_mediaView;
+    // The GADMediaView, or the icon standing in for the picture.
+    UIView *_mediaView;
     RANLinearLayoutView *_identityRow;
     RANLinearLayoutView *_identityText;
     UIImageView *_icon;
@@ -389,12 +407,18 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
     RANAdTextLabel *_body;
     UIButton *_callToAction;
     // The end card's store figures: the price and the store, beside the
-    // rating; and the dimmed, blurred copy of the creative its banner stands
+    // rating; and the blurred copy of the creative its banner stands
     // on (ran_arrangeEndCardListing, ran_placeEndCardBackdrop).
     RANAdTextLabel *_price;
     RANAdTextLabel *_store;
     RANLinearLayoutView *_endCardFigures;
     UIView *_endCardBackdrop;
+    // The view whose top ends the interstitial's stage in portrait; nil on
+    // the other faces, whose backdrop ends at the picture's foot.
+    UIView *_cardStageFoot;
+    // The app open card's: the copy its picture stands on, under the card's
+    // children (ran_layoutCard sizes it).
+    RANCreativeBackdrop *_cardMediaBackdrop;
     RANPaddedLabel *_attribution;
     GADAdChoicesView *_adChoicesView;
     RANPaddedLabel *_countdown;
@@ -452,8 +476,13 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
     UIView *_scrimVeil;
     CGFloat _avoidancePanelHeight;
     RANLinearLayoutView *_sideRail;
-    BOOL _iconHero;
-    BOOL _tickerLayout;
+    // The picture's slot shows the icon (RANIconMediaView), and no
+    // GADMediaView is registered.
+    BOOL _iconMedia;
+    // A panel under a picture's floor holds no column: one row - the icon,
+    // the name and the button - on the theme's surface, the corner controls
+    // beside it.
+    BOOL _rowLayout;
     CGFloat _minimumMediaSize;
     CGFloat _mediaAspectRatio;
     UIImage *_fallbackMediaImage;
@@ -752,44 +781,51 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
     _fallbackMediaImage = (!hasVideoContent && mainMediaImage == nil)
             ? [self ran_findFallbackMediaImage]
             : nil;
-    _hasDisplayableMedia = hasVideoContent
+    BOOL hasPicture = hasVideoContent
             || mainMediaImage != nil
             || _fallbackMediaImage != nil;
-    _minimumMediaSize = hasVideoContent
+    CGFloat pictureFloor = hasVideoContent
             ? kRANMinVideoMediaSize
             : kRANMinImageMediaSize;
     _mediaIsVideo = hasVideoContent;
-    _mediaAspectRatio = [self ran_mediaAspectRatio];
     CGSize hbScreen = UIScreen.mainScreen.bounds.size;
     CGFloat sidePanelHeight = _fullScreen
             ? hbScreen.height
             : requestedPanelHeight;
-    _tickerLayout = !_fullScreen
-            && requestedPanelHeight < kRANTickerMaxPanelHeight;
-    BOOL panelHostsMedia = _fullScreen
+    // A video stands above the text or nowhere: Google serves it only into
+    // a media view of 120pt or more, unveiled, and flags it without one. A
+    // still picture needs only its own floor of the panel, as the scrim can
+    // lay the text over it.
+    BOOL panelHostsPicture = _fullScreen
             || requestedPanelHeight
-                    >= _minimumMediaSize + kRANMinMediaLowerContent;
-    // With the media dropped - or a creative that never had any - the
-    // registered icon stands in for it, the way the rect ad works.
-    _iconHero = !_fullScreen
-            && !_tickerLayout
-            && (!_hasDisplayableMedia || !panelHostsMedia)
+                    >= pictureFloor
+                            + (hasVideoContent ? kRANMinMediaLowerContent : 0);
+    // No picture fits a row, and the icon is already in it: nothing stands
+    // in the picture's place there.
+    _rowLayout = !_fullScreen
+            && requestedPanelHeight < kRANRowMaxPanelHeight;
+    // A creative with no picture, or a still one the panel cannot hold,
+    // shows its icon in the picture's place, in the same layouts: the icon
+    // keeps its own cell too.
+    _iconMedia = !hasVideoContent
+            && !_rowLayout
+            && (!hasPicture || !panelHostsPicture)
             && _nativeAd.icon.image != nil;
-    _hasDisplayableMedia = _hasDisplayableMedia
-            && panelHostsMedia
-            && !_tickerLayout;
-    // A video has no way down to the icon or the ticker: Google serves it
-    // only into a MediaView of 120pt or more and flags it without one. A
-    // panel that cannot hold one drops the creative.
-    if (hasVideoContent && !_hasDisplayableMedia) {
+    _hasDisplayableMedia = (hasPicture && panelHostsPicture) || _iconMedia;
+    if (hasVideoContent && !panelHostsPicture) {
         _layoutUnrenderable = YES;
     }
+    _minimumMediaSize = _iconMedia ? kRANIconMediaFloor : pictureFloor;
+    _mediaAspectRatio = [self ran_mediaAspectRatio];
     // A picture directly above the identity row is its own separator; the
     // row's top padding would only widen a seam already there.
     _mediaAboveIdentity = _hasDisplayableMedia;
     _cardLayout = _fullScreen;
+    // The icon in the picture's place stands only above the text, on its
+    // blurred copy: a side column letterboxes in black.
     _sideMediaLayout = !_cardLayout
             && _hasDisplayableMedia
+            && !_iconMedia
             && [self ran_shouldUseSideMediaForPanelHeight:sidePanelHeight];
 
     // One line per build: every layout decision and its inputs, so a
@@ -797,12 +833,12 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
 
     [self ran_configureBackground];
 
-    _nativeAdView = [[GADNativeAdView alloc] init];
+    _nativeAdView = [[RANNativeAdView alloc] init];
     _contentColumn = [[RANLinearLayoutView alloc] init];
     _contentColumn.ran_vertical = YES;
     _contentColumn.ran_gravity =
             RANGravityCenterVertical | RANGravityCenterHorizontal;
-    _stackedHalf = !_cardLayout && !_sideMediaLayout && !_tickerLayout;
+    _stackedHalf = !_cardLayout && !_sideMediaLayout && !_rowLayout;
     CGFloat columnPadding = [self ran_columnPadding];
     _contentColumn.ran_padding = UIEdgeInsetsMake(
             [self ran_controlStripHeight]
@@ -810,11 +846,28 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
           , _stackedHalf ? kRANHalfBottomPadding : 0
           , columnPadding);
 
-    _mediaView = [[GADMediaView alloc] init];
+    if (_iconMedia) {
+        _mediaView = [[RANIconMediaView alloc] initWithIcon:_nativeAd.icon.image];
+    } else {
+        GADMediaView *pictureView = [[GADMediaView alloc] init];
+        pictureView.contentMode = UIViewContentModeScaleAspectFit;
+        // The creative's own view draws a point past the media's bounds
+        // (a 435pt GADWebAdView seen reaching 436, iOS 18 simulator,
+        // 2026-11-28): held to them, its edge meets the backdrop's.
+        pictureView.clipsToBounds = YES;
+        if (hasVideoContent || mainMediaImage != nil) {
+            pictureView.mediaContent = mediaContent;
+        } else if (_fallbackMediaImage != nil) {
+            _fallbackMediaImageView =
+                    [[UIImageView alloc] initWithImage:_fallbackMediaImage];
+            _fallbackMediaImageView.contentMode = UIViewContentModeScaleAspectFit;
+            [pictureView addSubview:_fallbackMediaImageView];
+        }
+        _mediaView = pictureView;
+    }
     // Deliberately black: when a creative reports one ratio but renders
     // less inside it, the black ground makes the shortfall visible.
     _mediaView.backgroundColor = UIColor.blackColor;
-    _mediaView.contentMode = UIViewContentModeScaleAspectFit;
     _mediaView.ran_minimumSize =
             CGSizeMake(_minimumMediaSize, _minimumMediaSize);
     _mediaView.ran_layoutWidth = RANLayoutMatchParent;
@@ -824,14 +877,6 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
     // inset.
     _mediaView.ran_layoutMargins = UIEdgeInsetsMake(
             0, -columnPadding, 0, -columnPadding);
-    if (hasVideoContent || mainMediaImage != nil) {
-        _mediaView.mediaContent = mediaContent;
-    } else if (_fallbackMediaImage != nil) {
-        _fallbackMediaImageView =
-                [[UIImageView alloc] initWithImage:_fallbackMediaImage];
-        _fallbackMediaImageView.contentMode = UIViewContentModeScaleAspectFit;
-        [_mediaView addSubview:_fallbackMediaImageView];
-    }
 
     _identityRow = [[RANLinearLayoutView alloc] init];
     _identityRow.ran_vertical = NO;
@@ -845,18 +890,12 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
           , 0);
     _identityRow.ran_layoutWidth = RANLayoutMatchParent;
 
-    _icon = [[UIImageView alloc] init];
+    _icon = [[RANIconView alloc] init];
     _icon.contentMode = UIViewContentModeScaleAspectFill;
-    _icon.clipsToBounds = YES;
     _icon.ran_layoutWidth = kRANMinIconSize;
     _icon.ran_layoutHeight = kRANMinIconSize;
     _icon.ran_layoutMargins = UIEdgeInsetsMake(0, 0, 0, kRANIconGap);
-    if (_iconHero) {
-        _icon.contentMode = UIViewContentModeScaleAspectFit;
-        _icon.clipsToBounds = NO;
-    } else if (!_sideMediaLayout) {
-        [_identityRow addSubview:_icon];
-    }
+    if (!_sideMediaLayout) [_identityRow addSubview:_icon];
 
     _identityText = [[RANLinearLayoutView alloc] init];
     _identityText.ran_vertical = YES;
@@ -1005,7 +1044,7 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
         // The rail is narrow, so the icon never shares a line with text
         // here: it stands alone and the identity stack follows below at the
         // rail's full width.
-        if (!_iconHero) {
+        {
             CGFloat railWidth = MAX(
                     0, railOuterWidth - railGap - sideRowRightPadding);
             CGFloat railIconSize = MAX(
@@ -1052,39 +1091,37 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
             [_contentColumn addSubview:_callToAction];
         }
         _sideRail = rail;
-    } else if (_tickerLayout) {
+    } else if (_rowLayout) {
         _contentColumn.ran_padding = UIEdgeInsetsZero;
+        _body.ran_gone = YES;
         _body.hidden = YES;
+        _advertiser.ran_gone = YES;
         _advertiser.hidden = YES;
+        _starRating.ran_gone = YES;
         _starRating.hidden = YES;
         _headline.maxLines = 1;
-        _callToAction.ran_minimumSize =
-                CGSizeMake(0, kRANTickerCtaMinHeight);
+        _headline.marquee = YES;
+        _callToAction.ran_minimumSize = CGSizeMake(
+                kRANRowCtaMinWidth, kRANRowCtaMinHeight);
         _callToAction.ran_layoutWidth = RANLayoutWrapContent;
-        RANLinearLayoutView *ticker = [[RANLinearLayoutView alloc] init];
-        ticker.ran_vertical = NO;
-        ticker.ran_gravity = RANGravityCenterVertical;
-        CGFloat tickerControlReserve =
+        _callToAction.ran_layoutMargins = UIEdgeInsetsMake(
+                0, kRANRowCtaGap, 0, kRANRowCtaGap);
+        RANLinearLayoutView *row = [[RANLinearLayoutView alloc] init];
+        row.ran_vertical = NO;
+        row.ran_gravity = RANGravityCenterVertical;
+        CGFloat controlReserve =
                 kRANControlStripHeight + kRANRightControlInset;
-        ticker.ran_padding = UIEdgeInsetsMake(
-                0, tickerControlReserve, 0, tickerControlReserve);
+        row.ran_padding = UIEdgeInsetsMake(
+                0, controlReserve, 0, controlReserve);
         _identityRow.ran_padding = UIEdgeInsetsZero;
         _identityRow.ran_layoutWidth = 0;
         _identityRow.ran_layoutWeight = 1;
-        [ticker addSubview:_identityRow];
-        [ticker addSubview:_callToAction];
-        ticker.ran_layoutWidth = RANLayoutMatchParent;
-        [_contentColumn addSubview:ticker];
+        [row addSubview:_identityRow];
+        [row addSubview:_callToAction];
+        row.ran_layoutWidth = RANLayoutMatchParent;
+        [_contentColumn addSubview:row];
     } else {
-        if (_hasDisplayableMedia) {
-            [_contentColumn addSubview:_mediaView];
-        } else if (_iconHero) {
-            _icon.ran_layoutWidth = RANLayoutMatchParent;
-            _icon.ran_layoutHeight = 0;
-            _icon.ran_layoutWeight = 1;
-            _icon.ran_layoutMargins = UIEdgeInsetsZero;
-            [_contentColumn addSubview:_icon];
-        }
+        if (_hasDisplayableMedia) [_contentColumn addSubview:_mediaView];
         [_contentColumn addSubview:_identityRow];
         [_contentColumn addSubview:_body];
         [_contentColumn addSubview:_callToAction];
@@ -1094,10 +1131,9 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
     _attribution = [self ran_createAttributionLabel];
     [_nativeAdView addSubview:_attribution];
 
-    // The SDK's AdChoices mark goes where the template puts this view, the
-    // way GADNativeAdView's adChoicesView is meant to be used, rather than at
-    // a corner of the ad view the SDK picks.
-    _adChoicesView = [[GADAdChoicesView alloc] init];
+    // Where the template wants the SDK's AdChoices mark; RANNativeAdView
+    // moves the mark onto it.
+    _adChoicesView = [[RANAdChoicesReserve alloc] init];
     [_nativeAdView addSubview:_adChoicesView];
     _nativeAdView.adChoicesView = _adChoicesView;
 
@@ -1119,17 +1155,18 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
                        safeArea:RANKeyWindowSafeArea()];
     }
     // One anchor per block: where the icon stands alone above the text -
-    // the rail beside a side media, or the icon standing in for a missing
-    // picture - the text centers under it. A centered icon over left-aligned
-    // lines reads as two blocks that never agreed. Text that spilled below
-    // the row belongs to the full-width block and keeps its left edge.
-    if (_sideMediaLayout || _iconHero) {
+    // the rail beside a side media - the text centers under it. A centered
+    // icon over left-aligned lines reads as two blocks that never agreed.
+    // Text that spilled below the row belongs to the full-width block and
+    // keeps its left edge.
+    if (_sideMediaLayout) {
         RANCentreUnderIcon(_headline);
         RANCentreUnderIcon(_advertiser);
         RANCentreUnderIcon(_starRating);
         if (!_sideBodySpilled) RANCentreUnderIcon(_body);
     }
-    if (!_fullScreen && !_tickerLayout) {
+    // The row is complete as built: one line in the panel's middle.
+    if (!_fullScreen && !_rowLayout) {
         if (_sideMediaLayout) {
             [self ran_configureResponsiveSideRailWithPanelHeight:
                     _sideRailHeight > 0
@@ -1148,11 +1185,18 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
         [self ran_enableControlAvoidanceWithPanelHeight:0];
     }
     // Registered here, after the template is decided.
-    if (_hasDisplayableMedia) {
-        _nativeAdView.mediaView = _mediaView;
+    if (_hasDisplayableMedia && !_iconMedia) {
+        _nativeAdView.mediaView = (GADMediaView *)_mediaView;
     }
     _nativeAdView.nativeAd = _nativeAd;
     [self addSubview:_nativeAdView];
+    if (_stackedHalf && _hasDisplayableMedia) {
+        // The strip and the picture on the creative's blurred copy, as the
+        // end card's banner: the panel's rounded corners cut the copy, never
+        // the creative.
+        _mediaView.backgroundColor = UIColor.clearColor;
+        [self ran_ensureEndCardBackdrop];
+    }
 
     _countdown = [self ran_createControlLabelWithText:
                     [NSString stringWithFormat:@"%lld"
@@ -1358,7 +1402,7 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
     attribution.font = [UIFont boldSystemFontOfSize:11];
     attribution.textAlignment = NSTextAlignmentCenter;
     attribution.backgroundColor = RANARGB(kRANThemeAttribution);
-    RANShapeBadge(attribution, NO);
+    RANShapeBadge(attribution);
     attribution.ran_contentInsets = UIEdgeInsetsMake(0, 6, 0, 6);
     attribution.ran_minimumSize = CGSizeMake(
             MAX(kRANAttributionWidth, kRANMinBadgeSize)
@@ -1466,8 +1510,53 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
     return nil;
 }
 
+// The picture the creative's blurred copy is made of: its first image, else
+// the media's own still, else the icon - which it always is where the icon
+// stands in for the picture.
+- (UIImage *)ran_backdropPicture {
+    if (!_iconMedia) {
+        UIImage *picture = [self ran_findFallbackMediaImage]
+                ?: _nativeAd.mediaContent.mainImage;
+        if (picture != nil) return picture;
+    }
+    return _nativeAd.icon.image;
+}
+
+- (RANCreativeBackdrop *)ran_newBackdrop {
+    return _mediaIsVideo
+            ? [[RANCreativeBackdrop alloc] initForVideo]
+            : [[RANCreativeBackdrop alloc]
+                      initWithPicture:[self ran_backdropPicture]];
+}
+
+// The picture's frame in its slot's parent: standing in for the picture, the
+// icon is fitted inside the slot, and the marks take the icon's corners.
+- (CGRect)ran_pictureFrame {
+    if (!_iconMedia) return _mediaView.frame;
+
+    [_mediaView layoutIfNeeded];
+    return CGRectOffset(((RANIconMediaView *)_mediaView).icon.frame
+                      , CGRectGetMinX(_mediaView.frame)
+                      , CGRectGetMinY(_mediaView.frame));
+}
+
+// The view the picture is drawn in: the icon standing in for it, or the
+// picture's own view.
+- (UIView *)ran_drawnPictureView {
+    if (!_iconMedia) return _mediaView;
+
+    [_mediaView layoutIfNeeded];
+    return ((RANIconMediaView *)_mediaView).icon;
+}
+
 - (CGFloat)ran_mediaAspectRatio {
     _mediaAspectReported = YES;
+    // The icon is weighed by its own shape: a box wider than the icon is room
+    // it never shows anything in.
+    if (_iconMedia) {
+        CGSize icon = _nativeAd.icon.image.size;
+        return icon.width > 0 && icon.height > 0 ? icon.width / icon.height : 1;
+    }
     if (_fallbackMediaImage != nil
             && _fallbackMediaImage.size.width > 0
             && _fallbackMediaImage.size.height > 0) {
@@ -1756,7 +1845,7 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
 // it grows into the slack, never past the rail's proportion.
 - (void)ran_growRailIconWithPanelHeight:(CGFloat)panelHeight
                         railOuterWidth:(CGFloat)railOuterWidth {
-    if (_iconHero || _icon.ran_gone || _icon.superview != _sideRail) return;
+    if (_icon.ran_gone || _icon.superview != _sideRail) return;
     if (![self ran_sideRailFitsWithPanelHeight:panelHeight]) return;
 
     CGFloat maximumIconSize = railOuterWidth * kRANRailIconMaxWidthRatio;
@@ -1792,7 +1881,7 @@ static UIFont *RANCardFont(CGFloat size, UIFontWeight weight) {
 - (void)ran_applyStripAvoidingFloors {
     _callToAction.ran_minimumSize =
             CGSizeMake(0, kRANAvoidCallToActionHeight);
-    if (!_iconHero && !_sideMediaLayout) {
+    if (!_sideMediaLayout) {
         _icon.ran_layoutWidth = kRANAvoidIconSize;
         _icon.ran_layoutHeight = kRANAvoidIconSize;
         _iconSpentForFit = YES;
@@ -1864,7 +1953,7 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
                   , resolvedScale))
           , 0);
 
-    if (!_iconHero && !_sideMediaLayout) {
+    if (!_sideMediaLayout) {
         CGFloat iconSize = round(
                 RANInterpolate(kRANMinIconSize, kRANMaxIconSize, resolvedScale));
         _icon.ran_layoutWidth = iconSize;
@@ -1886,6 +1975,9 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
 }
 
 - (BOOL)ran_shouldUseSideMediaForPanelHeight:(CGFloat)panelHeight {
+    // Beside the text the icon standing in for the picture would sit next to
+    // the identity row's own icon, the same picture twice.
+    if (_iconMedia) return NO;
     if (_mediaAspectRatio >= kRANSideMediaMaxAspect) return NO;
     if (panelHeight > UIScreen.mainScreen.bounds.size.width
             * kRANSideMediaMaxPanelHeightRatio) {
@@ -2110,15 +2202,16 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
         // On the picture's top corners, their centres on one line, as on the
         // card: the picture is the ad and the strip above it is left to the
         // controls.
-        CGRect picture = [_mediaView convertRect:_mediaView.bounds
-                                          toView:_attribution.superview];
+        CGRect picture = [_mediaView.superview
+                convertRect:[self ran_pictureFrame]
+                     toView:_attribution.superview];
         // Flush with the picture's corners, as on the rect ads.
         _attribution.frame = CGRectMake(
                 CGRectGetMinX(picture)
               , CGRectGetMinY(picture)
               , attributionSize.width
               , attributionSize.height);
-        RANShapeBadge(_attribution, YES);
+        ((RANAdChoicesReserve *)_adChoicesView).hugsCorner = YES;
         _adChoicesView.frame = CGRectMake(
                 CGRectGetMaxX(picture) - kRANAdChoicesSize
               , CGRectGetMinY(picture)
@@ -2131,33 +2224,47 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
         CGFloat attributionX = _sideMediaLayout
                 ? _sideRowLeftInset + _sideMediaWidthPx + kRANControlGap
                 : 0;
-        // The badge and the mark off the panel's corners.
+        // The badge and the mark off the panel's corners; in the stacked
+        // panel without a picture, whose corners the controls hold, under
+        // the controls' strip.
+        CGFloat markTop = _stackedHalf
+                ? [self ran_controlStripHeight]
+                : kRANHalfMarkInset;
         _attribution.frame = CGRectMake(
                 attributionX + kRANHalfMarkInset
-              , kRANHalfMarkInset
+              , markTop
               , attributionSize.width
               , attributionSize.height);
-        RANShapeBadge(_attribution, NO);
+        ((RANAdChoicesReserve *)_adChoicesView).hugsCorner = NO;
         _adChoicesView.frame = CGRectMake(
                 adFrame.size.width - kRANHalfMarkInset - kRANAdChoicesSize
-              , kRANHalfMarkInset
+              , markTop
               , kRANAdChoicesSize
               , kRANAdChoicesSize);
     }
 
+    [self ran_placeEndCardBackdrop];
+
     CGFloat controlSize = kRANControlStripHeight;
     // The stacked panel's strip holds the controls alone, both sides in by
     // the panel's inset; elsewhere the left control follows the badge. The
-    // disc stands in the strip's middle.
-    CGFloat leftControlInset = _stackedHalf
+    // disc stands in the strip's middle. On the scrim the picture is the
+    // whole panel and its badges take the panel's corners: the controls step
+    // in beside them.
+    BOOL controlsInStrip = _stackedHalf && !_scrimLayoutActive;
+    CGFloat leftControlInset = controlsInStrip
             ? kRANHalfMarkInset
             : CGRectGetMaxX(_attribution.frame) + kRANControlGap;
-    CGFloat rightControlInset = _stackedHalf
+    CGFloat rightControlInset = controlsInStrip
             ? kRANHalfMarkInset
             : kRANRightControlInset;
+    // The row has no strip above it: the controls stand level with it, in
+    // the panel's middle.
     CGFloat controlY = cutoutInset + (_stackedHalf
             ? MAX(0, ([self ran_controlStripHeight] - controlSize) / 2)
-            : 0);
+            : _rowLayout
+                    ? MAX(0, (bounds.size.height - cutoutInset - controlSize) / 2)
+                    : 0);
     BOOL closeLeft = _closeOnLeft;
     BOOL numberLeft = _timerOnLeft;
     _close.frame = CGRectMake(
@@ -2187,11 +2294,6 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
 - (void)ran_roundAssets {
     CGSize button = _callToAction.bounds.size;
     _callToAction.layer.cornerRadius = MIN(button.width, button.height) / 2;
-    if (!_iconHero) {
-        CGSize icon = _icon.bounds.size;
-        _icon.layer.cornerRadius =
-                MIN(icon.width, icon.height) * kRANIconCornerRatio;
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2200,7 +2302,7 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
 // the width, or up to the screen's top between the two controls' columns,
 // whichever is larger - and the app's strip at the foot, read from the left:
 // the icon beside the name, the pitch, the button. The end card as the app's
-// store page: the picture as a banner over its dimmed, blurred copy, then the
+// store page: the picture as a banner over its blurred copy, then the
 // listing (ran_arrangeEndCardListing) and the button at the foot. The app open
 // ad a rounded card in the middle of the dimmed game: the picture across its
 // top, then the app, the pitch and the button, centred. In landscape the
@@ -2282,9 +2384,10 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     _contentColumn.ran_vertical = !_cardLandscape;
     _contentColumn.ran_gravity = RANGravityCenterHorizontal | RANGravityTop;
     BOOL bleeds = [self ran_cardBleeds];
-    // The end card's face is see-through: its banner's backdrop stands
-    // behind it, on the surface the panel paints.
-    _contentColumn.backgroundColor = endCard
+    _cardStageFoot = nil;
+    // The face spread over the screen is see-through: the creative's
+    // backdrop stands behind it, on the surface the panel paints.
+    _contentColumn.backgroundColor = bleeds
             ? UIColor.clearColor
             : RANARGB(RANThemeSurface());
     _contentColumn.layer.cornerRadius = bleeds ? 0 : kRANCardCorner;
@@ -2329,14 +2432,18 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     _icon.ran_layoutHeight = iconSize;
     _icon.ran_layoutGravity = RANGravityCenterHorizontal;
     _icon.ran_layoutMargins = UIEdgeInsetsMake(0, 0, 12, 0);
-    // A white tile under the icon, as a launcher draws one: an icon with a
-    // transparent ground otherwise loses its dark marks on a dark surface.
-    _icon.backgroundColor = UIColor.whiteColor;
+    if (_hasDisplayableMedia && !bleeds && _cardMediaBackdrop == nil) {
+        // The app open card's picture on the creative's blurred copy, which
+        // runs out to the card's rounded edges from the top (in landscape
+        // the left) to the picture's foot (right): the rounding cuts the
+        // copy, the picture stands clear of it.
+        _cardMediaBackdrop = [self ran_newBackdrop];
+        [_contentColumn.layer insertSublayer:_cardMediaBackdrop atIndex:0];
+    }
     if (_hasDisplayableMedia) {
-        // Spread over the screen there is no card to cut in two: the
-        // letterbox is the surface the rest stands on.
-        _mediaView.backgroundColor = RANARGB(
-                bleeds ? RANThemeSurface() : kRANCardMediaBackdropColor);
+        // The letterbox is the creative's blurred copy behind: the card's,
+        // or spread over the screen the stage's.
+        _mediaView.backgroundColor = UIColor.clearColor;
         _mediaView.ran_minimumSize = CGSizeZero;
         _mediaView.ran_layoutMargins = UIEdgeInsetsZero;
         _mediaView.ran_layoutWidth = RANLayoutMatchParent;
@@ -2367,13 +2474,19 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
             [_cardInfo addSubview:_icon];
             [_cardInfo addSubview:_identityText];
             [_cardInfo addSubview:_body];
+            // The interstitial's stage, as the end card's banner: the
+            // picture on its blurred copy from the screen's left edge.
+            if (bleeds && _hasDisplayableMedia) [self ran_ensureEndCardBackdrop];
         }
         [_cardInfo addSubview:_callToAction];
         if (bleeds) {
-            // The text's column keeps the controls' strip at its top.
+            // The text's column keeps the controls' strip at its top, and
+            // without a picture the marks' row under it.
             _cardInfo.ran_padding = UIEdgeInsetsMake(
-                    MAX(kRANCardPadding
-                      , kRANControlStripHeight + 2 * kRANCardControlTop)
+                    _hasDisplayableMedia
+                            ? MAX(kRANCardPadding
+                                , kRANControlStripHeight + 2 * kRANCardControlTop)
+                            : kRANNoMediaMarkBand
                   , kRANCardPadding
                   , kRANCardPadding
                   , kRANCardPadding);
@@ -2385,10 +2498,10 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
         return;
     }
 
+    // On the app open card the fit keeps it off the card's rounding
+    // (RANCardCornerClearance).
     if (_hasDisplayableMedia) {
         _mediaView.ran_layoutGravity = RANGravityCenterHorizontal;
-        _mediaView.ran_layoutMargins = UIEdgeInsetsMake(
-                mediaInset, mediaInset, 0, mediaInset);
     }
     if (!bleeds) {
         // The app open card: the picture across its top, then the app, the
@@ -2425,7 +2538,32 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
         // name and the advertiser, the figures a store shows, the pitch -
         // and the button at the foot.
         if (_hasDisplayableMedia) [_contentColumn addSubview:_mediaView];
+        // Without the banner the listing stands in the middle of what the
+        // button leaves.
+        if (!_hasDisplayableMedia) {
+            [_contentColumn addSubview:[self ran_noMediaMarkBand]];
+            [_contentColumn addSubview:over];
+        }
         [self ran_arrangeEndCardListing];
+        // With the page to itself the name takes the card's lines.
+        if (!_hasDisplayableMedia) _headline.maxLines = kRANCardHeadlineMaxLines;
+        [_contentColumn addSubview:_cardInfo];
+        [_contentColumn addSubview:under];
+        [_contentColumn addSubview:_callToAction];
+        return;
+    }
+
+    if (!_hasDisplayableMedia) {
+        // Without a picture the interstitial is the app's page, centred in
+        // what the button leaves: the icon as large as the end card's, the
+        // name, the advertiser and the stars, the pitch.
+        _icon.ran_layoutWidth = kRANEndCardIconSize;
+        _icon.ran_layoutHeight = kRANEndCardIconSize;
+        [_cardInfo addSubview:_icon];
+        [_cardInfo addSubview:_identityText];
+        [_cardInfo addSubview:_body];
+        [_contentColumn addSubview:[self ran_noMediaMarkBand]];
+        [_contentColumn addSubview:over];
         [_contentColumn addSubview:_cardInfo];
         [_contentColumn addSubview:under];
         [_contentColumn addSubview:_callToAction];
@@ -2440,6 +2578,11 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     [_contentColumn addSubview:over];
     if (_hasDisplayableMedia) [_contentColumn addSubview:_mediaView];
     [_contentColumn addSubview:under];
+    // The whole stage on the creative's blurred copy, as the end card's
+    // banner: from the screen's top down to the app's strip, the picture in
+    // its middle.
+    _cardStageFoot = _cardInfo;
+    [self ran_ensureEndCardBackdrop];
     for (UIView *text in @[ _headline, _advertiser, _starRating, _body ]) {
         RANAlignStart(text);
     }
@@ -2461,6 +2604,15 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     [_cardInfo addSubview:_body];
     [_contentColumn addSubview:_cardInfo];
     [_contentColumn addSubview:_callToAction];
+}
+
+// What a face spread over the screen without a picture keeps clear at its
+// top: the controls' strip and the marks' row under it.
+- (UIView *)ran_noMediaMarkBand {
+    UIView *band = [[UIView alloc] init];
+    band.ran_layoutWidth = 0;
+    band.ran_layoutHeight = kRANNoMediaMarkBand;
+    return band;
 }
 
 // The card's frame inside a panel of this size, before its height is known
@@ -2590,18 +2742,14 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     BOOL bleeds = [self ran_cardBleeds];
     // The end card's picture gives the app the middle; the interstitial's is
     // the face.
-    CGFloat naturalMediaHeight =
-            round((slot.size.width - 2 * mediaInset) / _mediaAspectRatio);
+    CGFloat naturalMediaHeight = round(slot.size.width / _mediaAspectRatio);
     CGFloat mediaCap = round(slot.size.height
             * (!bleeds
                     ? kRANCardPortraitMediaShare
                     : _layout == kRANLayoutEndCard ? kRANEndCardMediaShare : 1));
-    // The controls stand in the face's top corners. The picture either keeps
-    // under the strip they stand in, at the face's whole width, or rises to
-    // the face's top between the columns they stand in; the larger picture
-    // wins.
+    // The controls stand in the face's top corners: under the strip they stand
+    // in the picture has the face's whole width.
     CGFloat strip = kRANControlStripHeight + 2 * kRANCardControlTop;
-    CGFloat column = [self ran_cardControlColumn];
     if (_hasDisplayableMedia) _mediaView.ran_layoutHeight = 0;
     for (NSInteger step = 0; ; ++step) {
         _contentColumn.ran_padding = UIEdgeInsetsZero;
@@ -2615,16 +2763,48 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
                   , MIN(mediaCap, room - (bleeds ? strip : 0)));
             CGFloat top = bleeds ? strip : 0;
             if (bleeds) {
-                CGFloat between = MIN(
-                        round((slot.size.width - 2 * column) / _mediaAspectRatio)
-                      , MIN(mediaCap, room));
-                CGFloat underWidth = MIN(
-                        slot.size.width, round(mediaHeight * _mediaAspectRatio));
-                if (round(between * _mediaAspectRatio) * between
-                        > underWidth * mediaHeight) {
-                    mediaHeight = between;
-                    top = 0;
+                // The picture grows on the face's center line until it meets
+                // the text, its own proportions or a control - and the
+                // controls are discs, so a picture a little wider than the gap
+                // between them rises nearly to the top while one far wider
+                // keeps under them, every width between finding its own height
+                // (RANCardControlClearance). Fitting only gets harder as it
+                // grows, so the search halves, to a pixel.
+                CGFloat low = 0;
+                CGFloat high = MAX(0, MIN(naturalMediaHeight, MIN(mediaCap, room)));
+                while (high - low > 0.5) {
+                    CGFloat middle = (low + high) / 2;
+                    if (middle <= room - RANCardControlClearance(
+                            round(middle * _mediaAspectRatio), slot.size.width)) {
+                        low = middle;
+                    } else {
+                        high = middle;
+                    }
                 }
+                mediaHeight = floor(low);
+                top = RANCardControlClearance(
+                        round(mediaHeight * _mediaAspectRatio), slot.size.width);
+            } else {
+                // The app open card's picture grows the same way against the
+                // card's rounding: across the whole card it starts a radius
+                // down, and narrower, in from the sides, it rises until its
+                // corners meet the curve (RANCardCornerClearance).
+                CGFloat low = 0;
+                CGFloat high = MAX(0, mediaHeight);
+                while (high - low > 0.5) {
+                    CGFloat middle = (low + high) / 2;
+                    if (middle <= room - RANCardCornerClearance(
+                            MIN(slot.size.width, round(middle * _mediaAspectRatio))
+                          , slot.size.width)) {
+                        low = middle;
+                    } else {
+                        high = middle;
+                    }
+                }
+                mediaHeight = floor(low);
+                top = RANCardCornerClearance(
+                        MIN(slot.size.width, round(mediaHeight * _mediaAspectRatio))
+                      , slot.size.width);
             }
             if (mediaHeight >= _minimumMediaSize) {
                 _contentColumn.ran_padding = UIEdgeInsetsMake(top, 0, 0, 0);
@@ -2634,8 +2814,16 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
         }
         if (![self ran_cardGiveWay:step]) {
             if (_hasDisplayableMedia) {
-                _contentColumn.ran_padding =
-                        UIEdgeInsetsMake(bleeds ? strip : 0, 0, 0, 0);
+                _contentColumn.ran_padding = UIEdgeInsetsMake(
+                        bleeds
+                            ? strip
+                            : RANCardCornerClearance(
+                                MIN(slot.size.width
+                                  , round(_minimumMediaSize * _mediaAspectRatio))
+                              , slot.size.width)
+                      , 0
+                      , 0
+                      , 0);
                 [self ran_sizeCardMediaToHeight:_minimumMediaSize
                                           width:slot.size.width];
             }
@@ -2644,49 +2832,72 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     }
 }
 
+// How far down from the face's top a picture this wide, centered, has to
+// start for its top corners to keep out of the corner controls: each a disc
+// with the strip's margin round it. Past a disc's center the picture starts
+// under the strip; clear of the disc it reaches the top; between the two it
+// starts where the margin's edge stands over its corner.
+static CGFloat RANCardControlClearance(CGFloat width, CGFloat faceWidth) {
+    CGFloat radius = kRANControlStripHeight / 2;
+    CGFloat reach = radius + kRANCardControlTop;
+    CGFloat centreFromSide = kRANCardControlInset + radius;
+    CGFloat centreFromTop = kRANCardControlTop + radius;
+    CGFloat inFromCentre = (faceWidth - centreFromSide) - (faceWidth + width) / 2;
+    if (inFromCentre >= reach) return 0;
+    if (inFromCentre <= 0) return ceil(centreFromTop + reach);
+    return ceil(centreFromTop + sqrt(reach * reach - inFromCentre * inFromCentre));
+}
+
+// How far down from the app open card's top a picture this wide, centered,
+// has to start for its top corners to stay inside the card's rounding: the
+// radius down across the card's whole width, nothing once it stands a radius
+// in from the sides, and between the two where the curve passes over its
+// corner. Not a pixel of the creative is cut: the native policy lets a
+// picture lose only width, a video nothing.
+static CGFloat RANCardCornerClearance(CGFloat width, CGFloat faceWidth) {
+    CGFloat inFromSide = (faceWidth - width) / 2;
+    if (inFromSide >= kRANCardCorner) return 0;
+    CGFloat across = kRANCardCorner - MAX(0, inFromSide);
+    return ceil(kRANCardCorner - sqrt(kRANCardCorner * kRANCardCorner - across * across));
+}
+
 // The picture at this height, its box no wider than the creative at that
 // height: a player letterboxes in black, which a tall video's sides would show
 // across the face, and on the app open card would split it.
 - (void)ran_sizeCardMediaToHeight:(CGFloat)height width:(CGFloat)width {
     _mediaView.ran_layoutHeight = height;
-    _mediaView.ran_layoutWidth = MIN(
-            width - 2 * [self ran_cardMediaInset]
-          , round(height * _mediaAspectRatio));
+    _mediaView.ran_layoutWidth = MIN(width, round(height * _mediaAspectRatio));
 }
 
-// How far the app open card's picture stands in from each edge it meets: by
-// what the card's rounding takes from a corner, so its own corners touch the
-// curve and not a pixel of the creative is cut - the native policy lets a
-// picture lose only width, a video nothing. Nothing on the full-screen faces,
-// whose corners are square.
+// How far the app open card's landscape picture stands in from the card's
+// left, top and bottom: by what the card's rounding takes from a corner, no
+// more - its own corners touch the curve, and not a pixel of the creative is
+// cut. Nothing on the full-screen faces, whose corners are square.
 - (CGFloat)ran_cardMediaInset {
-    return [self ran_cardBleeds] ? 0 : ceil(kRANCardCorner * (1.0 - M_SQRT1_2));
+    return [self ran_cardBleeds]
+            ? 0
+            : ceil(kRANCardCorner * (1.0 - M_SQRT1_2));
 }
 
-// The end card's listing in _cardInfo: the icon beside the name and the
-// advertiser, the store's figures - the rating's stars, the price, the store,
-// apart by hairlines, only those the ad carries - and the pitch, all from the
-// left.
+// The end card's listing in _cardInfo: the icon on a line of its own, then
+// the name, the advertiser, the store's figures - the rating's stars, the
+// price, the store, apart by hairlines, only those the ad carries - and the
+// pitch, each under the last, all centred.
 - (void)ran_arrangeEndCardListing {
-    // Centred down the column beside a landscape picture.
-    _cardInfo.ran_gravity = RANGravityLeft | RANGravityCenterVertical;
+    // The whole listing centred down the column beside a landscape picture.
+    _cardInfo.ran_gravity = RANGravityCenterHorizontal | RANGravityCenterVertical;
     for (UIView *text in @[ _headline, _advertiser, _body ]) {
-        RANAlignStart(text);
+        RANCentreUnderIcon(text);
     }
-    _identityText.ran_gravity = RANGravityLeft | RANGravityCenterVertical;
-    _identityText.ran_layoutWidth = 0;
-    _identityText.ran_layoutWeight = 1;
+    _identityText.ran_gravity = RANGravityCenterHorizontal;
+    _identityText.ran_layoutWidth = RANLayoutMatchParent;
+    _identityText.ran_layoutWeight = 0;
     _headline.maxLines = 2;
     _body.maxLines = 3;
-    _icon.ran_layoutGravity = RANGravityCenterVertical;
-    _icon.ran_layoutMargins = UIEdgeInsetsMake(0, 0, 0, 16);
-    RANLinearLayoutView *row = [[RANLinearLayoutView alloc] init];
-    row.ran_vertical = NO;
-    row.ran_gravity = RANGravityCenterVertical;
-    row.ran_layoutWidth = RANLayoutMatchParent;
-    [row addSubview:_icon];
-    [row addSubview:_identityText];
-    [_cardInfo addSubview:row];
+    _icon.ran_layoutGravity = RANGravityCenterHorizontal;
+    _icon.ran_layoutMargins = UIEdgeInsetsMake(0, 0, 12, 0);
+    [_cardInfo addSubview:_icon];
+    [_cardInfo addSubview:_identityText];
 
     [_starRating removeFromSuperview];
     _starRating.textSize = 15;
@@ -2730,29 +2941,16 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     [self ran_ensureEndCardBackdrop];
 }
 
-// The dimmed, blurred copy of the creative's picture the end card's banner
-// stands on, behind the ad view; the surface alone when the ad carries no
-// picture to copy.
+// The blurred copy of the creative's picture the end card's banner,
+// the interstitial's stage and the half panel's picture stand on, behind the
+// ad view (RANCreativeBackdrop).
 - (void)ran_ensureEndCardBackdrop {
     if (_endCardBackdrop != nil) return;
 
-    UIImage *image = [self ran_findFallbackMediaImage];
     UIView *backdrop = [[UIView alloc] init];
     backdrop.clipsToBounds = YES;
     backdrop.userInteractionEnabled = NO;
-    backdrop.backgroundColor = RANARGB(RANThemeIsDark() ? 0xFF1F1F1F : 0xFFE9EEF6);
-    if (image != nil) {
-        UIImageView *copy = [[UIImageView alloc] initWithImage:image];
-        copy.contentMode = UIViewContentModeScaleAspectFill;
-        copy.autoresizingMask = UIViewAutoresizingFlexibleWidth
-                | UIViewAutoresizingFlexibleHeight;
-        [backdrop addSubview:copy];
-        UIVisualEffectView *blur = [[UIVisualEffectView alloc]
-                initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleDark]];
-        blur.autoresizingMask = UIViewAutoresizingFlexibleWidth
-                | UIViewAutoresizingFlexibleHeight;
-        [backdrop addSubview:blur];
-    }
+    [backdrop.layer addSublayer:[self ran_newBackdrop]];
     _endCardBackdrop = backdrop;
     [self insertSubview:backdrop belowSubview:_nativeAdView];
 }
@@ -2760,24 +2958,25 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
 // Across the screen from its top edge to the foot of the picture, or in
 // landscape down the screen from its left edge to the picture's right: the
 // controls stand on it, clear of the creative.
-// The close and the countdown take the tone of what they stand on: dark over
-// the dimmed game around the app open ad's card, over the end card's dimmed
-// copy of its creative, and over a dark theme's surface.
+// The close and the countdown take the tone of what they stand on: their own
+// dark disc over the creative's copy, light over the dimmed game around the
+// app open ad's card and over a dark theme's surface.
 - (void)ran_styleControlsOnEndCardBackdrop:(BOOL)onEndCardBackdrop {
     BOOL darkBackdrop = (_cardLayout && ![self ran_cardBleeds])
-            || onEndCardBackdrop
             || RANThemeIsDark();
-    UIColor *disc = RANARGB(
-            darkBackdrop ? kRANDarkBackdropDiscColor : kRANCloseDiscColor);
-    UIColor *glyph = RANARGB(
-            darkBackdrop ? kRANDarkBackdropGlyphColor : kRANCloseGlyphColor);
+    UIColor *disc = RANARGB(onEndCardBackdrop
+            ? kRANCopyDiscColor
+            : darkBackdrop ? kRANDarkBackdropDiscColor : kRANCloseDiscColor);
+    UIColor *glyph = RANARGB(onEndCardBackdrop
+            ? kRANCopyGlyphColor
+            : darkBackdrop ? kRANDarkBackdropGlyphColor : kRANCloseGlyphColor);
     _close.backgroundColor = disc;
     _closeGlyph.strokeColor = glyph.CGColor;
     _countdown.backgroundColor = disc;
     _countdown.textColor = glyph;
 }
 
-- (void)ran_placeEndCardBackdrop:(CGRect)card {
+- (void)ran_placeEndCardBackdrop {
     if (_endCardBackdrop == nil) return;
 
     BOOL showing = _hasDisplayableMedia && !_mediaView.hidden;
@@ -2786,12 +2985,23 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     [self ran_styleControlsOnEndCardBackdrop:showing && !_cardLandscape];
     if (!showing) return;
 
-    CGRect picture = _mediaView.frame;
+    // Down to the picture's foot - the interstitial's to the top of the
+    // app's strip, the stage the picture stands in the middle of.
+    CGRect picture = [_mediaView convertRect:_mediaView.bounds toView:self];
+    CGFloat foot = _cardStageFoot != nil
+            ? CGRectGetMinY([_cardStageFoot convertRect:_cardStageFoot.bounds
+                                                 toView:self])
+            : CGRectGetMaxY(picture);
     CGRect frame = _cardLandscape
-            ? CGRectMake(0, 0, CGRectGetMinX(card) + CGRectGetMaxX(picture), self.bounds.size.height)
-            : CGRectMake(0, 0, self.bounds.size.width, CGRectGetMinY(card) + CGRectGetMaxY(picture));
+            ? CGRectMake(0, 0, CGRectGetMaxX(picture), self.bounds.size.height)
+            : CGRectMake(0, 0, self.bounds.size.width, foot);
     _endCardBackdrop.frame = frame;
-    for (UIView *layer in _endCardBackdrop.subviews) layer.frame = _endCardBackdrop.bounds;
+    UIView *drawn = [self ran_drawnPictureView];
+    CGRect creative = [drawn convertRect:drawn.bounds toView:_endCardBackdrop];
+    for (CALayer *layer in _endCardBackdrop.layer.sublayers) {
+        [(RANCreativeBackdrop *)layer ran_placeInBand:_endCardBackdrop.bounds
+                                             creative:creative];
+    }
 }
 
 - (void)ran_layoutCard {
@@ -2826,7 +3036,18 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     if (_fallbackMediaImageView != nil) {
         _fallbackMediaImageView.frame = _mediaView.bounds;
     }
-    [self ran_placeEndCardBackdrop:card];
+    [self ran_placeEndCardBackdrop];
+    if (_cardMediaBackdrop != nil) {
+        BOOL onMedia = _hasDisplayableMedia && !_mediaView.hidden;
+        CGRect picture = _mediaView.frame;
+        _cardMediaBackdrop.hidden = !onMedia;
+        UIView *drawn = [self ran_drawnPictureView];
+        [_cardMediaBackdrop
+                ran_placeInBand:_cardLandscape
+                        ? CGRectMake(0, 0, CGRectGetMaxX(picture), card.size.height)
+                        : CGRectMake(0, 0, card.size.width, CGRectGetMaxY(picture))
+                       creative:[drawn convertRect:drawn.bounds toView:_contentColumn]];
+    }
 
     // The badges on the card's corners, over its picture: the card is the
     // ad and the panel around it is not.
@@ -2836,19 +3057,29 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
                     RANMeasureSpecMake(RANMeasureSpecUnspecified, 0)];
     CGSize attributionSize = _attribution.ran_measuredSize;
     // On the picture's top corners, their centres on one line; on the face's
-    // when it has no picture.
-    CGRect picture = _hasDisplayableMedia && !_mediaView.hidden
-            ? _mediaView.frame
-            : CGRectMake(0, 0, card.size.width, card.size.height);
+    // when it has no picture. A face spread over the screen without one,
+    // whose corners the controls hold, keeps them under the controls' strip,
+    // off its sides.
+    BOOL onPicture = _hasDisplayableMedia && !_mediaView.hidden;
+    BOOL underControls = !onPicture && [self ran_cardBleeds];
+    CGRect picture = onPicture
+            ? [self ran_pictureFrame]
+            : underControls
+                    ? CGRectMake(
+                          kRANCardControlInset
+                        , kRANControlStripHeight + 2 * kRANCardControlTop
+                        , MAX(0, card.size.width - 2 * kRANCardControlInset)
+                        , card.size.height)
+                    : CGRectMake(0, 0, card.size.width, card.size.height);
     // Flush on the picture's top corners, as on the rect ads: they are
     // square everywhere, the app open card's picture standing clear of its
-    // rounding (ran_cardMediaInset).
+    // rounding (RANCardCornerClearance, ran_cardMediaInset).
     _attribution.frame = CGRectMake(
             CGRectGetMinX(picture)
           , CGRectGetMinY(picture)
           , attributionSize.width
           , attributionSize.height);
-    RANShapeBadge(_attribution, YES);
+    ((RANAdChoicesReserve *)_adChoicesView).hugsCorner = YES;
     _adChoicesView.frame = CGRectMake(
             CGRectGetMaxX(picture) - kRANAdChoicesSize
           , CGRectGetMinY(picture)
@@ -2898,7 +3129,7 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     _appBarIcon = [[UIImageView alloc] initWithImage:RANApplicationIcon()];
     _appBarIcon.contentMode = UIViewContentModeScaleAspectFill;
     _appBarIcon.clipsToBounds = YES;
-    _appBarIcon.layer.cornerRadius = kRANAppBarIconSize * kRANIconCornerRatio;
+    _appBarIcon.layer.cornerRadius = kRANAppBarIconSize * kRANAppBarIconCornerRatio;
     [bar addSubview:_appBarIcon];
 
     _appBarName = [[UILabel alloc] init];
@@ -2963,11 +3194,12 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
             ceil([_appBarName sizeThatFits:CGSizeMake(CGFLOAT_MAX, height)].width)
           , round(bounds.size.width * 0.4));
     CGFloat slotWidth = MAX(readyWidth, 20);
-    // The right end runs off the screen, as AdMob's bar does.
+    // The right end runs off the screen, as AdMob's bar does: through the
+    // safe area's band on that side too, what it holds staying clear of it.
     CGFloat width = 14 + kRANAppBarIconSize + 10 + nameWidth + kRANAppBarNameGap
-            + slotWidth + 8 + overhang;
+            + slotWidth + 8 + safeArea.right + overhang;
     _appBar.frame = CGRectMake(
-            bounds.size.width - safeArea.right + overhang - width
+            bounds.size.width + overhang - width
           , safeArea.top + kRANAppBarGap
           , width
           , height);
@@ -2978,7 +3210,7 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     x += kRANAppBarIconSize + 10;
 
     // What stands at the right, inside the visible part of the bar.
-    CGFloat visibleRight = width - overhang - 8;
+    CGFloat visibleRight = width - overhang - safeArea.right - 8;
     CGFloat trailing = slotWidth;
     _appBarReady.frame = CGRectMake(
             visibleRight - readyWidth, 0, readyWidth, height);
@@ -3088,13 +3320,27 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     }
 }
 
+// How far down from the panel's top a box this wide, centered, has to start
+// for its top corners to clear the corner controls. Each control claims the
+// disc inscribed in its corner square; past a disc's center the box starts
+// under the disc, clear of it the box reaches the top, and between the two
+// it starts where the disc's edge stands over its corner.
+static CGFloat RANControlClearance(CGFloat boxWidth, CGFloat panelWidth) {
+    CGFloat radius = kRANHalfControlStrip / 2;
+    CGFloat boxRight = (panelWidth + boxWidth) / 2;
+    CGFloat inFromCentre = (panelWidth - radius) - boxRight;
+    if (inFromCentre >= radius) return 0;
+    if (inFromCentre <= 0) return kRANHalfControlStrip;
+    return ceil(radius + sqrt(radius * radius - inFromCentre * inFromCentre));
+}
+
 // Control avoidance, the Android transcription: the stack hugs the bottom,
 // four candidates compete - the media rising through the gap of the top
 // control row, sitting below that row, rising between edge-hugging controls
 // below the badges, or sitting below those - and the placement that leaves
 // the media largest wins. The chosen band then becomes the media's box:
-// the creative fits centered inside it and the ambient backdrop carries its
-// colors to the edges. Badges may sit over media; the close and timer
+// the creative fits centered inside it on its blurred copy
+// (RANCreativeBackdrop). Badges may sit over media; the close and timer
 // controls avoid it.
 - (void)ran_recomputeMediaControlAvoidanceWithWidth:(CGFloat)panelWidth
                                             height:(CGFloat)panelHeight {
@@ -3139,7 +3385,37 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
     CGFloat bestBoxHeight = 0;
     CGFloat bestTop = 0;
     CGFloat bestIntervalWidth = panelWidth;
-    for (NSInteger index = 0; index < 2; ++index) {
+    // A creative of known shape grows on the panel's center line until it
+    // touches the panel's sides, the stack below or a corner control - and the
+    // controls are discs, so a box a little wider than the gap between them
+    // rises nearly to the top while one far wider stays under them, every
+    // width between finding its own height (RANControlClearance). Fitting
+    // only gets harder as the box grows, so the search halves, to a pixel.
+    if (_mediaAspectReported) {
+        CGFloat low = 0;
+        CGFloat high = MAX(0, availableHeight - kRANMediaLowerSeam);
+        while (high - low > 0.5) {
+            CGFloat middle = (low + high) / 2;
+            CGFloat middleWidth = round(middle * _mediaAspectRatio);
+            if (middleWidth <= panelWidth
+                    && availableHeight - kRANMediaLowerSeam - middle
+                            >= RANControlClearance(middleWidth, panelWidth)) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        CGFloat boxHeight = floor(low);
+        CGFloat boxWidth = round(boxHeight * _mediaAspectRatio);
+        if (boxHeight >= _minimumMediaSize && boxWidth >= _minimumMediaSize) {
+            bestScore = boxWidth * boxHeight;
+            bestBoxWidth = boxWidth;
+            bestBoxHeight = boxHeight;
+            bestTop = RANControlClearance(boxWidth, panelWidth);
+            bestIntervalWidth = _iconMedia ? boxWidth : panelWidth;
+        }
+    }
+    for (NSInteger index = 0; index < (_mediaAspectReported ? 0 : 2); ++index) {
         CGFloat top = candidateTops[index];
         CGFloat intervalLeft = MAX(0, candidateLefts[index]);
         CGFloat intervalRight = MIN(panelWidth, candidateRights[index]);
@@ -3249,8 +3525,22 @@ static CGFloat RANInterpolate(CGFloat minimum, CGFloat maximum, CGFloat scale) {
 // One creative, one verdict: an image goes to the scrim, and a creative
 // that cannot - a video, which Google serves only into a MediaView of 120pt
 // or more and flags without one - is declared unshowable: the owner drops
-// it and requests another, never shows it badly.
+// it and requests another, never shows it badly. The icon standing in for a
+// picture never goes under the scrim: veiled behind the text, it would show
+// nothing the row's own icon does not. It gives its place up, and the text
+// has the panel to itself.
 - (void)ran_adoptLastResortLayoutWithPanelHeight:(CGFloat)panelHeight {
+    if (_iconMedia) {
+        _hasDisplayableMedia = NO;
+        _mediaView.ran_gone = YES;
+        _mediaView.hidden = YES;
+        _mediaAboveIdentity = NO;
+        _mediaAvoidsControlStrip = NO;
+        [self ran_restoreOptionalRows];
+        _layoutUnrenderable =
+                ![self ran_runCollapsibleFitPipelineWithPanelHeight:panelHeight];
+        return;
+    }
     BOOL adopted = _hasDisplayableMedia
             && [self ran_applyScrimLayoutWithPanelHeight:panelHeight];
     _layoutUnrenderable = !adopted;

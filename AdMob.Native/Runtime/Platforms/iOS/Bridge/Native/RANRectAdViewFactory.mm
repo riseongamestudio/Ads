@@ -1,5 +1,7 @@
 #import "RANRectAdViewFactory.h"
 #import "RANAdTheme.h"
+#import "RANBaseAd.h"
+#import "RANCreativeBackdrop.h"
 
 static NSString *const kRANTag = @"RectAd";
 
@@ -15,9 +17,6 @@ static const CGFloat kRANMinImageMediaSize = 120;
 // even a marquee reads as a sliver, so the icon leaves the line and the
 // text takes the full width instead.
 static const CGFloat kRANRectAdMinIconRowTextWidth = 72;
-// The dimming over the ambient backdrop - dark enough that the fitted
-// creative in front stays the one that reads as the picture.
-static const CGFloat kRANRectAdAmbientDimAlpha = 0.55f;
 static const CGFloat kRANMinAttributionSizePx = 15;
 static const CGFloat kRANAttributionWidth = 24;
 static const CGFloat kRANAttributionHeight = 18;
@@ -48,11 +47,18 @@ static const CGFloat kRANVideoHeadlineVerticalPadding = 2;
 static const CGFloat kRANMediaLeftTextWidthCompact = 80;
 static const CGFloat kRANMediaLeftTextWidthRegular = 96;
 static const CGFloat kRANMediaLeftTextWidthRoomy = 120;
-// The floor for an icon standing in for the media: anything under this
-// reads as decoration, not as an asset worth the space it was given.
-static const CGFloat kRANMinFillerIcon = 24;
+// The floor for the icon standing in for the picture: a list's avatar.
+// Anything under it reads as decoration, not as the picture's stand-in.
+static const CGFloat kRANIconMediaFloor = 48;
+// Lines enough for any body: AdMob caps it at 90 characters.
+static const NSInteger kRANWholeBodyMaxLines = 8;
+
 // Rating and advertiser stop riding the scale ladder below this.
-static const CGFloat kRANOptionalTextMinSize = 10;
+// The smallest each text is ever set at, whatever the scale: the headline a
+// step above the lines under it, so the order of the texts never turns over.
+// A candidate that needs less does not fit.
+const CGFloat kRANHeadlineMinSize = 12;
+const CGFloat kRANSecondaryMinSize = 11;
 static const CGFloat kRANBadgeShortSideRatio = 0.10f;
 static const CGFloat kRANAttributionAspectRatio = 4.0f / 3.0f;
 static const CGFloat kRANAttributionTextHeightRatio = 0.55f;
@@ -118,47 +124,76 @@ static UIColor *RANRectAdARGB(uint32_t argb) {
 
 @end
 
-// The filler absorbs leftover height, so what it asks for is only the
-// smallest icon worth showing; the weighted slot then stretches it over
-// whatever the fitted text left free. Without this an unconstrained measure
-// asks the image for its bitmap size - routinely taller than the slot - and
-// every icon variant is rejected as not fitting.
-@interface RANRectAdIconFillerView : RANFrameLayoutView
-@property (nonatomic) CGFloat reservedHeight;
-@end
-
-@implementation RANRectAdIconFillerView
-
-- (void)ran_measureWithWidthSpec:(RANMeasureSpec)widthSpec
-                     heightSpec:(RANMeasureSpec)heightSpec {
-    if (heightSpec.mode == RANMeasureSpecExactly) {
-        [super ran_measureWithWidthSpec:widthSpec heightSpec:heightSpec];
-        return;
-    }
-
-    CGFloat height = self.reservedHeight;
-    if (heightSpec.mode == RANMeasureSpecAtMost) {
-        height = MIN(height, heightSpec.size);
-    }
-    [super ran_measureWithWidthSpec:widthSpec
-                        heightSpec:RANMeasureSpecMake(
-                                RANMeasureSpecExactly, height)];
-}
-
-@end
-
 // A GADMediaView whose still-image fallback child always fills it.
 @interface RANRectAdMediaView : GADMediaView
 @property (nonatomic, strong, nullable) UIImageView *fallbackImageView;
-@property (nonatomic, strong, nullable) UIView *ambientBackdropView;
 @end
 
 @implementation RANRectAdMediaView
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    self.ambientBackdropView.frame = self.bounds;
     self.fallbackImageView.frame = self.bounds;
+}
+
+@end
+
+// The cell's root: it paints the creative's blurred copy behind the picture,
+// run out from it to the cell's edges on the picture's side - across the top
+// over a top band, down the side beside a side column, the whole cell under a
+// background picture - so the cell's rounding cuts the copy and not the
+// creative (RANCreativeBackdrop).
+@interface RANRectAdRootView : RANFrameLayoutView
+@property (nonatomic, strong, nullable) RANCreativeBackdrop *mediaBackdrop;
+@property (nonatomic, weak, nullable) UIView *backdropMedia;
+@property (nonatomic, weak, nullable) UIView *backdropFoot;
+@property (nonatomic) RANRectAdTemplate backdropTemplate;
+@end
+
+@implementation RANRectAdRootView
+
+- (void)ran_layoutWithFrame:(CGRect)frame {
+    [super ran_layoutWithFrame:frame];
+    RANCreativeBackdrop *copy = self.mediaBackdrop;
+    if (copy == nil) return;
+
+    UIView *media = self.backdropMedia;
+    if (media == nil || media.superview == nil || media.ran_gone) {
+        [copy ran_placeInBand:CGRectZero creative:CGRectZero];
+        return;
+    }
+    CGRect picture = [media convertRect:media.bounds toView:self];
+    UIView *drawn = [media isKindOfClass:RANIconMediaView.class]
+            ? ((RANIconMediaView *)media).icon
+            : media;
+    CGRect creative = [drawn convertRect:drawn.bounds toView:self];
+    CGSize size = self.bounds.size;
+    UIView *foot = self.backdropFoot;
+    CGFloat sideBottom = foot != nil && foot.superview != nil
+            ? CGRectGetMaxY([foot convertRect:foot.bounds toView:self])
+            : size.height;
+    switch (self.backdropTemplate) {
+        case RANRectAdTemplateMediaTop:
+            [copy ran_placeInBand:CGRectMake(0, 0, size.width, CGRectGetMaxY(picture))
+                         creative:creative];
+            break;
+        case RANRectAdTemplateMediaLeft:
+            [copy ran_placeInBand:CGRectMake(0, 0, CGRectGetMaxX(picture), sideBottom)
+                         creative:creative];
+            break;
+        case RANRectAdTemplateMediaRight:
+            [copy ran_placeInBand:CGRectMake(
+                                        CGRectGetMinX(picture)
+                                      , 0
+                                      , size.width - CGRectGetMinX(picture)
+                                      , sideBottom)
+                         creative:creative];
+            break;
+        default:
+            [copy ran_placeInBand:CGRectMake(0, 0, size.width, size.height)
+                         creative:creative];
+            break;
+    }
 }
 
 @end
@@ -195,6 +230,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
     // template but the scrim one, where the background picture is meant
     // to run under the curve and only the block in front stands back.
     CGFloat _cornerInset;
+    CGFloat _roundCorner;
     // Whether the texts sit on the scrim template's veil, dark whatever the
     // theme, rather than on the theme's surface.
     BOOL _onVeil;
@@ -211,7 +247,26 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
     _cornerInset = roundCornerPt <= 0
             ? 0
             : ceil(roundCornerPt * kRANCornerInsetRatio);
+    _roundCorner = MAX(0, roundCornerPt);
     return self;
+}
+
+// How much further than the corner clearance the video column stands in from
+// the cell's left edge: it runs the cell's full height, so only a whole
+// radius keeps the rounding off every frame of the video.
+- (CGFloat)ran_videoColumnCornerOffset {
+    return MAX(0, _roundCorner - _cornerInset);
+}
+
+// The picture the copy behind the media is made of: the first image the ad
+// carries, else the media's own still - or the icon where it stands in for
+// the picture.
+- (UIImage *)ran_backdropPictureForPlan:(RANRectAdLayoutPlan *)plan {
+    if (plan.iconMedia) return _nativeAd.icon.image;
+    for (GADNativeAdImage *image in _nativeAd.images) {
+        if (image.image != nil) return image.image;
+    }
+    return _nativeAd.mediaContent.mainImage;
 }
 
 - (CGFloat)ran_ptFromPx:(CGFloat)px {
@@ -262,8 +317,16 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
 // Metrics
 // ---------------------------------------------------------------------------
 
-- (CGFloat)minimumWidthForTier:(RANRectAdTier)tier {
-    return [self mediaPolicyFloor] + [self paddingForTier:tier] * 2;
+- (CGFloat)minimumWidthForTier:(RANRectAdTier)tier mediaFloor:(CGFloat)mediaFloor {
+    return mediaFloor + [self paddingForTier:tier] * 2;
+}
+
+- (CGFloat)mediaFloorForIconMedia:(BOOL)iconMedia
+                         template:(RANRectAdTemplate)layoutTemplate {
+    if (!iconMedia) return [self mediaPolicyFloor];
+    return layoutTemplate == RANRectAdTemplateMediaBackground
+            ? 0
+            : kRANIconMediaFloor;
 }
 
 // Video's floor for a video creative, the image floor otherwise.
@@ -323,11 +386,12 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
 
 - (CGFloat)minimumMediaLeftTextSlotWidthForPlan:(RANRectAdLayoutPlan *)plan {
     if (plan.renderVideo) {
-        if (plan.tier == RANRectAdTierRoomy) return kRANVideoRailMinWidthRoomy;
-        if (plan.tier == RANRectAdTierRegular) {
-            return kRANVideoRailMinWidthRegular;
-        }
-        return kRANVideoRailMinWidthCompact;
+        CGFloat rail = plan.tier == RANRectAdTierRoomy
+                ? kRANVideoRailMinWidthRoomy
+                : plan.tier == RANRectAdTierRegular
+                        ? kRANVideoRailMinWidthRegular
+                        : kRANVideoRailMinWidthCompact;
+        return rail + [self ran_videoColumnCornerOffset];
     }
     if (plan.tier == RANRectAdTierRoomy) return kRANMediaLeftTextWidthRoomy;
     if (plan.tier == RANRectAdTierRegular) return kRANMediaLeftTextWidthRegular;
@@ -385,23 +449,27 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
 
 - (CGFloat)headlineSizeForPlan:(RANRectAdLayoutPlan *)plan {
     CGFloat base = plan.tier == RANRectAdTierCompact
-            ? 12
+            ? 14
             : (plan.tier == RANRectAdTierRegular ? 16 : 17);
-    return [self ran_scaled:base plan:plan];
+    return MAX(kRANHeadlineMinSize, [self ran_scaled:base plan:plan])
+            * plan.headlineNudge;
 }
 
 - (CGFloat)ran_bodySizeForPlan:(RANRectAdLayoutPlan *)plan {
     CGFloat base = plan.tier == RANRectAdTierCompact
             ? 12
             : (plan.tier == RANRectAdTierRegular ? 13 : 14);
-    return [self ran_scaled:base plan:plan];
+    return MAX(kRANSecondaryMinSize, [self ran_scaled:base plan:plan])
+            * plan.bodyNudge;
 }
 
-// One short line is never what makes a candidate too tall; below the floor
-// it stops reading as information.
 - (CGFloat)ran_optionalSizeForPlan:(RANRectAdLayoutPlan *)plan {
     CGFloat base = plan.tier == RANRectAdTierCompact ? 11 : 12;
-    return MAX(kRANOptionalTextMinSize, [self ran_scaled:base plan:plan]);
+    return MAX(kRANSecondaryMinSize, [self ran_scaled:base plan:plan]);
+}
+
+- (CGFloat)ran_advertiserSizeForPlan:(RANRectAdLayoutPlan *)plan {
+    return [self ran_optionalSizeForPlan:plan] * plan.advertiserNudge;
 }
 
 - (NSInteger)ran_headlineMaxLinesForPlan:(RANRectAdLayoutPlan *)plan {
@@ -412,29 +480,29 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
     if (plan.layoutTemplate == RANRectAdTemplateMediaTop) {
         return plan.tier == RANRectAdTierCompact ? 2 : 3;
     }
-    if (plan.layoutTemplate == RANRectAdTemplateCompactColumn) {
-        return plan.tier == RANRectAdTierRoomy ? 3 : 2;
-    }
     return 2;
 }
 
 - (BOOL)ran_shouldPrioritizeMediaSizeForPlan:(RANRectAdLayoutPlan *)plan {
     if (plan.renderVideo) return YES;
     if (!RANRectAdTemplateIsMediaSide(plan.layoutTemplate)) return NO;
-    return plan.mediaWidth <= 72
-            || plan.height <= plan.mediaHeight + 12
-            || plan.tier == RANRectAdTierCompact;
+    // Beside the picture the column has the cell's whole height whatever the
+    // picture's size: its lines are bounded by the fit ladder, which scrolls
+    // a text only when the wrapped one does not fit.
+    return plan.tier == RANRectAdTierCompact;
 }
 
+// Beside the media and under it the body takes the lines it needs: the space
+// bounds it through the fit ladder, and the media grows only into what the
+// whole text leaves.
 - (NSInteger)ran_bodyMaxLinesForPlan:(RANRectAdLayoutPlan *)plan {
     if (plan.renderVideo) return 0;
     if (RANRectAdTemplateIsMediaSide(plan.layoutTemplate)) {
         if ([self ran_shouldPrioritizeMediaSizeForPlan:plan]) return 1;
-        return plan.tier == RANRectAdTierRoomy ? 3 : 2;
+        return kRANWholeBodyMaxLines;
     }
-    if (plan.layoutTemplate == RANRectAdTemplateMediaTop
-            || plan.layoutTemplate == RANRectAdTemplateCompactColumn) {
-        return plan.tier == RANRectAdTierCompact ? 2 : 3;
+    if (plan.layoutTemplate == RANRectAdTemplateMediaTop) {
+        return kRANWholeBodyMaxLines;
     }
     return plan.tier == RANRectAdTierCompact ? 1 : 2;
 }
@@ -458,6 +526,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
     probe.tier = plan.tier;
     probe.showMedia = plan.showMedia;
     probe.renderVideo = plan.renderVideo;
+    probe.iconMedia = plan.iconMedia;
     probe.views = [[RANRectAdAssetViews alloc] init];
     UIView *content = [self ran_buildContentForPlan:plan
                                              probe:YES
@@ -510,7 +579,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
     }
     if (views.advertiser != nil) {
         views.advertiser.font = [UIFont systemFontOfSize:
-                [self ran_optionalSizeForPlan:plan]];
+                [self ran_advertiserSizeForPlan:plan]];
         [self ran_applyTextMode:plan.marqueeSecondary
                          label:views.advertiser
                       maxLines:[self ran_advertiserMaxLinesForPlan:plan]];
@@ -523,7 +592,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
 
 - (RANRectAdNativeAdViewResult *)buildNativeAdViewForPlan:(RANRectAdLayoutPlan *)plan
                                                mainImage:(UIImage *)mainImage {
-    GADNativeAdView *nativeAdView = [[GADNativeAdView alloc] init];
+    GADNativeAdView *nativeAdView = [[RANNativeAdView alloc] init];
     RANRectAdAssetViews *views = [[RANRectAdAssetViews alloc] init];
     UIView *content = [self ran_buildContentForPlan:plan
                                              probe:NO
@@ -531,6 +600,18 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
                                          mainImage:mainImage];
     content.ran_layoutWidth = RANLayoutMatchParent;
     content.ran_layoutHeight = RANLayoutMatchParent;
+    if (plan.showMedia && views.media != nil
+            && [content isKindOfClass:RANRectAdRootView.class]) {
+        RANRectAdRootView *root = (RANRectAdRootView *)content;
+        root.mediaBackdrop = plan.renderVideo
+                ? [[RANCreativeBackdrop alloc] initForVideo]
+                : [[RANCreativeBackdrop alloc]
+                          initWithPicture:[self ran_backdropPictureForPlan:plan]];
+        root.backdropMedia = views.media;
+        root.backdropFoot = views.backdropFoot;
+        root.backdropTemplate = plan.layoutTemplate;
+        [root.layer insertSublayer:root.mediaBackdrop atIndex:0];
+    }
     [nativeAdView addSubview:content];
 
     if (views.headline != nil) nativeAdView.headlineView = views.headline;
@@ -543,7 +624,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
         nativeAdView.advertiserView = views.advertiser;
     }
     if (views.rating != nil) nativeAdView.starRatingView = views.rating;
-    if (plan.showMedia && views.media != nil) {
+    if (plan.showMedia && !plan.iconMedia && views.media != nil) {
         // The primary asset must always register through GADMediaView -
         // registering an image view is what made AdMob reject every request
         // for the Android unit with error code 3.
@@ -575,7 +656,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
                              views:(RANRectAdAssetViews *)views
                          mainImage:(UIImage *)mainImage {
     CGFloat gap = [self gapForTier:plan.tier];
-    RANFrameLayoutView *root = [[RANFrameLayoutView alloc] init];
+    RANFrameLayoutView *root = [[RANRectAdRootView alloc] init];
 
     RANLinearLayoutView *outer = [[RANLinearLayoutView alloc] init];
     views.outer = outer;
@@ -583,7 +664,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
     outer.ran_gravity = RANGravityTop | RANGravityCenterHorizontal;
     // The corner clearance, spent here once for everything the column
     // holds - media band, side rail, texts, button. The scrim template
-    // spends none here: its ambient backdrop runs under the curve, the
+    // spends none here: the creative's blurred copy runs under the curve, the
     // picture over it and the block in front each keep the clearance on
     // their own.
     BOOL mediaIsBackground =
@@ -598,27 +679,10 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
                                                             views:views
                                                             probe:probe
                                                         mainImage:mainImage];
-        // The ambient backdrop lives BESIDE the MediaView, never inside it
-        // - the SDK owns the MediaView's subviews and they do not survive
-        // binding. The media ground is transparent on this template so the
-        // backdrop shows through what the fitted picture leaves.
-        if (mainImage != nil) {
-            UIImageView *ambientBackdrop =
-                    [[UIImageView alloc] initWithImage:mainImage];
-            ambientBackdrop.contentMode = UIViewContentModeScaleAspectFill;
-            ambientBackdrop.clipsToBounds = YES;
-            UIView *ambientDim = [[UIView alloc] init];
-            ambientDim.backgroundColor =
-                    [UIColor colorWithWhite:0
-                                      alpha:kRANRectAdAmbientDimAlpha];
-            ambientDim.autoresizingMask = UIViewAutoresizingFlexibleWidth
-                    | UIViewAutoresizingFlexibleHeight;
-            ambientDim.frame = ambientBackdrop.bounds;
-            [ambientBackdrop addSubview:ambientDim];
-            ambientBackdrop.ran_layoutWidth = RANLayoutMatchParent;
-            ambientBackdrop.ran_layoutHeight = RANLayoutMatchParent;
-            [root addSubview:ambientBackdrop];
-        }
+        // Its ground is the creative's blurred copy, which the root paints
+        // over the whole cell (RANRectAdRootView): beside the MediaView,
+        // never inside it - the SDK owns the MediaView's subviews and they
+        // do not survive binding.
         // The picture itself stands clear of the curve, so its corners
         // touch it and not a pixel of the creative is cut: the native policy
         // lets a picture lose only width.
@@ -722,47 +786,6 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
         return [self ran_finishContentRoot:root outer:outer views:views plan:plan];
     }
 
-    if (plan.layoutTemplate == RANRectAdTemplateCompactRow) {
-        RANLinearLayoutView *row = [[RANLinearLayoutView alloc] init];
-        row.ran_vertical = NO;
-        row.ran_gravity = RANGravityCenterVertical;
-        views.insetContent = row;
-        views.insetContentAvoidsBadges = YES;
-        if (plan.showIcon) {
-            [self ran_addIconTo:row views:views tier:plan.tier gap:gap];
-        }
-
-        RANLinearLayoutView *texts = [self ran_buildTextStack:views plan:plan];
-        texts.ran_layoutWidth = 0;
-        texts.ran_layoutWeight = 1;
-        [row addSubview:texts];
-        [self ran_addCallToActionTo:row
-                             views:views
-                              plan:plan
-                               gap:gap
-                         fullWidth:NO];
-        // One row of assets in a tall slot looked broken glued to the top
-        // edge; centering moves where it sits without touching what the
-        // engine measures.
-        outer.ran_gravity = RANGravityCenterVertical | RANGravityCenterHorizontal;
-        row.ran_layoutWidth = RANLayoutMatchParent;
-        [outer addSubview:row];
-        return [self ran_finishContentRoot:root outer:outer views:views plan:plan];
-    }
-
-    if (plan.layoutTemplate == RANRectAdTemplateCompactColumn) {
-        RANLinearLayoutView *content =
-                [self ran_buildHeadlineAndActionStack:views plan:plan];
-        views.insetContent = content;
-        // ran_buildHeadlineAndActionStack decides the badge reserve: it knows
-        // whether the top band holds the icon or the headline.
-        content.ran_layoutWidth = RANLayoutMatchParent;
-        content.ran_layoutHeight = 0;
-        content.ran_layoutWeight = 1;
-        [outer addSubview:content];
-        return [self ran_finishContentRoot:root outer:outer views:views plan:plan];
-    }
-
     UIView *mediaView = [self ran_createMediaViewForPlan:plan
                                                   views:views
                                                   probe:probe
@@ -788,10 +811,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
         mediaFrame.ran_layoutMargins = UIEdgeInsetsMake(0, 0, 0, gap);
         [row addSubview:mediaFrame];
 
-        CGFloat leftover =
-                [self ran_sideLayoutLeftoverHeightForPlan:plan];
-        BOOL callToActionBelow =
-                leftover >= [self callToActionHeightForPlan:plan] + gap;
+        BOOL callToActionBelow = plan.callToActionBelow;
         RANLinearLayoutView *content =
                 [self ran_buildIdentityAndText:views
                                          plan:plan
@@ -810,6 +830,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
                                   plan:plan
                                    gap:gap
                              fullWidth:YES];
+            views.backdropFoot = row;
         }
         return [self ran_finishContentRoot:root outer:outer views:views plan:plan];
     }
@@ -819,14 +840,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
         row.ran_vertical = NO;
         row.ran_gravity = RANGravityCenterVertical;
 
-        // The same leftover test the mirrored template runs. Without it
-        // this branch kept the button inside the text column while
-        // MEDIA_LEFT moved it under the row, so one creative got two
-        // different buttons depending on which side its picture landed.
-        CGFloat leftover =
-                [self ran_sideLayoutLeftoverHeightForPlan:plan];
-        BOOL callToActionBelow =
-                leftover >= [self callToActionHeightForPlan:plan] + gap;
+        BOOL callToActionBelow = plan.callToActionBelow;
         RANLinearLayoutView *content =
                 [self ran_buildIdentityAndText:views
                                          plan:plan
@@ -851,6 +865,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
                                   plan:plan
                                    gap:gap
                              fullWidth:YES];
+            views.backdropFoot = row;
         }
         return [self ran_finishContentRoot:root outer:outer views:views plan:plan];
     }
@@ -867,6 +882,15 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
     mediaView.ran_layoutWeight = 1;
     mediaView.ran_layoutGravity = RANGravityCenterHorizontal;
     mediaView.ran_layoutMargins = UIEdgeInsetsMake(0, 0, gap, 0);
+    if ([mediaView isKindOfClass:RANIconMediaView.class]) {
+        // The band runs out through the column's edge clearance on three
+        // sides: the icon takes what of it its corners leave clear of the
+        // curve (RANIconMediaView).
+        UIEdgeInsets clearance = outer.ran_padding;
+        mediaView.ran_layoutWidth = RANLayoutMatchParent;
+        mediaView.ran_layoutMargins = UIEdgeInsetsMake(
+                -clearance.top, -clearance.left, gap, -clearance.right);
+    }
     [outer addSubview:mediaView];
 
     RANLinearLayoutView *content =
@@ -883,9 +907,14 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
                            outer:(RANLinearLayoutView *)outer
                            views:(RANRectAdAssetViews *)views
                             plan:(RANRectAdLayoutPlan *)plan {
+    // The icon standing in for the picture keeps its corners off the cell's
+    // curve, whichever template holds it.
+    if ([views.media isKindOfClass:RANIconMediaView.class]) {
+        [(RANIconMediaView *)views.media ran_keepWithinCell:root
+                                               cornerRadius:_roundCorner];
+    }
     BOOL fillsAvailableHeight =
-            plan.layoutTemplate == RANRectAdTemplateCompactColumn
-                    || plan.layoutTemplate == RANRectAdTemplateMediaTop
+            plan.layoutTemplate == RANRectAdTemplateMediaTop
                     || plan.layoutTemplate
                             == RANRectAdTemplateMediaBackground;
     outer.ran_layoutWidth = RANLayoutMatchParent;
@@ -991,6 +1020,9 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
 // row places it.
 - (UIView *)ran_frameBadgesOnMedia:(UIView *)mediaView
                             views:(RANRectAdAssetViews *)views {
+    // The icon's slot places the marks on the icon itself.
+    if ([mediaView isKindOfClass:RANIconMediaView.class]) return mediaView;
+
     RANFrameLayoutView *frame = [[RANFrameLayoutView alloc] init];
     mediaView.ran_layoutWidth = RANLayoutMatchParent;
     mediaView.ran_layoutHeight = RANLayoutMatchParent;
@@ -1016,9 +1048,12 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
     views.attribution = attribution;
     [host addSubview:attribution];
 
-    // The SDK's AdChoices mark goes in this view, at the corner the layout
-    // gives it: GADNativeAdView's adChoicesView, set as the ad binds.
-    GADAdChoicesView *adChoicesReserve = [[GADAdChoicesView alloc] init];
+    // Where the layout wants the SDK's AdChoices mark, at the picture's
+    // corner: GADNativeAdView's adChoicesView, set as the ad binds, which
+    // RANNativeAdView moves the mark onto.
+    RANAdChoicesReserve *adChoicesReserve = [[RANAdChoicesReserve alloc] init];
+    // On the picture's frame the mark keeps its top corner, flush with it.
+    adChoicesReserve.hugsCorner = views.badgeHost != nil;
     views.adChoicesReserve = adChoicesReserve;
     [host addSubview:adChoicesReserve];
 }
@@ -1040,10 +1075,13 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
 
     if (plan.layoutTemplate == RANRectAdTemplateMediaLeft
             && plan.renderVideo) {
+        // The rail runs the cell's height, out through the column's
+        // clearance, so the clearance comes back here, above and below. The
+        // badges stand on the video's corners, not over the rail.
         container.ran_padding = UIEdgeInsetsMake(
-                [self ran_badgeHeightForPlan:plan] + [self gapForTier:plan.tier]
+                _cornerInset + kRANVideoRailEdgePadding
               , kRANVideoRailEdgePadding
-              , kRANVideoRailEdgePadding
+              , _cornerInset + kRANVideoRailEdgePadding
               , kRANVideoRailEdgePadding);
         return;
     }
@@ -1138,9 +1176,7 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
                 ? UIEdgeInsetsMake(
                       views.attributionOrigin.y, views.attributionOrigin.x, 0, 0)
                 : UIEdgeInsetsMake(edgeInset, edgeInset, 0, 0);
-        RANShapeBadge(
-                views.attribution
-              , !views.attributionBesideIcon && edgeInset == 0);
+        RANShapeBadge(views.attribution);
     }
     if (views.adChoicesReserve != nil) {
         views.adChoicesReserve.ran_layoutWidth =
@@ -1167,13 +1203,6 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
     return [self ran_buildIdentityAndText:views
                                     plan:plan
                     includeCallToAction:YES];
-}
-
-// The band the media leaves unused below a side layout. Anything that fits
-// there is better off spanning the panel than squeezed into the column
-// beside the picture.
-- (CGFloat)ran_sideLayoutLeftoverHeightForPlan:(RANRectAdLayoutPlan *)plan {
-    return MAX(0, plan.height - plan.mediaHeight);
 }
 
 - (RANLinearLayoutView *)ran_buildIdentityAndText:(RANRectAdAssetViews *)views
@@ -1243,6 +1272,8 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
     return content;
 }
 
+// Under the picture on top: the text centred in the band the picture leaves,
+// the button at the foot with the icon beside it.
 - (RANLinearLayoutView *)ran_buildHeadlineAndActionStack:(RANRectAdAssetViews *)views
                                                   plan:(RANRectAdLayoutPlan *)plan {
     CGFloat gap = [self gapForTier:plan.tier];
@@ -1250,33 +1281,11 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
     content.ran_vertical = YES;
     content.ran_gravity = RANGravityTop;
 
-    UIView *filler = [self ran_createIconFiller:views plan:plan];
-    // Standing in for the picture, the icon takes the picture's place at the
-    // top; with nothing to put there the weighted band goes below the text.
-    BOOL fillerCarriesIcon = views.icon != nil;
-    // A badge may sit over the icon, never over text. When the icon holds the
-    // top band the badge reserve is dropped and the band starts at the slot
-    // edge, the same way a media layout starts with its picture. The band's
-    // base height keeps it at least badge-tall, so the headline below it
-    // never rises under the badges however tight the slot gets.
-    views.insetContentAvoidsBadges = !fillerCarriesIcon;
-    if (fillerCarriesIcon) {
-        filler.ran_layoutWidth = RANLayoutMatchParent;
-        filler.ran_layoutHeight = [self ran_badgeHeightForPlan:plan];
-        filler.ran_layoutWeight = 1;
-        filler.ran_layoutMargins = UIEdgeInsetsMake(0, 0, gap, 0);
-        [content addSubview:filler];
-    }
-
-    // With neither media nor icon above it, the text takes the whole
-    // remaining band and centers itself rather than clinging to the top.
-    RANLinearLayoutView *textParent = content;
-    if (!fillerCarriesIcon) {
-        textParent = [[RANLinearLayoutView alloc] init];
-        textParent.ran_vertical = YES;
-        textParent.ran_gravity = RANGravityCenterVertical;
-    }
-
+    // The text takes the whole band above the button and centres itself in
+    // it rather than clinging to the top edge.
+    RANLinearLayoutView *textParent = [[RANLinearLayoutView alloc] init];
+    textParent.ran_vertical = YES;
+    textParent.ran_gravity = RANGravityCenterVertical;
     views.headline = [self ran_createTextWithValue:_nativeAd.headline
                                              size:[self headlineSizeForPlan:plan]
                                              bold:YES];
@@ -1286,13 +1295,10 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
     views.headline.ran_layoutWidth = RANLayoutMatchParent;
     [textParent addSubview:views.headline];
     [self ran_addBodyAndOptionalTo:textParent views:views plan:plan];
-
-    if (!fillerCarriesIcon) {
-        textParent.ran_layoutWidth = RANLayoutMatchParent;
-        textParent.ran_layoutHeight = 0;
-        textParent.ran_layoutWeight = 1;
-        [content addSubview:textParent];
-    }
+    textParent.ran_layoutWidth = RANLayoutMatchParent;
+    textParent.ran_layoutHeight = 0;
+    textParent.ran_layoutWeight = 1;
+    [content addSubview:textParent];
 
     RANLinearLayoutView *actionRow = [[RANLinearLayoutView alloc] init];
     actionRow.ran_vertical = NO;
@@ -1336,27 +1342,7 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
     actionRow.ran_layoutWidth = RANLayoutMatchParent;
     actionRow.ran_layoutMargins = UIEdgeInsetsMake(gap, 0, 0, 0);
     [content addSubview:actionRow];
-    // The filler icon occupies the picture's band above the text, so the
-    // text centers under it exactly as it does beside a side media.
-    if (fillerCarriesIcon) RANRectAdCentreBlock(views);
     return content;
-}
-
-- (RANLinearLayoutView *)ran_buildTextStack:(RANRectAdAssetViews *)views
-                                     plan:(RANRectAdLayoutPlan *)plan {
-    RANLinearLayoutView *texts = [[RANLinearLayoutView alloc] init];
-    texts.ran_vertical = YES;
-    texts.ran_gravity = RANGravityCenterVertical;
-
-    views.headline = [self ran_createTextWithValue:_nativeAd.headline
-                                             size:[self headlineSizeForPlan:plan]
-                                             bold:YES];
-    [self ran_applyTextMode:plan.marqueeHeadline
-                     label:views.headline
-                  maxLines:[self ran_headlineMaxLinesForPlan:plan]];
-    [texts addSubview:views.headline];
-    [self ran_addBodyAndOptionalTo:texts views:views plan:plan];
-    return texts;
 }
 
 - (void)ran_addBodyAndOptionalTo:(RANLinearLayoutView *)parent
@@ -1376,7 +1362,7 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
 
     if (plan.showAdvertiser) {
         views.advertiser = [self ran_createTextWithValue:_nativeAd.advertiser
-                                                   size:[self ran_optionalSizeForPlan:plan]
+                                                   size:[self ran_advertiserSizeForPlan:plan]
                                                    bold:NO];
         views.advertiser.textColor = [self ran_secondaryTextColor];
         [self ran_applyTextMode:plan.marqueeSecondary
@@ -1407,24 +1393,6 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
 
 // A media-free layout leaves a hole where the picture would have been; the
 // icon is the one image asset such a creative still carries and takes it.
-- (UIView *)ran_createIconFiller:(RANRectAdAssetViews *)views
-                           plan:(RANRectAdLayoutPlan *)plan {
-    if (plan.showMedia || !plan.showIcon || ![self hasRenderableIcon]) {
-        return [[UIView alloc] init];
-    }
-
-    RANRectAdIconFillerView *holder = [[RANRectAdIconFillerView alloc] init];
-    holder.reservedHeight = kRANMinFillerIcon;
-    UIImageView *icon = [[UIImageView alloc] init];
-    icon.contentMode = UIViewContentModeScaleAspectFit;
-    icon.image = _nativeAd.icon.image;
-    icon.ran_layoutWidth = RANLayoutMatchParent;
-    icon.ran_layoutHeight = RANLayoutMatchParent;
-    [holder addSubview:icon];
-    views.icon = icon;
-    return holder;
-}
-
 - (void)ran_addIconTo:(RANLinearLayoutView *)parent
                views:(RANRectAdAssetViews *)views
                 tier:(RANRectAdTier)tier
@@ -1441,14 +1409,14 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
                       gap:(CGFloat)gap {
     if (![self hasRenderableIcon]) return;
 
-    UIImageView *icon = [[UIImageView alloc] init];
+    RANIconView *icon = [[RANIconView alloc] init];
     UIImage *iconImage = _nativeAd.icon.image;
     icon.image = iconImage;
     // CENTER_INSIDE on the Java side: shrink to fit, never enlarge. UIKit
     // has no single mode for that, so the choice is made from the asset -
     // an icon already inside the box is drawn at its own size rather than
-    // blown up soft to fill it. The filler icon keeps ScaleAspectFit,
-    // matching FIT_CENTER over there.
+    // blown up soft to fill it. The icon standing in for the picture keeps
+    // ScaleAspectFit, matching FIT_CENTER over there.
     icon.contentMode =
             iconImage != nil
                     && iconImage.size.width <= size
@@ -1457,9 +1425,6 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
                     : UIViewContentModeScaleAspectFit;
     icon.ran_layoutWidth = size;
     icon.ran_layoutHeight = size;
-    // An icon's corners, as a launcher rounds them.
-    icon.layer.cornerRadius = size * 0.22f;
-    icon.clipsToBounds = YES;
     icon.ran_layoutMargins = UIEdgeInsetsMake(0, 0, 0, gap);
     [parent addSubview:icon];
     views.icon = icon;
@@ -1516,19 +1481,15 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
                                 views:(RANRectAdAssetViews *)views
                                 probe:(BOOL)probe
                             mainImage:(UIImage *)mainImage {
+    if (plan.iconMedia) return [self ran_createIconMediaForPlan:plan views:views];
+
     // The primary asset is always a GADMediaView; drawing pixels through an
     // image view is fine, registering one is what stops the fill.
     RANRectAdMediaView *mediaView = [[RANRectAdMediaView alloc] init];
-    BOOL backgroundTemplate =
-            plan.layoutTemplate == RANRectAdTemplateMediaBackground;
-    // The picture is always shown whole. A band media sits on a
-    // deliberately black ground - when a creative reports one ratio but
-    // renders less inside it, the black exposes the shortfall. The
-    // background template is transparent instead: its ground is the
-    // ambient backdrop standing behind the MediaView.
-    mediaView.backgroundColor = backgroundTemplate
-            ? UIColor.clearColor
-            : UIColor.blackColor;
+    // The picture is always shown whole, on a see-through ground: what the
+    // fitted picture leaves shows the creative's blurred copy behind it
+    // (RANRectAdRootView).
+    mediaView.backgroundColor = UIColor.clearColor;
     mediaView.clipsToBounds = YES;
     mediaView.contentMode = UIViewContentModeScaleAspectFit;
     views.media = mediaView;
@@ -1562,6 +1523,27 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
     return mediaView;
 }
 
+// No media view: the slot is the icon's. On a plan without the icon's own
+// cell this is the icon, and registered as it. The marks sit on the icon's
+// corners, on every template.
+- (UIView *)ran_createIconMediaForPlan:(RANRectAdLayoutPlan *)plan
+                                views:(RANRectAdAssetViews *)views {
+    RANIconMediaView *slot =
+            [[RANIconMediaView alloc] initWithIcon:_nativeAd.icon.image];
+    if (!plan.showIcon) views.icon = slot.icon;
+    views.media = slot;
+    views.mediaSlot = slot;
+    views.badgeHost = slot;
+    return slot;
+}
+
+// The video's column and the rail beside it: the icon and the headline at the
+// rail's top, the button at its foot. The column runs the cell's whole
+// height, so a cell of video's 120pt floor still hosts one, and stands a
+// whole corner radius in from the left edge, where the rounding reaches no
+// frame of the video; the creative's blurred copy behind it fills the curve
+// (RANRectAdRootView). The rail keeps the clearance; the badge and the
+// AdChoices mark stand on the video's top corners.
 - (void)ran_buildVideoMediaLeftContent:(RANLinearLayoutView *)outer
                             mediaView:(UIView *)mediaView
                                 views:(RANRectAdAssetViews *)views
@@ -1569,37 +1551,27 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
     CGFloat gap = [self gapForTier:plan.tier];
     RANLinearLayoutView *row = [[RANLinearLayoutView alloc] init];
     row.ran_vertical = NO;
-    row.ran_gravity = RANGravityTop;
+    row.ran_gravity = RANGravityCenterVertical;
 
-    mediaView.ran_layoutWidth = plan.mediaWidth;
-    mediaView.ran_layoutHeight = plan.mediaHeight;
-    mediaView.ran_layoutMargins = UIEdgeInsetsMake(0, 0, 0, gap);
-    [row addSubview:mediaView];
+    UIView *mediaFrame = [self ran_frameBadgesOnMedia:mediaView views:views];
+    mediaFrame.ran_layoutWidth = plan.mediaWidth;
+    mediaFrame.ran_layoutHeight = plan.mediaHeight;
+    mediaFrame.ran_layoutMargins = UIEdgeInsetsMake(
+            0, [self ran_videoColumnCornerOffset], 0, gap);
+    [row addSubview:mediaFrame];
 
     RANLinearLayoutView *rail = [self ran_buildVideoSideRail:views plan:plan];
     views.videoRail = rail;
     views.insetContent = rail;
-    views.insetContentAvoidsBadges = YES;
+    views.insetContentAvoidsBadges = NO;
     rail.ran_layoutWidth = 0;
     rail.ran_layoutHeight = plan.mediaHeight;
     rail.ran_layoutWeight = 1;
     [row addSubview:rail];
     row.ran_layoutWidth = RANLayoutMatchParent;
+    // Out through the column's clearance at the top and the foot.
+    row.ran_layoutMargins = UIEdgeInsetsMake(-_cornerInset, 0, -_cornerInset, 0);
     [outer addSubview:row];
-
-    views.headline = [self ran_createTextWithValue:_nativeAd.headline
-                                             size:[self headlineSizeForPlan:plan]
-                                             bold:YES];
-    // One line by design, so it marquees rather than being cut.
-    [self ran_applyTextMode:NO label:views.headline maxLines:1];
-    views.headline.ran_padding = UIEdgeInsetsMake(
-            kRANVideoHeadlineVerticalPadding
-          , kRANVideoHeadlineHorizontalPadding
-          , kRANVideoHeadlineVerticalPadding
-          , kRANVideoHeadlineHorizontalPadding);
-    views.headline.ran_layoutWidth = RANLayoutMatchParent;
-    views.headline.ran_layoutMargins = UIEdgeInsetsMake(gap, 0, 0, 0);
-    [outer addSubview:views.headline];
 }
 
 - (RANLinearLayoutView *)ran_buildVideoSideRail:(RANRectAdAssetViews *)views
@@ -1609,17 +1581,30 @@ static CGFloat RANMarkOverlap(UIView *root, UIView *_Nullable view, CGRect mark)
     rail.ran_vertical = YES;
     rail.ran_gravity = RANGravityCenterHorizontal;
 
-    RANLinearLayoutView *iconRow = [[RANLinearLayoutView alloc] init];
-    iconRow.ran_vertical = NO;
-    iconRow.ran_gravity = RANGravityCenterHorizontal | RANGravityCenterVertical;
-    [self ran_addSizedIconTo:iconRow
+    RANLinearLayoutView *identityRow = [[RANLinearLayoutView alloc] init];
+    identityRow.ran_vertical = NO;
+    identityRow.ran_gravity = RANGravityLeft | RANGravityCenterVertical;
+    [self ran_addSizedIconTo:identityRow
                       views:views
                        size:[self ran_videoRailIconSizeForTier:plan.tier]
-                        gap:0];
-    if (views.icon != nil) {
-        iconRow.ran_layoutWidth = RANLayoutMatchParent;
-        [rail addSubview:iconRow];
-    }
+                        gap:gap];
+
+    views.headline = [self ran_createTextWithValue:_nativeAd.headline
+                                             size:[self headlineSizeForPlan:plan]
+                                             bold:YES];
+    // One line by design, so it marquees rather than being cut; a marquee
+    // only moves a value longer than its line.
+    [self ran_applyTextMode:YES label:views.headline maxLines:1];
+    views.headline.ran_padding = UIEdgeInsetsMake(
+            kRANVideoHeadlineVerticalPadding
+          , 0
+          , kRANVideoHeadlineVerticalPadding
+          , kRANVideoHeadlineHorizontalPadding);
+    views.headline.ran_layoutWidth = 0;
+    views.headline.ran_layoutWeight = 1;
+    [identityRow addSubview:views.headline];
+    identityRow.ran_layoutWidth = RANLayoutMatchParent;
+    [rail addSubview:identityRow];
 
     UIView *spacer = [[UIView alloc] init];
     spacer.ran_layoutWidth = RANLayoutMatchParent;

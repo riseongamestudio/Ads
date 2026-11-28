@@ -8,7 +8,7 @@
         Interstitial = 0
         /// <summary>A card in the middle of the dimmed game: the picture across its top, then the app, the pitch and the button; without a redirecting close, under a bar back to the game with its icon and name, as AdMob's own app open ad has.</summary>
       , AppOpen      = 1
-        /// <summary>The app's store page: the picture as a banner over a dimmed, blurred copy of itself, then the big icon beside the name, the store's figures, the pitch, and the button at the foot.</summary>
+        /// <summary>The app's store page: the picture as a banner over a blurred copy of itself, then the big icon beside the name, the store's figures, the pitch, and the button at the foot.</summary>
       , EndCard      = 2
     }
 }

@@ -61,7 +61,7 @@ rồi thêm package:
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "3.0.0"
+    "com.riseon.ads.admob.native": "3.1.0"
   }
 }
 ```
@@ -107,13 +107,17 @@ var interstitial = new FullScreenAd(new FullScreenAd.Settings {
 });
 interstitial.OnAdPaid   += info => LogRevenue(info.Format, info.Value, info.Currency);
 interstitial.OnAdHidden += OnInterstitialClosed;
-interstitial.Load();      // gọi một lần; pack tự nạp tiếp và tự thử lại
+interstitial.Load();      // gọi một lần; pack tự nạp tiếp
 
 // khi cần hiện
 if (interstitial.IsReady()) interstitial.Show();
 ```
 
 - Kết quả hiển thị về qua `OnAdDisplayed`, `OnAdDisplayFailed`, `OnAdHidden`.
+- `OnAdLoadFailed` với `AdError.PoolStalled` (-3): 5 ad liên tiếp của unit không vừa
+  chỗ nào đang xin ad, nên pack ngừng nạp unit đó. Log lỗi ghi các cỡ đã thử. Nới ô
+  hay panel cho đủ chỗ; unit gửi video mà chỗ hiện ad dưới 120dp thì đặt Media type
+  của ad unit là Image trên AdMob. Pack nạp lại khi có chỗ xin ad ở một cỡ chưa thử.
 - Màu không đặt được: nền, chữ và nút theo theme sáng tối của máy; thẻ app open
   thì game tối đi phía sau. Ô hình chữ nhật và panel nửa màn hình cũng
   mang màu mặt của theme.

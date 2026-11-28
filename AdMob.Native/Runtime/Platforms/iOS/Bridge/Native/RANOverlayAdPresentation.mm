@@ -36,6 +36,8 @@ static const NSTimeInterval kRANSlideDuration = 0.25;
 // immersive flags pushed the system bars away.
 @interface RANOverlayAdViewController : UIViewController
 @property (nonatomic, strong, nullable) RANOverlayAdContentView *contentView;
+// The game's last frame, under the app open ad's card.
+@property (nonatomic, strong, nullable) UIView *gameFrame;
 @end
 
 @implementation RANOverlayAdViewController
@@ -43,6 +45,10 @@ static const NSTimeInterval kRANSlideDuration = 0.25;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.clearColor;
+    if (self.gameFrame != nil) {
+        self.gameFrame.frame = self.view.bounds;
+        [self.view addSubview:self.gameFrame];
+    }
     if (self.contentView != nil) {
         self.contentView.frame = self.view.bounds;
         self.contentView.autoresizingMask =
@@ -167,6 +173,15 @@ static const NSTimeInterval kRANSlideDuration = 0.25;
         _presentedController =
                 [[RANOverlayAdViewController alloc] init];
         _presentedController.contentView = _contentView;
+        // The game behind the app open ad's card. Paused, the Unity view
+        // shows black under the presented controller (measured on the iOS
+        // simulator, 2026-11-28), so its frame is copied before the pause,
+        // as on Android. A render-server snapshot: it holds the Metal
+        // layer's picture, which drawing the view hierarchy would not.
+        if (_layout == 1) {
+            _presentedController.gameFrame =
+                    [host.view snapshotViewAfterScreenUpdates:NO];
+        }
         _presentedController.modalPresentationStyle =
                 UIModalPresentationOverFullScreen;
         _presentedController.modalTransitionStyle =

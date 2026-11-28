@@ -268,14 +268,17 @@ khi post.
    `layoutEngine.ChoosePlans(screenW, screenH, hasVideo, hasMainImage)`.
 3. **`ChoosePlans`**: với mỗi tier ∈ {COMPACT, REGULAR, ROOMY} × mỗi tổ hợp
    asset tùy chọn (body, advertiser, rating, icon — 16 mask, bỏ mask đòi asset
-   không có) → `EvaluatePlan` cho từng template: `COMPACT_ROW`,
-   `COMPACT_COLUMN` luôn; có ảnh chính → thêm `MEDIA_LEFT`, `MEDIA_TOP`,
-   `MEDIA_BACKGROUND`, `MEDIA_RIGHT`; có video → chỉ `MEDIA_LEFT` video
-   (không ảnh tĩnh, không không-media, không nền). Không plan nào → layout
-   fail, ô bỏ ad và tải ad khác (B7).
+   không có) → `EvaluatePlan` cho từng template. Template nào cũng có ô media:
+   `MEDIA_LEFT`, `MEDIA_TOP`, `MEDIA_BACKGROUND`, `MEDIA_RIGHT`. Có video →
+   chỉ `MEDIA_LEFT` video. Có ảnh → các template với ảnh; không plan ảnh nào
+   qua, hay creative không có ảnh → **icon đứng thay ảnh** (`iconMedia`) trong
+   các template đó, trừ `MEDIA_BACKGROUND`, và không có ô icon riêng (icon chỉ
+   hiện một lần). Không plan nào → layout fail, ô trả ad về pool cho chỗ khác rồi xin ad
+   khác (B7).
    `UpdateVariantBest` giữ bản tốt nhất mỗi (template, tier, mask).
 4. **`EvaluatePlan`**: chặn bề rộng tối thiểu (`MinimumWidth(tier)` = sàn
-   media + 2×thụt góc, trừ compact không media) → `ResolveMediaDimensions`
+   media + 2×thụt góc; sàn của icon đứng thay ảnh là 48dp,
+   `MediaFloorPx(iconMedia, template)`) → `ResolveMediaDimensions`
    (cỡ media theo tier/aspect, `ResolveVideoSlot` cho video) → **thang chữ**
    `TEXT_LADDER_MODES/SCALES` (B6): mỗi nấc lấy cây probe cache theo
    (template, tier, media, video, mask) từ `GetProbeLayout`, áp cỡ/chế độ
@@ -284,7 +287,15 @@ khi post.
    (`MeasureNaturalContentHeight`, UNSPECIFIED), ảnh tĩnh ở MEDIA_TOP,
    MEDIA_LEFT, MEDIA_RIGHT thì `ShrinkImageToFitHeight` (co media về sàn rồi
    nhị phân lên), đo EXACT,
-   `NudgeCutTextsWhole` (co riêng dòng cắt 0.92/bước tới 0.7), rồi
+   `NudgeCutTextsWhole` (co riêng dòng cắt 0.92/bước tới 0.7, tỉ lệ co ghi
+   vào plan `headlineNudge`/`bodyNudge`/`advertiserNudge` để cây thật dựng
+   đúng cỡ đó). Body ở `MEDIA_TOP` và cạnh media (trừ side COMPACT ưu tiên
+   media, 1 dòng) không có trần dòng riêng (`WHOLE_BODY_MAX_LINES` = 8, đủ cho
+   90 ký tự body của AdMob): chỗ trống giới hạn nó qua thang chữ, media chỉ
+   lớn vào phần chữ trọn để lại. Chữ không trọn cạnh icon đứng thay ảnh
+   (template side) → `FitSideIconToText` (iOS `ran_fitSideIconToTextForPlan:`)
+   tìm nhị phân icon lớn nhất, không dưới sàn, mà chữ trọn bên cạnh, trước
+   khi sang nấc sau. Rồi
    `validator.ValidateAssetGeometry(probe)`; nấc đầu tiên qua thì tính điểm
    (bảng ở B6), ghi `measuredContentHeight`. Không nấc nào qua →
    `RecordRejection` (đọc được qua `DescribeLastRejections` trong log fail).
@@ -312,18 +323,25 @@ tắt bước 6 — đọc nó trước khi đoán vì sao ô trông như vậy.
 tự co giãn, quyết định theo thứ tự:
 
 1. Media có gì: video / `mainImage` / ảnh fallback (`FindFallbackMediaImage`);
-   `minimumMediaSize` = 120dp, video lẫn ảnh; aspect từ
-   `GetMediaAspectRatio` (cờ "có báo" hay không).
+   sàn ảnh và video = 120dp; aspect từ `GetMediaAspectRatio` (cờ "có báo" hay
+   không).
 2. Panel: full = cả màn; half = `ResolveHalfScreenPanelHeight(ratio)` (một
-   nơi duy nhất, công bố ra ngoài qua `PanelHeight`). `panelHostsMedia` = full hoặc panel ≥
-   sàn media + 88dp nội dung dưới. `tickerLayout` = half và panel < 120dp.
-   `iconHero` = half, không ticker, (không media hoặc không chứa nổi) và có
-   icon. Creative video mà panel không chứa nổi media (ticker, hoặc
-   `panelHostsMedia` sai) → `layoutUnrenderable`: bỏ ad, xin ad khác, không
-   hiện bằng icon hay ticker.
-   `sideMediaLayout` = có media và `ShouldUseSideMedia` (aspect < 0.85,
-   panel ≤ 1.3×bề rộng, media ≥ sàn, rail ≥ 120dp; bề rộng media =
-   min(panelH×aspect, 0.56×W)).
+   nơi duy nhất, công bố ra ngoài qua `PanelHeight`). `panelHostsPicture` =
+   full, hoặc panel ≥ sàn (ảnh), sàn + 88dp phần dưới (video).
+   - `rowLayout` = half và panel < 120dp (`ROW_MAX_PANEL_DP`): một hàng icon,
+     tên một dòng (dài thì cuộn), nút; close và timer hai bên hàng; nền là màu
+     mặt của theme, không ô media (icon đã ở trong hàng).
+   - `iconMedia` = không video, không phải hàng, (không ảnh hoặc panel không
+     chứa nổi ảnh) và có icon: **icon đứng ở chỗ của ảnh**, cùng layout như khi
+     có ảnh, ô icon cạnh tên cũng có. Ô của nó theo đúng tỉ lệ của icon, sàn 48dp,
+     không bao giờ đứng cạnh chữ (`ShouldUseSideMedia`: sẽ thành icon thứ hai
+     ngay cạnh icon của hàng tên); icon không bo, trên bản mờ của icon
+     (`IconMediaView`, `CreativeBackdrop`). Không đăng ký MediaView.
+   - Creative video mà panel không chứa nổi media → `layoutUnrenderable`: trả ad
+     về pool cho chỗ khác, xin ad khác (B7).
+   `sideMediaLayout` = có ảnh hay video (không phải icon) và
+   `ShouldUseSideMedia` (aspect < 0.85, panel ≤ 1.3×bề rộng, media ≥ sàn,
+   rail ≥ 120dp; bề rộng media = min(panelH×aspect, 0.56×W)).
 3. Dựng: `NativeAdView` → `contentColumn` (padding 5dp hai bên, dải control
    trên 42dp ở half, `clipToPadding false` để media bleed bằng margin âm) →
    `MediaView` (nền đen cố ý, FIT_CENTER, min = sàn) → identity row (icon
@@ -341,25 +359,29 @@ tự co giãn, quyết định theo thứ tự:
      padding phụ rồi `ContentFitsWithMinimumMedia`); vừa → giữ bộ sàn gọn
      làm **trang phục mặc định** + `EnableControlAvoidance`; không vừa →
      bleed media + chạy lại pipeline; vẫn không → ảnh: **scrim**
-     (`ApplyScrimLayout`), video: không có đường lùi; scrim không được hoặc
-     là video → `layoutUnrenderable` (bỏ ad, xin ad khác).
+     (`ApplyScrimLayout`); icon đứng thay ảnh: bỏ ô media, chữ đứng một mình
+     trên nền theme (`FitWithoutIconMedia`), không bao giờ scrim; video: không
+     có đường lùi. Không đường nào vừa → `layoutUnrenderable` (trả ad về pool cho chỗ
+     khác, xin ad khác).
    - **Full-screen**: một mặt dựng bởi `BuildCard`, không qua pipeline nào ở
      trên, xếp theo `FullScreenLayout`. **Interstitial và end card phủ cả màn
      hình** (`bleedLayout`, iOS `ran_cardBleeds`) trên màu mặt theo theme máy
      (sáng `#FFFFFF`, tối `#29292B`), như ad full-screen của các mạng. Close và
      timer là đĩa 30dp ở hai góc trên màn hình. `FitCard` (iOS
-     `ran_fitCardInSize`) chọn cho ảnh chỗ nào to hơn: dưới hàng control với cả
-     bề rộng, hoặc vươn lên đỉnh màn hình giữa hai cột control. Creative cao hơn
+     `ran_fitCardInSize`) cho ảnh lớn dần trên trục giữa tới khi chạm chữ, tỉ lệ
+     của nó hay một control. Control là đĩa kèm lề 8dp (`CardControlClearancePx`,
+     iOS `RANCardControlClearance`): ảnh hẹp hơn khe giữa hai đĩa thì lên tới
+     đỉnh màn hình, rộng quá tâm đĩa thì bắt đầu dưới dải control, ở giữa thì góc
+     trên của ảnh dừng đúng chỗ mép lề đĩa đứng trên nó. Creative cao hơn
      chỗ (video dọc) thì khung hẹp lại đúng tỉ lệ creative, căn giữa
      (`SizeCardMedia`, iOS `ran_sizeCardMediaToHeight:width:`), vì trình phát
      video tự vẽ dải đen hai bên và dải đó trải ngang màn hình sáng trông như vết.
      - **Interstitial**: ảnh to nhất có thể ở giữa; ở chân là dải app đọc từ
        trái: icon cạnh tên (headline 2 dòng), body 2 dòng, rồi CTA pill 52dp.
      - **End card** là trang store (`ArrangeEndCardListing`): ảnh làm banner trên
-       cùng, tối đa 40% chiều cao (`END_CARD_MEDIA_SHARE`), đặt trên bản mờ tối
-       của chính creative trải từ mép trên màn hình tới chân ảnh
-       (`EnsureEndCardBackdrop`, `PlaceEndCardBackdrop`; Android dưới 12 chỉ tối
-       đi, không mờ). Dưới đó: icon 88dp cạnh tên và advertiser, hàng số liệu
+       cùng, tối đa 40% chiều cao (`END_CARD_MEDIA_SHARE`), đặt trên bản mờ của
+       chính creative trải từ mép trên màn hình tới chân ảnh
+       (`EnsureEndCardBackdrop`, `PlaceEndCardBackdrop`). Dưới đó: icon 88dp cạnh tên và advertiser, hàng số liệu
        sao | giá | store ngăn bằng hairline (chỉ những thứ ad có), body ≤3 dòng,
        CTA ở chân.
      - Chữ và CTA rộng tối đa 560dp (tablet), căn giữa. Ngang: ảnh bên trái
@@ -369,7 +391,12 @@ tự co giãn, quyết định theo thứ tự:
        đa 440dp (ngang 760dp, cao ≤420dp), chừa trên cho thanh app (hoặc control)
        và 16dp mỗi mép, viền 1dp trắng 20% vẽ đè lên media để ảnh tối hay thẻ
        tối không lẫn vào nền. Ảnh trên cùng, rồi icon, headline (≤3 dòng),
-       advertiser, body, CTA căn giữa.
+       advertiser, body, CTA căn giữa. Ảnh lùi khỏi cung bo theo đúng bề rộng
+       của nó: rộng hết thẻ thì bắt đầu thấp xuống một bán kính (20dp); hẹp
+       hơn, lùi vào từ hai bên, thì lên cao tới khi góc ảnh chạm cung; lùi từ
+       một bán kính trở lên thì chạm đỉnh thẻ (`CardCornerClearancePx`, iOS
+       `RANCardCornerClearance`, Editor `CardCornerClearance`). Thẻ ngang: ảnh
+       lùi R(1−1/√2) ở trái, trên, dưới (`CardMediaInsetPx`).
      - `FitCard` chạy **sau `BindAssets`** (đo chữ thật): ảnh lấy phần chữ để
        lại, tối đa đúng tỉ lệ creative (thẻ app open: 60% chiều cao); hụt sàn
        media thì nhường theo thứ tự body 1 dòng → bỏ body → icon 40dp; vẫn hụt
@@ -380,13 +407,16 @@ tự co giãn, quyết định theo thứ tự:
      - Badge Ad và AdChoices nằm sát hai góc trên của ảnh (`FollowCardMedia`,
        iOS `ran_layoutCard`), hay của mặt ad khi không có ảnh: control không bao
        giờ đè lên creative.
-     - Đĩa close/timer theo tông của thứ nằm dưới (`StyleControls`, iOS
-       `ran_styleControlsOnEndCardBackdrop:`): trên nền tối (game tối đi quanh
-       thẻ app open, bản mờ của end card ở màn dọc, theme tối) đĩa `#24FFFFFF`,
-       dấu `#E3E3E3`; trên theme sáng đĩa `#14000000`, dấu `#444746`.
-     - Dải thừa quanh media, ảnh hay video: màu mặt của theme khi phủ cả màn
-       hình; `#F1F3F4` trong thẻ app open, vì dải đen hai bên video dọc lẫn vào
-       nền tối và cắt thẻ làm hai (đo trên emulator 2026-11-26).
+     - Đĩa close/timer theo thứ nằm dưới (`StyleControls`, iOS
+       `ran_styleControlsOnEndCardBackdrop:`): trên bản mờ của creative (end card
+       màn dọc, interstitial, panel half) đĩa `#66000000`, dấu trắng, như nút của
+       trình phát video, đọc được trên mọi màu creative; trên nền tối (game tối đi
+       quanh thẻ app open, theme tối) đĩa `#24FFFFFF`, dấu `#E3E3E3`; trên theme
+       sáng đĩa `#14000000`, dấu `#444746`.
+     - Dải thừa quanh media là bản mờ của creative (`NewBackdrop`, B7): trải
+       cả màn hình sau sân ảnh của interstitial, từ mép trên tới chân ảnh ở end
+       card, tới mép bo của thẻ app open; của icon khi icon đứng thay ảnh; đen
+       sau video.
      - Mặt dựng sẵn gắn với cỡ màn hình lúc dựng: màn hình đã xoay thì Android
        dựng lại lúc show (`TakePreparedFullScreenContent`), iOS xếp lại thẻ trong
        `ran_layoutCard`. Cửa sổ đổi cỡ khi ad đang hiện (xoay, máy gập, chia màn
@@ -402,9 +432,11 @@ tự co giãn, quyết định theo thứ tự:
        `ResolveContentHeight`.
 5. **Né control** (`EnableControlAvoidance` → `RecomputeMediaControlAvoidance`):
    stack dồn đáy (`Gravity.BOTTOM`), đo phần dưới (`MeasureLowerContent`),
-   bốn ứng viên vị trí media (B10), chọn to nhất chạm tường nhìn thấy,
+   media có tỉ lệ thì tìm chiều cao lớn nhất quanh đĩa control (B10,
+   `ControlClearancePx`), media không báo tỉ lệ thì hai ứng viên (dưới dải
+   control, hay lên đỉnh giữa hai cột control) và chọn to nhất,
    control di chuyển theo; box thắng bị chặn chiều cao mà chưa chạm ngang →
-   `TrimChromeForStarvedMedia` rồi tính lại; không ứng viên nào chứa nổi sàn
+   `TrimChromeForStarvedMedia` rồi tính lại (không áp cho icon); không cỡ nào đạt sàn
    → `avoidanceFoundNoBand` → scrim (ảnh) / `layoutUnrenderable` (video).
    **Kế hoạch được lập trong
    `onMeasure`** theo kích thước thật của panel, idempotent
@@ -425,33 +457,40 @@ tự co giãn, quyết định theo thứ tự:
 trên và AdChoices góc phải trên, nội dung thụt theo bo góc:
 
 ```
-COMPACT_ROW            COMPACT_COLUMN           MEDIA_TOP
-┌──────────────────┐   ┌──────────────────┐     ┌──────────────────┐
-│Ad            (i) │   │Ad   [ icon ]  (i)│     │Ad   ┌──────┐ (i)│
-│[ic] Headline     │   │  Headline        │     │     │media │    │
-│     body… [ CTA ]│   │  body            │     │     └──────┘    │
-└──────────────────┘   │[ic][   CTA     ] │     │Headline / body   │
- hàng, căn giữa dọc    └──────────────────┘     │[ic][   CTA     ] │
-                        icon nuốt height dư     └──────────────────┘
-                                                 media nuốt height dư
-MEDIA_LEFT (RIGHT là gương)                    MEDIA_BACKGROUND (scrim)
-┌──────────────────┐                           ┌──────────────────┐
-│Ad            (i) │                           │Ad  ảnh phủ ô (i) │
-│┌─────┐ [ic] Head │                           │  + ambient sau    │
-││media│ body      │                           │  + veil 70% đen   │
-│└─────┘ advertiser│                           │[ic] Headline      │
-│[      CTA       ]│ ← CTA xuống dưới khi     │body / advertiser  │
-└──────────────────┘   media để thừa height   │[      CTA       ] │← khối neo đáy
-                                               └──────────────────┘
+MEDIA_TOP                MEDIA_LEFT (RIGHT là gương)   MEDIA_BACKGROUND (scrim)
+┌──────────────────┐     ┌──────────────────┐          ┌──────────────────┐
+│Ad              (i)│     │┌Ad──(i)┐[ic] Head│          │Ad  ảnh phủ ô  (i)│
+│░░░░┌──────┐░░░░░░│     ││ media │ body    │          │  + veil 70% đen  │
+│░░░░│media │░░░░░░│     │└───────┘advertiser│          │[ic] Headline     │
+│░░░░└──────┘░░░░░░│     │[      CTA       ]│ ← CTA     │body / advertiser │
+│Headline / body   │     └──────────────────┘   xuống   │[      CTA      ] │← neo đáy
+│[ic][   CTA     ] │      khi media để thừa height      └──────────────────┘
+└──────────────────┘                                     chỉ ảnh; icon không đứng thay ảnh ở đây
+ media nuốt height dư     ░ = bản mờ của creative
 ```
 
 Video chỉ có `MEDIA_LEFT` (rail: icon / spacer / CTA, headline dưới); không
-có scrim, không có ảnh tĩnh, không có bản không media.
+có scrim, không có ảnh tĩnh.
 
-Ô MEDIA_LEFT/RIGHT đặt badge và reserve AdChoices sát hai góc trên của ảnh (khung
-ảnh làm `badgeHost`; Android `FollowMediaWithSdkMark` cho lớp dấu của SDK theo ảnh),
-không ở góc ô. Scrim: tên bên cạnh icon ngắn hơn icon đủ chiều cao badge thì badge
-đứng cạnh icon, trên tên, thay vì ở góc ô (`SetBadgeBesideIcon`).
+Icon đứng thay ảnh dùng `MEDIA_TOP`, `MEDIA_LEFT`, `MEDIA_RIGHT`, không có ô icon
+riêng. Engine định cỡ và chấm điểm ô theo tỉ lệ của chính icon (`MediaAspectRatio`):
+ô rộng mà thấp chọn icon bên trái cao gần hết ô thay vì dải trên với icon nhỏ, và
+thang chữ cho chữ hiện đủ trước khi icon to thêm. Trong ô, icon là cái lớn nhất mà
+bốn góc nằm ngoài cung bo (`IconMediaView.Within`, iOS
+`ran_keepWithinCell:cornerRadius:`): cung bo sâu R − √(R² − (R − x)²) tại góc cách
+cạnh x < R, 0 khi x ≥ R. Icon xa góc thì chạm mép thẻ; icon rộng dừng đúng chỗ góc
+gặp cung. MEDIA_TOP cho ô icon với qua phần thụt góc ở ba mép (margin âm) để icon
+dùng được chỗ đó; phần ô icon không dùng là bản mờ của icon.
+
+MEDIA_LEFT/RIGHT mà nút xuống hàng riêng dưới hàng ảnh thì bản mờ dừng ở chân
+hàng ảnh (`backdropFoot`), không chạy xuống dưới nút; nút đứng trọn trên nền theme.
+
+Badge và reserve AdChoices sát hai góc trên của media, không ở góc ô: ô
+MEDIA_LEFT/RIGHT lấy khung ảnh làm `badgeHost`; icon đứng thay ảnh lấy chính icon
+(`IconMediaView`, iOS `RANIconMediaView` đặt hai dấu lên góc icon, ở mọi template);
+Android `FollowMediaWithSdkMark` cho lớp dấu của SDK theo khung đó. MEDIA_TOP có
+ảnh: badge ở góc ô, trên dải media. Scrim: tên bên cạnh icon ngắn hơn icon đủ chiều
+cao badge thì badge đứng cạnh icon, trên tên, thay vì ở góc ô (`SetBadgeBesideIcon`).
 
 Full-screen (`OverlayAdContentView`): close/timer là đĩa ở hai góc trên màn hình,
 badge Ad và AdChoices sát hai góc trên của ảnh. Interstitial và end card phủ cả màn
@@ -470,7 +509,7 @@ Interstitial            EndCard
 │     body 2 dòng    │  │body ≤3 dòng        │
 │ (       CTA      ) │  │ (       CTA      ) │
 └────────────────────┘  └────────────────────┘
-                         ░ = bản mờ tối của creative
+                         ░ = bản mờ của creative
 AppOpen, RedirectOnClose tắt
 ╭─ [ic] Game   Continue ›
 ╭────────────────────╮
@@ -494,8 +533,8 @@ Ngang, interstitial và end card
 └──────────────────────────────────────┘
 ```
 
-Ảnh dọc: dưới hàng control với cả bề rộng, hoặc vươn lên đỉnh màn hình giữa hai cột
-control, cách nào to hơn. Ngang: control gần ảnh đứng ngay bên phải ảnh, trên cột
+Ảnh dọc: lớn tới khi chạm chữ, tỉ lệ của nó, hay lề của đĩa control ở góc trên
+của nó (`CardControlClearancePx`). Ngang: control gần ảnh đứng ngay bên phải ảnh, trên cột
 chữ (`CardNearControlOffsetPx`). `( ✕ )`, `( t )` là close và timer theo `CloseSide`,
 `TimerSide`. AppOpen bật `RedirectOnClose` vẫn là thẻ, xếp như phần dưới thanh app;
 thẻ chừa dải trên cùng (`cardTopReservePx`) cho close/timer ở hai góc trên màn hình,
@@ -503,16 +542,17 @@ màn ngang thì hai cột hai bên thẻ (`cardControlColumnPx`).
 
 Half-screen (`OverlayAdContentView`), dải control 42dp trên cùng cho close và timer
 (đĩa 30dp, 6dp trên dưới). Xếp chồng có ảnh: badge Ad và AdChoices sát hai góc trên
-của ảnh; side-media: badge bám mép phải media; không ảnh: cả hai cách góc panel 6dp:
+của ảnh, hay của icon khi icon đứng thay ảnh; side-media: badge bám mép phải media;
+không ô media: cả hai cách góc panel 6dp:
 
 ```
-Xếp chồng (mặc định)      Side-media (creative dọc)   Ticker (panel < 120dp)
+Xếp chồng (mặc định)      Side-media (creative dọc)   Hàng (panel < 120dp)
 ┌────────────────────┐    ┌────────────────────┐      ┌────────────────────┐
-│ [t]           [✕]  │    │Ad [t]         [✕]  │      │Ad[ic]Headline…[CTA]│
+│ [t]           [✕]  │    │Ad [t]         [✕]  │      │[t][ic]Head…[CTA][✕]│
 │ ┌Ad───────────(i)┐ │    │┌──────┐  [ icon ]  │      └────────────────────┘
-│ │  media (né     │ │    ││      │  Headline  │       icon-hero: icon thế
-│ │  control)      │ │    ││media │  body      │       chỗ media khi không
-│ └────────────────┘ │    ││      │  advertiser│       media / panel thấp
+│ │  media (né     │ │    ││      │  Headline  │       nền theme, không media
+│ │  control)      │ │    ││media │  body      │
+│ └────────────────┘ │    ││      │  advertiser│
 │ [ic] Headline      │    │└──────┘  [ CTA ]   │
 │ body               │    │[  CTA tràn xuống  ]│  ← khi media thừa height
 │ [      CTA       ] │    └────────────────────┘
@@ -520,8 +560,9 @@ Xếp chồng (mặc định)      Side-media (creative dọc)   Ticker (panel <
  stack dồn đáy, media mọc lên tới tường nhìn thấy
 ```
 
-Scrim overlay = ảnh phủ panel + veil + chữ trên veil, chỉ khi xếp chồng đã
-hết mọi nấc, chỉ cho ảnh; video không có scrim (B7).
+Scrim overlay = ảnh phủ cả panel + veil + chữ trên veil, chỉ khi xếp chồng đã
+hết mọi nấc, chỉ cho ảnh; video và icon không có scrim (B7). Trên scrim, badge và
+AdChoices ở hai góc trên của panel, close và timer đứng cạnh chúng.
 
 ## A8. Thuật ngữ
 
@@ -541,8 +582,9 @@ hết mọi nấc, chỉ cho ảnh; video không có scrim (B7).
 | **band** | dải media ngang (MEDIA_TOP, overlay xếp chồng) |
 | **rail** | cột chữ+nút bên cạnh media dọc (MEDIA_LEFT, side-media) |
 | **scrim / veil** | template ảnh làm nền + tấm phủ đen 70% + khối chữ trên tấm phủ |
-| **ambient** | bản copy ảnh crop-phủ, dim 55%, đứng sau ảnh FIT trong scrim |
-| **ticker / icon-hero** | overlay panel thấp: một hàng cuộn / icon thế chỗ media |
+| **bản mờ (backdrop)** | bản sao làm mờ (không làm tối) của creative (của icon khi icon đứng thay ảnh), đồng tâm với ảnh, đứng sau ảnh ở chỗ ảnh gặp mép bo, để cung bo cắt bản sao chứ không cắt creative (`CreativeBackdrop`, iOS `RANCreativeBackdrop`); sau video là đen |
+| **icon đứng thay ảnh (icon media)** | icon ở chỗ của ảnh khi creative không có ảnh hay ảnh không vừa: lấp ô media theo tỉ lệ của nó, không bo, trên bản mờ của icon (`IconMediaView`); không đăng ký MediaView |
+| **hàng (row)** | overlay half thấp hơn 120dp: icon, tên một dòng, nút trên nền theme |
 | **control strip** | dải chứa close và timer của overlay: 42dp ở half (đĩa 30dp), hai góc trên màn hình ở full-screen |
 | **badge** | "Ad" và AdChoices; được đè media/icon, không đè chữ |
 | **reserve** | ô giữ chỗ trong suốt ở góc AdChoices — cho layout và validator, không phải dấu thật (dấu thật do SDK vẽ) |
@@ -579,10 +621,13 @@ hết mọi nấc, chỉ cho ảnh; video không có scrim (B7).
 | MediaView **luôn đăng ký** asset chính; ảnh fallback là **con** của nó | `setImageView` | mã 3 "Asset uses ImageView" — unit ngừng fill | B7 |
 | iOS: asset view **không nhận chạm** (`userInteractionEnabled = NO`), cả nút CTA | CTA nhận chạm để có hiệu ứng nhấn | hướng dẫn native của Google: chạm phải tới `GADNativeAdView` để SDK báo click; không tắt thì SDK tự tắt và log "User interactions must be disabled on the asset view to enable click handling" (iPhone, unit thật ở test mode: 86 lần trong 15 ô) | README iOS |
 | Sàn **120dp mọi media** | 120dp chỉ video, ảnh 48dp | Chính sách native advanced chỉ đòi 120 với video, nhưng SDK log "slots that have a width or height smaller than 120x120 will be demonetized in the future" với cả ảnh (thấy ở SDK iOS 13.9.0; trên Android có dev báo trên nhóm Google Mobile Ads SDK), và validator iOS báo lỗi tích hợp với ảnh 88pt. Cái giá: ô dưới 120dp không có ảnh | B7 |
-| Video không vừa → **bỏ ad, tải ad khác** | video nhỏ / ảnh tĩnh / scrim / không media | không render / đăng ký dưới sàn là vi phạm / veil trên video = viewability / ad video thiếu MediaView 120 bị validator báo lỗi | B7 |
+| Video không vừa → **trả ad về pool, chỗ khác lấy** | video nhỏ / ảnh tĩnh / scrim / không media | không render / đăng ký dưới sàn là vi phạm / veil trên video = viewability / ad video thiếu MediaView 120 bị validator báo lỗi | B2, B7 |
+| Ảnh không vừa chỗ nào từ 120dp, hay không có ảnh → **icon đứng thay ảnh**, cùng layout | MediaView dưới 120 / template không media riêng | validator Android và iOS 13.9 báo MediaView dưới 120 ("demonetized"); bỏ ảnh là hợp lệ (trang 6329638: "A main video or image asset is not required"); một bộ layout cho mọi creative | B7 |
+| Icon **không bao giờ làm scrim** | scrim với icon | dưới veil, icon chẳng cho thấy gì hơn icon cạnh tên; xếp chồng không vừa thì bỏ ô media, chữ đứng một mình | A6, B7 |
+| Pool **dừng** sau 5 ad liên tiếp không vừa chỗ nào | tải mãi | mỗi lần tải là một request của unit mà không thành impression; chỗ xin cỡ mới thì chạy lại | B2 |
 | Nền MediaView **đen** | màu panel | tell cho creative render không kín | B7 |
-| **Scrim là phương án cuối** (penalty 6 000), ảnh crop-phủ + ambient | scrim ưu tiên vì diện tích media | không được thắng band cùng element; đen mép xấu | B7 |
-| Ambient **chỉ scrim** | ambient mọi band | user thu hẹp: band giữ đúng cỡ creative, letterbox màu panel | B7 |
+| **Scrim là phương án cuối** (penalty 6 000), chỉ cho ảnh | scrim ưu tiên vì diện tích media | không được thắng band cùng element | B7 |
+| Ảnh trong khung bo **đứng trên bản mờ của chính nó** | letterbox màu panel / đen | chủ dự án chốt 2026-11-28: creative trong khung bo góc luôn có nền là chính nó làm mờ, như end card; cung bo cắt bản sao, không cắt creative | B7 |
 | Media **trái**, phải chỉ dự phòng | phải | thuận tay phải: chữ+nút dưới ngón cái | B7 |
 | Side-media **chỉ aspect < 0.85** | nới 1.05 | ad vuông Meta lọt rail, xấu | B7 |
 | **Không hardcode ratio fallback** | 1.0 / 16:9 | không báo → nguyên dải; có báo → đúng cỡ (cả hai đều từng bị làm sai) | B7 |
@@ -592,8 +637,8 @@ hết mọi nấc, chỉ cho ảnh; video không có scrim (B7).
 | Không đệm buffer | 2dp quanh control | "sát sàn sạt miễn là không overlap" | B10 |
 | Bộ sàn gọn là **mặc định** của stacked-avoid | phương án cuối | height dôi dồn hết cho media | B10 |
 | Kế hoạch né lập **trong `onMeasure`**, idempotent | `post()` từ `onSizeChanged` (ad67dcb4) | bản post là cú nhảy sau frame đầu trên máy có cutout khác | A6, B6 |
-| Panel thấp: **tôn trọng ratio**, thang media→icon-hero→ticker→nới tối thiểu | nới panel cho vừa media | panel là chiều cao game xin | B10 |
-| Interstitial, end card **phủ cả màn hình**: control ở hai góc trên, ảnh dưới hàng control hoặc vươn lên giữa hai cột control | thẻ giữa nền đen | thẻ trông như popup, phí nửa màn hình; ad full-screen của các mạng đều phủ kín. Ảnh không nằm dưới control nên control không đè creative (luật native: không che asset) | A6, A7 |
+| Panel thấp: **tôn trọng ratio**; dưới 120dp là hàng trên nền theme | nới panel cho vừa media; nền mờ của icon cho hàng | panel là chiều cao game xin; hàng đã có icon, chẳng có gì đứng thay ảnh | B10 |
+| Interstitial, end card **phủ cả màn hình**: control ở hai góc trên, ảnh lớn tới khi góc trên chạm lề đĩa control | thẻ giữa nền đen | thẻ trông như popup, phí nửa màn hình; ad full-screen của các mạng đều phủ kín. Ảnh không nằm dưới control nên control không đè creative (luật native: không che asset) | A6, A7 |
 | App open là **thẻ giữa màn hình**, game tối đi phía sau | phủ cả màn hình như interstitial | app open là lối về game: game lộ ra phía sau cho biết đang quay lại đâu, như app open của AdMob | A6, A7 |
 | Mặt full-screen hụt sàn media sau khi nhường hết → **giữ sàn** (Android tràn mép, iOS và Editor cắt đáy) | đánh unrenderable, bỏ ad | full-screen không có trạm unrenderable (chủ dự án chốt 2026-08, comment ở `OverlayAd.Show`); màn hình điện thoại nào cũng dư chỗ cho thẻ | A6 |
 | Overlay Activity xin orientation **BEHIND** | khóa portrait | ad xoay theo game như iOS; BEHIND không phải orientation cố định nên API 26 không crash | README Android §1 |
@@ -637,7 +682,9 @@ Tên là của Java; Obj-C++ cùng tên với prefix `ran_`/không prefix (READM
 | Overlay head/face | `OverlayAd.Refill`, `SizeKey`, `DropUnrenderableAd`, `AddCachedAd`, `PrepareFace`, `PreparePresentation`, `PrepareFullScreenContent`, `MediaSignature` |
 | Overlay show/complete | `OverlayAd.Show`, `CompletePresentation`, `NotifyCompleted`, `NotifyCurrentState`, `OnActivityPresentationCompleted` |
 | Full-screen không mở / mở lại | `OverlayAdActivity.StartSession`, `VerifyInitialAttach`, `ScheduleSessionRestore`, `RestoreSessionIfPossible`, `RetryOrFailRestore`, `Session` |
-| Overlay chọn side/ticker/hero/scrim | `OverlayAdContentView.Build` (đầu hàm), `ShouldUseSideMedia`, `ConfigureResponsiveCollapsibleContent`, `ApplyScrimLayout` |
+| Overlay chọn side/hàng/icon đứng thay ảnh/scrim | `OverlayAdContentView.Build` (đầu hàm), `ShouldUseSideMedia`, `ConfigureResponsiveCollapsibleContent`, `ApplyScrimLayout`, `FitWithoutIconMedia` (iOS `ran_adoptLastResortLayoutWithPanelHeight:`) |
+| Icon đứng thay ảnh | `IconMediaView` / `RANIconMediaView`, `CreateIconMedia` / `ran_createIconMediaForPlan:views:`, `MediaFloorPx` / `mediaFloorForIconMedia:`, `CreativeBackdrop` |
+| Pool dừng tải | `NativeAdPool.NoteUnfitAd`, `Stall`, `ResumeForSize`; iOS `RANNativeAdPool` |
 | Thẻ full-screen sai cỡ, mất body/icon, thanh app, không xếp lại khi cửa sổ đổi cỡ | Android `BuildCard`, `FitCard`, `GiveWay`, `RefitCard`, `BuildAppBar`, `SyncAppBar`; iOS `ran_arrangeCard`, `ran_fitCardInSize:safeArea:`, `ran_layoutCard`, `ran_buildAppBar`, `ran_syncAppBar`; Editor `EditorAd.Card.cs` |
 | End card: hàng số liệu, bản mờ, tông control | Android `ArrangeEndCardListing`, `EnsureEndCardBackdrop`, `PlaceEndCardBackdrop`, `StyleControls`; iOS `ran_arrangeEndCardListing`, `ran_ensureEndCardBackdrop`, `ran_placeEndCardBackdrop:`, `ran_styleControlsOnEndCardBackdrop:`; Editor `EndCardListing` |
 | Badge và AdChoices bám ảnh | full-screen: Android `FollowCardMedia`, iOS `ran_layoutCard`, Editor `PlaceBadgesOnPicture`; ô: `badgeHost`, `FollowMediaWithSdkMark`, `SetBadgeBesideIcon` (iOS `ran_setBadgeBesideIconInRow:`) |
@@ -769,6 +816,14 @@ collapsible và full-screen trên cùng unit:
   trả về giữ thời điểm tải cũ, nên vẫn hết hạn đúng giờ.
 - **Pool đầy mà không ad nào vừa chỗ đang cần**: bỏ một ad không format nào
   trong pool dựng được; không có thì bỏ ad cũ nhất không vừa chỗ đó; rồi tải.
+- **Pool dừng**: 5 ad liên tiếp về lại pool mà không vừa chỗ nào đang xin
+  (`STALL_AFTER_UNFIT_ADS`) nghĩa là không chỗ nào của unit hiện được thứ unit
+  gửi, như ô quá nhỏ cho mọi creative, hay unit gửi video cho chỗ dưới 120dp.
+  Pool ngừng tải, log lỗi kèm các size key đã thử, và báo các format lỗi nạp
+  với `AdError.PoolStalled` (-3, Java `POOL_STALLED_ERROR`,
+  iOS `RANNativeAdPoolStalledError`). Ad video không vừa
+  chỗ nào còn log một lần lời khuyên đặt Media type của unit là Image. Một chỗ
+  xin ở size key chưa thử thì pool tải lại; ad hiện được thì chuỗi về 0.
 - Overlay giữ riêng **một** ad (head) và chỉ head được dựng sẵn giao diện
   (`MediaSignature`: asset về muộn làm chữ ký đổi thì dựng lại, ad67dcb4).
 - **Một ad ấm không bao giờ bị hủy để nạp ad khác** (4753cfb3), trừ khi pool
@@ -949,25 +1004,39 @@ element quan trọng.
 - **Asset chính luôn qua `MediaView`/`GADMediaView`.** `setImageView()` là
   AdMob từ chối request với mã 3. Ảnh fallback là `ImageView` **con** của
   MediaView.
-- **Sàn 120dp cho mọi media**, video lẫn ảnh (`MediaPolicyFloorPx`): ảnh luôn
-  120dp, video 120/144/180dp theo tier. Ô không chứa nổi 120dp dùng template
-  không media. Video không vừa → layout fail, ad bị bỏ và ô (ô hình
-  chữ nhật) hoặc overlay tải ad khác ngay. Không video nhỏ, không ảnh tĩnh
-  trong MediaView, không scrim, không bỏ MediaView: trang chính sách native
-  advanced (support.google.com/admob/answer/6329638) đòi ad video có MediaView
-  từ 120×120dp, và validator báo "MediaView not used for main image or video
-  asset" khi thiếu. Ô dưới 120dp không bao giờ hiện video; mỗi lần bỏ tốn một
-  request (C3).
+- **Sàn 120dp cho mọi MediaView**, video lẫn ảnh (`MediaPolicyFloorPx`): ảnh
+  luôn 120dp, video 120/144/180dp theo tier. Không bao giờ có MediaView nhỏ
+  hơn: validator Android và iOS 13.9 báo, SDK log "demonetized".
+- **Ảnh**: hiện trong MediaView từ 120dp, hoặc không hiện. Không vừa thì **icon
+  đứng thay ảnh** trong cùng layout (sàn 48dp, A6, A7), không đăng ký MediaView:
+  bỏ ảnh là hợp lệ (trang 6329638: "A main video or image asset is not
+  required"; validator im khi ảnh bị bỏ).
+- **Video**: không vừa chỗ nào từ 120dp → ad về lại pool (không xóa), chỗ khác
+  lấy; pool log lỗi khuyên đặt Media type của unit là Image và dừng nếu không
+  chỗ nào vừa (B2). Không video nhỏ, không ảnh tĩnh thay video, không scrim,
+  không bỏ MediaView: trang chính sách native advanced
+  (support.google.com/admob/answer/6329638) đòi ad video có MediaView từ
+  120×120dp, và validator báo "MediaView not used for main image or video
+  asset" khi thiếu. Không coi việc Google tự đổi video sang ảnh là cách đỡ: không
+  có nguồn nói vậy.
 - **Không cắm view vào TRONG MediaView** (38704204): con của nó thuộc SDK,
-  không sống qua bind. Ambient là anh em đứng sau.
-- **Nền đen MediaView là chủ đích** (87652fd1); band letterbox bằng màu panel,
-  đen chỉ cho video. Full-screen thì khác (A6): phủ cả màn hình thì nền là màu
-  mặt của theme, thẻ app open thì `#F1F3F4`, cho cả video.
+  không sống qua bind. Bản mờ là anh em đứng sau.
+- **Ảnh trong khung bo đứng trên bản mờ của chính nó** (`CreativeBackdrop`, iOS
+  `RANCreativeBackdrop`): dải thừa quanh ảnh ở ô, panel half, thẻ app open,
+  end card là bản sao làm mờ của creative, trải tới mép bo; không làm tối: ảnh
+  nét tách khỏi bản mờ, và control đứng trên nó có đĩa tối riêng; icon đứng thay ảnh
+  thì bản mờ của icon; sau video là đen. Bản sao đồng tâm với ảnh đang vẽ (ảnh fit
+  trong view của nó, hay icon), to bằng ảnh hoặc hơn, vừa đủ phủ cả dải
+  (`SetCreative`, iOS `ran_placeInBand:creative:`); không cắt giữa theo dải, vì dải
+  thường lệch về một phía của ảnh (end card: từ mép trên màn hình). Ad giả trong
+  Editor làm y vậy với gradient của nó. Full-screen cũng vậy (A6). Ô ảnh
+  trái/phải có nút ở hàng riêng bên dưới: bản mờ dừng ở chân hàng ảnh, để nút
+  không đứng nửa trên bản mờ, nửa trên nền theme.
 - **Media trái**; `MEDIA_RIGHT` phạt 500, không thắng hòa.
-- **Scrim là phương án cuối** (penalty 6 000): ảnh FIT + ambient crop-phủ dim
-  55% sau, **một** veil `#B3000000` phủ toàn ô, khối chữ neo đáy. Ambient chỉ
-  cho scrim (229a361a). `IsAllowedScrimOverlay` cho chữ trong khối scrim đè
-  media.
+- **Scrim là phương án cuối** (penalty 6 000), chỉ cho ảnh: ảnh FIT trên bản
+  mờ của nó, **một** veil `#B3000000` phủ toàn ô, khối chữ neo đáy.
+  `IsAllowedScrimOverlay` cho chữ trong khối scrim đè media. Icon không bao giờ
+  làm scrim; mọi template của ô đều có ô media.
 - **Video không bao giờ làm nền** (cd5fa5e0).
 - **Không hardcode ratio fallback**: không báo → nguyên dải trống lớn nhất đã
   qua sàn; có báo → box đúng cỡ, nở tới giới hạn thật, slack chia đôi
@@ -1030,14 +1099,16 @@ user đòi lại lề); trần = mép trên panel; vươn vào dải control th�
 close/timer là tường. Nở tới tường đầu tiên; slack chỉ khi bị chặn ngang, chia
 đôi căn giữa.**
 
-- Bốn ứng viên (dbd1408b): len khe hàng control trên / dưới hàng control trên /
-  len khe giữa hai control bám mép ngay dưới badge / dưới control mép. Chọn
-  media to nhất; control **di chuyển theo**; badge được đè, close/timer phải
-  né; không ứng viên nào chứa sàn → đè như cũ. Chỉ half chạy (cùng
-  maximizer); full-screen không né control: `FitCard` đặt ảnh dưới hàng
-  control hoặc giữa hai cột control (A6).
-- **Chỉ tường nhìn thấy** (7a7c527c); ứng viên control-mép bắt đầu `top = 0`
-  (322ff153).
+- Media có tỉ lệ: **một phép tìm liên tục** (`ControlClearancePx`, iOS
+  `RANControlClearance`). Mỗi control giữ đĩa nội tiếp ô góc 42dp. Box căn giữa,
+  rộng w, bắt đầu ở độ sâu của đĩa tại góc trên của nó: 0 khi góc ngoài đĩa,
+  42dp khi góc qua tâm đĩa, giữa hai mức theo cung tròn. Chiều cao lớn nhất tìm
+  nhị phân. Badge được đè, close/timer phải né.
+- Media không báo tỉ lệ: hai ứng viên, dưới dải control cả bề rộng hay lên đỉnh
+  giữa hai cột control; chọn to nhất.
+- Không cỡ nào đạt sàn → scrim (ảnh), bỏ ô media (icon), `layoutUnrenderable`
+  (video). Full-screen dùng cùng cách với đĩa 30dp kèm lề 8dp
+  (`CardControlClearancePx`, A6).
 - **Cả hai vị trí close/timer là vật cản** dù nút nào đang hiện (b74df31d);
   **không buffer**. Khoảng trống là [trái..phải] thật, căn giữa trong khoảng
   (1bfcb915).
@@ -1048,9 +1119,10 @@ close/timer là tường. Nở tới tường đầu tiên; slack chỉ khi bị
 - Half: **một resolver chiều cao** (`ResolveHalfScreenPanelHeight`), công bố
   ra ngoài qua `PanelHeight` để lớp phía sau dùng đúng số đó; panel đo chiều
   cao **nhận được** (2720018e).
-- Panel thấp **tôn trọng ratio**: media → icon-hero → ticker (< 120dp) → nới
-  tới 48dp khi ticker cũng không vừa. Stacked half né dải control trước, co
-  CTA 44→36, icon 36→28, padding; chỉ đè media khi thật sự không vừa.
+- Panel thấp **tôn trọng ratio**: ảnh → icon đứng thay ảnh → chữ một mình
+  (bỏ ô media); dưới 120dp là hàng trên nền theme, panel 48dp vẫn hiện được.
+  Stacked half né dải control trước, co CTA 44→36, icon 36→28, padding; chỉ
+  đè media khi thật sự không vừa.
 - Full-screen không có trạm unrenderable. Đĩa control 30dp ở mọi overlay (dải
   control của half cao 42dp), close vẽ hai nét.
 - Ad **đang hiện** mà sai: đọc cây view thật trên máy (cách lấy: README
@@ -1070,8 +1142,8 @@ tạo, đo sau), không có trong Settings. Kẹp ở nửa cạnh ngắn. Hình
   cho ảnh mất bề ngang); khối chữ thụt `scrimPad = cornerInset +
   CellEdgePadding`, tức `CellEdgePadding` tính từ mép ảnh.
 - Badge trên root, thụt `edgeInset = max(CONTENT_EDGE_INSET_PX, cornerInset)`
-  (sàn, vì badge đo từ mép ô), trừ template ảnh trái/phải (sát góc ảnh, thụt 0)
-  và scrim khi badge đứng cạnh icon (A7).
+  (sàn, vì badge đo từ mép ô), trừ template ảnh trái/phải và icon đứng thay ảnh
+  (sát góc media, thụt 0) và scrim khi badge đứng cạnh icon (A7).
 - Bên gọi đổi bán kính từ đơn vị canvas sang px: A11.
 
 ## B12. Badge "Ad" và AdChoices
@@ -1081,6 +1153,12 @@ tạo, đo sau), không có trong Settings. Kẹp ở nửa cạnh ngắn. Hình
   đụng string literal; audit chuỗi sau rename.**
 - Badge/control đè media và icon, **không đè chữ** (`IsAllowedBadgeOverlay`);
   badge là góc, không phải dải.
+- **Hình badge theo nền tảng**: Android vuông cả 4 góc, iOS bo cả 4 góc 4pt, ở
+  mọi chỗ đặt và mọi format; bản xem trước Editor theo build target đang chọn.
+- **Badge và AdChoices ở góc của media đang hiện**: góc ảnh hay video; góc icon
+  khi icon đứng thay ảnh, không phải góc ô media rộng hơn icon (ô:
+  `IconMediaView` / `RANIconMediaView` đặt dấu lên icon; full-screen và half:
+  Android `FollowCardMedia` lấy khung icon, iOS `ran_pictureFrame`).
 - **Dấu AdChoices nhìn thấy là của SDK, không phải của ta.** SDK vẽ nó trong
   một lớp riêng gắn vào `NativeAdView`, ghim vào góc lớp đó theo
   `ADCHOICES_TOP_RIGHT`. `reserve` của ta chỉ là ô giữ chỗ trong suốt để
@@ -1260,19 +1338,18 @@ ad giữ lại thì lấy ad mới từ pool.
 
 ## C3. Việc còn mở
 
-- Scrim của ô: icon là hằng số tier, không nuốt phần dư như filler của
-  `COMPACT_COLUMN`; dải ảnh ló dưới veil 70% đọc thành trống. Chưa chốt cho
-  icon giãn và trần bao nhiêu.
-- Body của ô: `BodyMaxLines` = **1** ở COMPACT với `COMPACT_ROW` và scrim →
-  body dài luôn cuộn dù ô còn chỗ. Chưa chốt: nới 2 dòng / nấc co CTA / đổi
-  trọng số body-trọn vs dòng phụ.
+- Scrim của ô: icon là hằng số tier; dải ảnh ló dưới veil 70% đọc thành
+  trống. Chưa chốt cho icon giãn và trần bao nhiêu.
+- Body của ô: `BodyMaxLines` = **1** ở COMPACT với scrim → body dài luôn cuộn
+  dù ô còn chỗ. Chưa chốt: nới 2 dòng / nấc co CTA / đổi trọng số body-trọn vs
+  dòng phụ.
 - AdChoices iOS qua `GADAdChoicesView` (B12) chưa chạy trên máy: cần ảnh
   chụp unit thật ở test mode trên iPhone, ở ô, thẻ full-screen và panel nửa
   màn hình, để biết dấu nằm trong view của pack hay ở mép
   `GADNativeAdView`.
-- Creative video ở ô không chứa nổi MediaView 120 (B7): app bỏ ad và tải ad
-  khác, nên ô nhỏ chỉ hiện được ad ảnh; mỗi creative video bị bỏ là một
-  request và một lần match không thành impression. Số đo liên quan:
+- Creative video ở ô không chứa nổi MediaView 120 (B7): ad về pool cho chỗ
+  khác, ô nhỏ chỉ hiện được ad ảnh; unit chỉ có chỗ nhỏ thì pool dừng (B2).
+  Số đo liên quan:
   - Unit thật ở test mode trên iPhone (iPhone 14 Pro, iOS 26.6.2, GMA iOS
     13.13.0, 2026-11-18): 15/15 ô nhận creative bật video (SDK ghi
     "video-enabled").
@@ -1292,6 +1369,27 @@ ad giữ lại thì lấy ad mới từ pool.
 ## C4. Trạng thái bàn giao
 
 Cập nhật mục này ở cuối mỗi phiên làm việc; ngày là của lần cập nhật.
+
+**2026-11-29** (monorepo `Ads`, thư mục `AdMob.Native`)
+
+- Ô hình chữ nhật hiện chữ đủ: plan mang cỡ chữ đã co (`headlineNudge`, `bodyNudge`,
+  `advertiserNudge`), body không trần dòng (`WHOLE_BODY_MAX_LINES`), icon cạnh chữ
+  nhường bề ngang (`FitSideIconToText`). Ảnh thẻ app open dọc lùi theo góc bo (A6).
+- Chụp in-feed có ảnh và không ảnh ở 1016×700, 600×600, 440×800, 1016×300 trên emulator
+  Android và simulator iOS, cùng mọi format sáng và tối. iOS 1016×420 không ảnh:
+  body vẫn cuộn vì ô thiếu chiều cao.
+
+**2026-11-28** (monorepo `Ads`, thư mục `AdMob.Native`)
+
+- Media (B7): ảnh chỉ trong MediaView từ 120dp, không thì icon đứng thay ảnh
+  trong cùng layout; video không vừa về lại pool; pool dừng sau 5 ad không vừa
+  (B2). Ô bỏ template không media; panel half dưới 120dp là hàng trên nền theme.
+- Ảnh trong khung bo đứng trên bản mờ của nó; badge vuông trên Android, bo trên
+  iOS; badge và AdChoices ở góc media, góc icon khi icon đứng thay ảnh (B12). Ô ảnh bên cạnh có nút ở hàng riêng: bản mờ dừng ở chân
+  hàng ảnh (B7).
+- Chụp mọi format, có ảnh, video và không media, sáng và tối, dọc và ngang:
+  Android trên emulator Pixel 7 (Android 16), iOS trên simulator, Editor; unit
+  test của Google.
 
 **2026-11-27** (monorepo `Ads`, thư mục `AdMob.Native`)
 

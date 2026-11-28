@@ -332,6 +332,7 @@ public final class OverlayAd extends BaseAd implements NativeAdPool.Consumer {
     }
 
     private void NotifyDisplayed() {
+        if (pool != null) pool.NoteDisplayed();
         NativeAdLoadListener listener = loadListener;
         if (listener == null) return;
         AdEventDispatcher.Post(() -> {

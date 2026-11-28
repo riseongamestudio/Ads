@@ -327,13 +327,14 @@ static CGFloat RANCrossMargins(UIEdgeInsets margins, BOOL mainIsVertical) {
                 CGFloat base = mainDimension == 0
                         ? 0
                         : RANAxisSize(child.ran_measuredSize, vertical);
+                // Exactly its share, as Android's LinearLayout measures a
+                // weighted child: the padding and the margins were taken off
+                // before the leftover was found, and are not taken again.
                 [self ran_measureChild:child
-                         mainAxisSpec:RANMeasureSpecMake(
-                                RANMeasureSpecExactly
-                              , MAX(0, base + share))
+                         mainAxisSpec:mainSpec
                         crossAxisSpec:crossSpec
                              mainUsed:0
-                        mainDimension:RANLayoutMatchParent];
+                        mainDimension:MAX(0, base + share)];
             }
             CGSize measured = child.ran_measuredSize;
             totalMain += RANAxisSize(measured, vertical)

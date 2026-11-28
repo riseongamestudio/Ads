@@ -6,6 +6,63 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-11-29
+
+### Thêm
+
+- `AdError.PoolStalled` (-3): pool native ngừng nạp sau 5 ad liên tiếp không vừa chỗ
+  nào đang xin ad trên máy, ghi log lỗi kèm các cỡ đã thử, rồi báo qua `OnAdLoadFailed` với mã này. Pool nạp lại khi có chỗ xin một cỡ chưa thử.
+
+### Đổi
+
+- Ảnh chỉ hiện trong MediaView từ 120dp. Ad không có ảnh, hoặc ảnh không vừa chỗ nào từ
+  120dp, hiện icon ở chỗ của ảnh, cùng layout như khi có ảnh: icon lấp ô theo tỉ lệ của
+  nó, không bo, trên bản mờ của chính icon. Áp cho mọi format. Ad toàn màn hình và panel nửa màn hình giữ cả ô icon cạnh tên; ô hình chữ nhật thì không, để icon chỉ hiện một lần.
+- Icon đứng thay ảnh được định cỡ theo tỉ lệ của chính nó, không theo dải 1.91: ô rộng
+  mà thấp đặt icon bên trái cao gần hết ô thay vì dải trên với icon nhỏ, và chữ hiện
+  đủ trước khi icon to thêm. Panel nửa màn hình không đặt icon cạnh chữ.
+- Body của ô hình chữ nhật dưới ảnh và cạnh ảnh không còn trần 2–3 dòng: ô còn chỗ thì
+  body hiện đủ thay vì cuộn, ảnh chỉ lớn vào phần chữ để lại. Icon đứng cạnh chữ thu nhỏ
+  lại (không dưới sàn) để chữ hiện đủ, thay vì để chữ cuộn hay bỏ body.
+- Ảnh và icon lớn tới sát cung bo và nút điều khiển. Icon xa góc bo thì chạm mép thẻ;
+  ảnh hẹp hơn khe giữa nút đóng và đồng hồ thì lên tới đỉnh, rộng hơn thì dừng đúng
+  chỗ góc gặp đĩa nút. Ảnh trên thẻ app open dọc rộng hết thẻ, bắt đầu thấp xuống một
+  bán kính bo; ảnh hẹp hơn thì lên cao tới chỗ góc gặp cung bo.
+- Icon không bao giờ làm nền scrim: panel không đủ cho icon trên chữ thì bỏ ô media,
+  chữ đứng một mình trên nền theme.
+- Video không vừa chỗ nào từ 120dp thì trả về pool cho chỗ khác và log lỗi khuyên đặt
+  Media type của ad unit là Image. Video không bao giờ hiện nhỏ hơn 120dp hay sau chữ.
+- Ô hình chữ nhật không còn template hàng gọn và cột gọn: ô nhỏ dùng icon thay ảnh.
+- Panel nửa màn hình: không còn layout icon lớn và ticker. Panel không đủ cho ảnh trên
+  chữ thì dùng scrim (ảnh phủ cả panel sau lớp tối, chữ và nút đè lên). Panel thấp hơn
+  120dp thì là một hàng trên nền theme: icon, tên một dòng (dài thì chạy chữ), nút; nút
+  đóng và đồng hồ ngang hàng hai bên. Panel 48dp vẫn hiện được.
+- Trên scrim, badge "Ad" và AdChoices ở hai góc trên của panel, nút đóng và đồng hồ
+  đứng cạnh chúng, không đè lên nhau.
+- Badge "Ad": Android vuông cả 4 góc, iOS bo cả 4 góc 4pt, ở mọi chỗ đặt. Bản xem trước
+  trong Editor theo build target đang chọn.
+- Badge "Ad" và AdChoices ở hai góc trên của media đang hiện: góc video ở ô hình chữ
+  nhật có video, góc icon khi icon đứng thay ảnh.
+- Ảnh trong khung bo góc đứng trên bản mờ của chính nó (interstitial, end card, thẻ app
+  open, panel nửa màn hình, ô hình chữ nhật), để góc bo cắt bản mờ chứ không cắt
+  creative. Ô có ảnh bên cạnh và nút ở hàng riêng bên dưới: bản mờ dừng ở chân hàng
+  ảnh, không chạy dưới nút. iOS: app open đặt trên ảnh chụp game tối đi thay vì nền
+  đen; thẻ ngang chừa đủ góc bo.
+- Bản mờ của creative không còn bị làm tối, giữ màu của creative. Nút đóng và đồng hồ
+  đứng trên nó có đĩa tối trong mờ và dấu trắng, đọc được trên mọi màu.
+- Bản mờ đồng tâm với creative: tâm bản sao trùng tâm ảnh, bản sao to bằng ảnh hoặc hơn
+  cho đủ phủ phần nền, thay vì cắt giữa theo phần nền (lệch khỏi ảnh khi phần nền chạy
+  về một phía, như banner của end card). Preview trong Editor cũng vậy.
+
+### Sửa
+
+- iOS: chữ và ảnh đứng cạnh nhau hẹp hơn so với Android; giờ rộng bằng Android.
+- Ô hình chữ nhật có chữ phải co nhẹ mới hiện đủ giờ dựng chữ đúng cỡ đã co. Trước đó
+  layout thật dựng chữ ở cỡ gốc nên chữ bị cắt, layout bị loại, ô rơi về layout kém
+  hơn hoặc không hiện.
+- Android: nút trong cột chữ hẹp không còn phình mãi. Chữ nút xuống dòng làm nút cao
+  lên, nút cao lên lại làm chữ to thêm, nên layout cạnh ảnh bị loại oan.
+
 ## [3.0.0] - 2026-11-27
 
 Bản lớn: màu của ad theo theme sáng tối của máy, các setting màu không còn.

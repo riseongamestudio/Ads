@@ -14,18 +14,24 @@ import com.google.android.gms.ads.nativead.NativeAd;
 import java.util.ArrayList;
 
 final class RectAdLayoutEngine {
-    static final int TEMPLATE_COMPACT_ROW = 0;
-    static final int TEMPLATE_COMPACT_COLUMN = 1;
-    static final int TEMPLATE_MEDIA_LEFT = 2;
-    static final int TEMPLATE_MEDIA_TOP = 3;
+    // Every template has a media slot: the creative's picture, or the icon
+    // standing in for it (LayoutPlan.iconMedia).
+    static final int TEMPLATE_MEDIA_LEFT = 0;
+    static final int TEMPLATE_MEDIA_TOP = 1;
     // The media is the whole slot, everything else lives in an opaque scrim
     // over its bottom edge. This is the template that serves squarish slots
     // where neither a media band nor a media column fits beside the text.
-    static final int TEMPLATE_MEDIA_BACKGROUND = 4;
+    static final int TEMPLATE_MEDIA_BACKGROUND = 2;
     // Mirror of MEDIA_LEFT. On both, the badge and the AdChoices mark stand
     // on the picture's top corners, so the text column keeps no strip.
-    static final int TEMPLATE_MEDIA_RIGHT = 5;
+    static final int TEMPLATE_MEDIA_RIGHT = 3;
     private static final int TEMPLATE_COUNT = TEMPLATE_MEDIA_RIGHT + 1;
+    private static final int[] MEDIA_TEMPLATES = {
+            TEMPLATE_MEDIA_LEFT
+          , TEMPLATE_MEDIA_TOP
+          , TEMPLATE_MEDIA_BACKGROUND
+          , TEMPLATE_MEDIA_RIGHT
+    };
 
     static final int TIER_COMPACT = 0;
     static final int TIER_REGULAR = 1;
@@ -36,6 +42,7 @@ final class RectAdLayoutEngine {
     private static final int WIDTH_REFINEMENT_PASSES = 4;
     private static final int WIDTH_REFINEMENT_SAMPLES = 6;
     private static final int MEDIA_EXPANSION_ITERATIONS = 14;
+    private static final int SIDE_ICON_FIT_ITERATIONS = 6;
     private static final int OPTIONAL_BODY = 1;
     private static final int OPTIONAL_ADVERTISER = 1 << 1;
     private static final int OPTIONAL_RATING = 1 << 2;
@@ -95,10 +102,21 @@ final class RectAdLayoutEngine {
         int tier;
         boolean showMedia;
         boolean renderVideo;
+        // The media slot shows the icon, and no MediaView is registered: the
+        // creative has no picture, or none of its picture's layouts fits the
+        // cell at the 120dp the policy holds a MediaView to. Leaving the
+        // picture out is allowed; a main image or video is not a required
+        // asset.
+        boolean iconMedia;
         boolean showBody;
         boolean showAdvertiser;
         boolean showRating;
         boolean showIcon;
+        // On a side template, the button in a row of its own under the
+        // picture's row rather than in the text column beside it. Both are
+        // tried: a picture the cell's full height beside the text and the
+        // button, or one sized to leave the button its row.
+        boolean callToActionBelow;
         int width;
         int height;
         int mediaWidth;
@@ -110,6 +128,11 @@ final class RectAdLayoutEngine {
         // so a layout never moves more text than the space actually demands.
         boolean marqueeHeadline;
         boolean marqueeSecondary;
+        // How far each text was shrunk on the probe to show whole
+        // (NudgeCutTextsWhole), replayed on the tree bound for real.
+        float headlineNudge = 1f;
+        float bodyNudge = 1f;
+        float advertiserNudge = 1f;
         // Right margins that keep each text clear of the AdChoices mark,
         // found on the probe and replayed on the tree bound for real.
         int headlineMarkDodge;
@@ -129,6 +152,7 @@ final class RectAdLayoutEngine {
         final boolean showAdvertiser;
         final boolean showRating;
         final boolean showIcon;
+        final boolean callToActionBelow;
 
         CachedProbeLayout(
                 RectAdViewFactory.ProbeLayout probe
@@ -138,6 +162,7 @@ final class RectAdLayoutEngine {
             showAdvertiser = plan.showAdvertiser;
             showRating = plan.showRating;
             showIcon = plan.showIcon;
+            callToActionBelow = plan.callToActionBelow;
         }
     }
 
@@ -216,8 +241,82 @@ final class RectAdLayoutEngine {
         int widthStep = 1;
         AddWidth(widths, desiredWidth, screenWidth);
 
-        ArrayList<LayoutPlan> generalVariants = new ArrayList<>();
-        ArrayList<LayoutPlan> videoVariants = new ArrayList<>();
+        // Video takes a video layout or none: Google serves video only into
+        // a MediaView of 120dp or more, and the validator flags any smaller
+        // one, or none, once the bound ad carries video. A rect that cannot
+        // host one fails the layout, and the pool offers the ad to its other
+        // places (NativeAdPool). A picture takes its own layouts; only when
+        // none of them fits does the icon stand in for it, in the same
+        // layouts. A creative with no picture starts there.
+        ArrayList<LayoutPlan> variants = new ArrayList<>();
+        if (hasVideo) {
+            CollectVariants(
+                    variants
+                  , true
+                  , false
+                  , widths
+                  , desiredWidth
+                  , desiredHeight
+                  , screenWidth
+                  , screenHeight);
+        } else {
+            if (hasMainImage) {
+                CollectVariants(
+                        variants
+                      , false
+                      , false
+                      , widths
+                      , desiredWidth
+                      , desiredHeight
+                      , screenWidth
+                      , screenHeight);
+            }
+            if (variants.isEmpty() && viewFactory.HasRenderableIcon()) {
+                CollectVariants(
+                        variants
+                      , false
+                      , true
+                      , widths
+                      , desiredWidth
+                      , desiredHeight
+                      , screenWidth
+                      , screenHeight);
+            } else if (variants.isEmpty()) {
+                for (int template : MEDIA_TEMPLATES) {
+                    RecordRejection(
+                            template
+                          , TIER_COMPACT
+                          , "no picture and no icon for the media slot");
+                }
+            }
+        }
+
+        AddRefinedPlans(
+                plans
+              , variants
+              , widthStep
+              , desiredWidth
+              , desiredHeight
+              , screenWidth
+              , screenHeight);
+        FinalizePlanList(plans);
+
+        Clear();
+        return plans;
+    }
+
+
+    // Every variant of one kind of media: each optional asset on or off, at
+    // every tier and width, the best of each kept.
+    private void CollectVariants(
+            ArrayList<LayoutPlan> variants
+          , boolean video
+          , boolean iconMedia
+          , ArrayList<Integer> widths
+          , int desiredWidth
+          , int desiredHeight
+          , int screenWidth
+          , int screenHeight) {
         boolean hasBody = !TextUtils.isEmpty(nativeAd.getBody());
         boolean hasAdvertiser =
                 !TextUtils.isEmpty(nativeAd.getAdvertiser());
@@ -243,152 +342,69 @@ final class RectAdLayoutEngine {
                         continue;
                     }
 
-                    if (hasVideo) {
-                        UpdateVariantBest(
-                                videoVariants
-                              , EvaluatePlan(
-                                    TEMPLATE_MEDIA_LEFT
-                                  , tier
-                                  , true
-                                  , true
-                                  , showBody
-                                  , showAdvertiser
-                                  , showRating
-                                  , showIcon
-                                  , width
-                                  , desiredWidth
-                                  , desiredHeight
-                                  , screenWidth
-                                  , screenHeight));
-                        // Video never serves as a background: a veil over a
-                        // playing video is a viewability problem, not a
-                        // layout. The background template is images only.
-                        // A video creative has no way down from a video plan:
-                        // Google serves video only into a MediaView of 120dp
-                        // or more, and the validator flags any smaller one,
-                        // or none, once the bound ad carries video. A rect
-                        // that cannot host one fails the layout, and the slot
-                        // fetches another creative at once.
+                    // Video never serves as a background: a veil over a
+                    // playing video is a viewability problem, not a
+                    // layout.
+                    if (video) {
+                        for (int below = 0; below < 2; ++below) {
+                            UpdateVariantBest(
+                                    variants
+                                  , EvaluatePlan(
+                                        TEMPLATE_MEDIA_LEFT
+                                      , tier
+                                      , true
+                                      , true
+                                      , false
+                                      , showBody
+                                      , showAdvertiser
+                                      , showRating
+                                      , showIcon
+                                      , below == 1
+                                      , width
+                                      , desiredWidth
+                                      , desiredHeight
+                                      , screenWidth
+                                      , screenHeight));
+                        }
                         continue;
                     }
-
-                    UpdateVariantBest(
-                            generalVariants
-                          , EvaluatePlan(
-                                TEMPLATE_COMPACT_ROW
-                              , tier
-                              , false
-                              , false
-                              , showBody
-                              , showAdvertiser
-                              , showRating
-                              , showIcon
-                              , width
-                              , desiredWidth
-                              , desiredHeight
-                              , screenWidth
-                              , screenHeight));
-                    UpdateVariantBest(
-                            generalVariants
-                          , EvaluatePlan(
-                                TEMPLATE_COMPACT_COLUMN
-                              , tier
-                              , false
-                              , false
-                              , showBody
-                              , showAdvertiser
-                              , showRating
-                              , showIcon
-                              , width
-                              , desiredWidth
-                              , desiredHeight
-                              , screenWidth
-                              , screenHeight));
-
-                    if (hasMainImage) {
-                        LayoutPlan imageLeft = EvaluatePlan(
-                                TEMPLATE_MEDIA_LEFT
-                              , tier
-                              , true
-                              , false
-                              , showBody
-                              , showAdvertiser
-                              , showRating
-                              , showIcon
-                              , width
-                              , desiredWidth
-                              , desiredHeight
-                              , screenWidth
-                              , screenHeight);
-                        LayoutPlan imageTop = EvaluatePlan(
-                                TEMPLATE_MEDIA_TOP
-                              , tier
-                              , true
-                              , false
-                              , showBody
-                              , showAdvertiser
-                              , showRating
-                              , showIcon
-                              , width
-                              , desiredWidth
-                              , desiredHeight
-                              , screenWidth
-                              , screenHeight);
-                        UpdateVariantBest(generalVariants, imageLeft);
-                        UpdateVariantBest(generalVariants, imageTop);
-                        UpdateVariantBest(
-                                generalVariants
-                              , EvaluatePlan(
-                                    TEMPLATE_MEDIA_BACKGROUND
-                                  , tier
-                                  , true
-                                  , false
-                                  , showBody
-                                  , showAdvertiser
-                                  , showRating
-                                  , showIcon
-                                  , width
-                                  , desiredWidth
-                                  , desiredHeight
-                                  , screenWidth
-                                  , screenHeight));
-                        UpdateVariantBest(
-                                generalVariants
-                              , EvaluatePlan(
-                                    TEMPLATE_MEDIA_RIGHT
-                                  , tier
-                                  , true
-                                  , false
-                                  , showBody
-                                  , showAdvertiser
-                                  , showRating
-                                  , showIcon
-                                  , width
-                                  , desiredWidth
-                                  , desiredHeight
-                                  , screenWidth
-                                  , screenHeight));
+                    for (int template : MEDIA_TEMPLATES) {
+                        // The icon never serves as one either: veiled under
+                        // the text it shows nothing the text's own icon does
+                        // not.
+                        if (iconMedia
+                                && template == TEMPLATE_MEDIA_BACKGROUND) {
+                            continue;
+                        }
+                        // Standing in as the picture, the icon is shown
+                        // once: a second copy beside the headline repeats it.
+                        if (iconMedia && showIcon) continue;
+                        int ways = IsMediaSide(template) ? 2 : 1;
+                        for (int below = 0; below < ways; ++below) {
+                            UpdateVariantBest(
+                                    variants
+                                  , EvaluatePlan(
+                                        template
+                                      , tier
+                                      , true
+                                      , false
+                                      , iconMedia
+                                      , showBody
+                                      , showAdvertiser
+                                      , showRating
+                                      , showIcon
+                                      , below == 1
+                                      , width
+                                      , desiredWidth
+                                      , desiredHeight
+                                      , screenWidth
+                                      , screenHeight));
+                        }
                     }
                 }
             }
         }
-
-        ArrayList<LayoutPlan> primaryVariants =
-                hasVideo ? videoVariants : generalVariants;
-        AddRefinedPlans(
-                plans
-              , primaryVariants
-              , widthStep
-              , desiredWidth
-              , desiredHeight
-              , screenWidth
-              , screenHeight);
-        FinalizePlanList(plans);
-
-        Clear();
-        return plans;
     }
-
 
     private void AddRefinedPlans(
             ArrayList<LayoutPlan> destination
@@ -414,12 +430,20 @@ final class RectAdLayoutEngine {
         SortPlansByScore(plans);
         PruneDominatedPlans(plans);
         int expandedMediaPlans = 0;
-        for (int index = 0;
-             index < plans.size()
-                     && expandedMediaPlans < MAX_EXPANDED_MEDIA_PLANS;
-             ++index) {
+        // The best of each arrangement grows whatever its rank: a picture
+        // beside the text starts at its floor and ranks low until grown.
+        boolean[] familyGrown = new boolean[2 * TEMPLATE_COUNT];
+        for (int index = 0; index < plans.size(); ++index) {
             LayoutPlan plan = plans.get(index);
             if (!plan.showMedia) continue;
+
+            int family = 2 * plan.template + (plan.callToActionBelow ? 1 : 0);
+            boolean firstOfFamily = !familyGrown[family];
+            familyGrown[family] = true;
+            if (!firstOfFamily
+                    && expandedMediaPlans >= MAX_EXPANDED_MEDIA_PLANS) {
+                continue;
+            }
 
             LayoutPlan expanded = ExpandMediaWithinPlan(plan);
             if (expanded != null) plans.set(index, expanded);
@@ -450,21 +474,21 @@ final class RectAdLayoutEngine {
           , int tier
           , boolean showMedia
           , boolean renderVideo
+          , boolean iconMedia
           , boolean showBody
           , boolean showAdvertiser
           , boolean showRating
           , boolean showIcon
+          , boolean callToActionBelow
           , int candidateWidth
           , int desiredWidth
           , int desiredHeight
           , int screenWidth
           , int screenHeight) {
-        int minWidth = viewFactory.MinimumWidth(tier);
-        boolean compactWithoutMedia = !renderVideo
-                && !showMedia
-                && (template == TEMPLATE_COMPACT_ROW
-                        || template == TEMPLATE_COMPACT_COLUMN);
-        if (!compactWithoutMedia && candidateWidth < minWidth) {
+        int minWidth = viewFactory.MinimumWidth(
+                tier
+              , viewFactory.MediaFloorPx(iconMedia, template));
+        if (candidateWidth < minWidth) {
             RecordRejection(
                     template
                   , tier
@@ -486,11 +510,13 @@ final class RectAdLayoutEngine {
         plan.tier = tier;
         plan.showMedia = showMedia;
         plan.renderVideo = renderVideo;
+        plan.iconMedia = iconMedia;
         plan.showBody = showBody
                 && !TextUtils.isEmpty(nativeAd.getBody());
         plan.showAdvertiser = showAdvertiser
                 && !TextUtils.isEmpty(nativeAd.getAdvertiser());
         plan.showIcon = showIcon;
+        plan.callToActionBelow = callToActionBelow && IsMediaSide(template);
         plan.showRating = showRating
                 && viewFactory.HasValidStarRating();
         if (renderVideo) {
@@ -525,6 +551,9 @@ final class RectAdLayoutEngine {
             plan.marqueeHeadline = textMode == TEXT_MODE_ALL_MARQUEE;
             plan.marqueeSecondary = textMode != TEXT_MODE_WRAPPED;
             plan.textScale = TEXT_LADDER_SCALES[rung];
+            plan.headlineNudge = 1f;
+            plan.bodyNudge = 1f;
+            plan.advertiserNudge = 1f;
             plan.mediaWidth = baseMediaWidth;
             plan.mediaHeight = baseMediaHeight;
             RectAdViewFactory.ProbeLayout probeLayout =
@@ -574,6 +603,16 @@ final class RectAdLayoutEngine {
                   , plan
                   , false)) {
                 String validationReason = validator.GetLastFailureReason();
+                int sideNaturalHeight = FitSideIconToText(
+                        plan
+                      , probeLayout
+                      , width
+                      , desiredHeight);
+                if (sideNaturalHeight >= 0) {
+                    naturalContentHeight = sideNaturalHeight;
+                    fitted = true;
+                    break;
+                }
                 lastFailure = (validationReason == null
                         ? "asset geometry rejected"
                         : validationReason) + " at text x" + plan.textScale;
@@ -679,6 +718,96 @@ final class RectAdLayoutEngine {
                         / ((long) plan.width * plan.height));
     }
 
+    // Beside the text the icon standing in for the picture gives way to it:
+    // text that is not whole beside the icon at its starting size gets the
+    // width of the largest icon, down to the icon's floor, it is whole
+    // beside, before the rung gives up. The natural height at that icon, or
+    // -1 when not even the floor leaves the text whole.
+    private int FitSideIconToText(
+            LayoutPlan plan
+          , RectAdViewFactory.ProbeLayout probeLayout
+          , int width
+          , int desiredHeight) {
+        if (!IsMediaSide(plan.template)
+                || !plan.iconMedia
+                || plan.mediaWidth <= 0
+                || plan.mediaHeight <= 0) {
+            return -1;
+        }
+
+        int floor = viewFactory.MediaFloorPx(true, plan.template);
+        int startHeight = plan.mediaHeight;
+        if (startHeight <= floor) return -1;
+
+        double aspect = plan.mediaWidth / (double) plan.mediaHeight;
+        if (TrySideIconHeight(plan, probeLayout, width, desiredHeight, floor, aspect) < 0) {
+            return -1;
+        }
+        int best = floor;
+        int low = floor + 1;
+        int high = startHeight - 1;
+        for (int iteration = 0;
+             iteration < SIDE_ICON_FIT_ITERATIONS && low <= high;
+             ++iteration) {
+            int middle = (low + high) / 2;
+            if (TrySideIconHeight(plan, probeLayout, width, desiredHeight, middle, aspect) >= 0) {
+                best = middle;
+                low = middle + 1;
+            } else {
+                high = middle - 1;
+            }
+        }
+        // The probe and the plan's nudges left as the size chosen has them.
+        return TrySideIconHeight(plan, probeLayout, width, desiredHeight, best, aspect);
+    }
+
+    // The natural height with the icon this tall, or -1 when the text beside
+    // it is not whole.
+    private int TrySideIconHeight(
+            LayoutPlan plan
+          , RectAdViewFactory.ProbeLayout probeLayout
+          , int width
+          , int desiredHeight
+          , int height
+          , double aspect) {
+        plan.mediaHeight = height;
+        plan.mediaWidth = Math.max(1, (int) Math.ceil(height * aspect));
+        plan.headlineNudge = 1f;
+        plan.bodyNudge = 1f;
+        plan.advertiserNudge = 1f;
+        viewFactory.ConfigureProbeLayout(probeLayout, plan);
+        viewFactory.DodgeAdChoicesMark(
+                probeLayout
+              , plan
+              , width
+              , desiredHeight);
+        View root = probeLayout.root;
+        int naturalHeight = MeasureNaturalContentHeight(root, width);
+        if (naturalHeight > desiredHeight) return -1;
+
+        root.measure(
+                View.MeasureSpec.makeMeasureSpec(
+                        width
+                      , View.MeasureSpec.EXACTLY)
+              , View.MeasureSpec.makeMeasureSpec(
+                        desiredHeight
+                      , View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, width, desiredHeight);
+        NudgeCutTextsWhole(
+                root
+              , probeLayout.views
+              , plan
+              , width
+              , desiredHeight);
+        return validator.ValidateAssetGeometry(
+                root
+              , probeLayout.views
+              , plan
+              , false)
+                ? naturalHeight
+                : -1;
+    }
+
     // A still image gives up size before the plan gives up the image: on top
     // it frees height for the text below, beside the text it fits a cell
     // shorter than the tier's media size. Never under the media floor.
@@ -699,9 +828,10 @@ final class RectAdLayoutEngine {
 
         int originalMediaWidth = plan.mediaWidth;
         int originalMediaHeight = plan.mediaHeight;
-        // The validator holds any MediaView to the media policy floor, so
-        // shrinking below it manufactures plans that can never validate.
-        int minimumMediaSide = viewFactory.MediaPolicyFloorPx();
+        // The validator holds the slot to its floor, so shrinking below it
+        // manufactures plans that can never validate.
+        int minimumMediaSide =
+                viewFactory.MediaFloorPx(plan.iconMedia, plan.template);
         double minimumScale = Math.max(
                 minimumMediaSide / (double) originalMediaWidth
               , minimumMediaSide / (double) originalMediaHeight);
@@ -821,7 +951,9 @@ final class RectAdLayoutEngine {
         return first.template == second.template
                 && first.tier == second.tier
                 && first.showMedia == second.showMedia
-                && first.renderVideo == second.renderVideo;
+                && first.renderVideo == second.renderVideo
+                && first.iconMedia == second.iconMedia
+                && first.callToActionBelow == second.callToActionBelow;
     }
 
     private static boolean IsRequiredOnly(LayoutPlan plan) {
@@ -836,36 +968,47 @@ final class RectAdLayoutEngine {
           , LayoutPlan plan
           , int width
           , int height) {
-        NudgeTextWhole(
+        plan.headlineNudge = NudgeTextWhole(
                 probeRoot
               , plan.marqueeHeadline ? null : views.headline
+              , RectAdViewFactory.HEADLINE_MIN_SP
               , width
               , height);
-        NudgeTextWhole(
+        plan.bodyNudge = NudgeTextWhole(
                 probeRoot
               , plan.marqueeSecondary ? null : views.body
+              , RectAdViewFactory.SECONDARY_MIN_SP
               , width
               , height);
-        NudgeTextWhole(
+        plan.advertiserNudge = NudgeTextWhole(
                 probeRoot
               , plan.marqueeSecondary ? null : views.advertiser
+              , RectAdViewFactory.SECONDARY_MIN_SP
               , width
               , height);
     }
 
-    private static void NudgeTextWhole(
+    // The size the text ends at, as a share of the size it started at.
+    private static float NudgeTextWhole(
             View probeRoot
           , TextView text
+          , float minimumSp
           , int width
           , int height) {
-        if (text == null || text.getVisibility() != View.VISIBLE) return;
+        if (text == null || text.getVisibility() != View.VISIBLE) return 1f;
 
-        float floor = text.getTextSize() * NUDGE_TEXT_FLOOR;
+        float start = text.getTextSize();
+        float floor = Math.max(
+                text.getTextSize() * NUDGE_TEXT_FLOOR
+              , TypedValue.applyDimension(
+                        TypedValue.COMPLEX_UNIT_SP
+                      , minimumSp
+                      , text.getResources().getDisplayMetrics()));
         for (int step = 0; step < NUDGE_TEXT_MAX_STEPS; ++step) {
-            if (!IsTextCut(text)) return;
+            if (!IsTextCut(text)) break;
 
             float next = text.getTextSize() * NUDGE_TEXT_STEP;
-            if (next < floor) return;
+            if (next < floor) break;
 
             text.setTextSize(TypedValue.COMPLEX_UNIT_PX, next);
             probeRoot.measure(
@@ -877,6 +1020,7 @@ final class RectAdLayoutEngine {
                           , View.MeasureSpec.EXACTLY));
             probeRoot.layout(0, 0, width, height);
         }
+        return text.getTextSize() / start;
     }
 
     private static boolean IsTextCut(TextView text) {
@@ -897,10 +1041,12 @@ final class RectAdLayoutEngine {
                     && probe.tier == plan.tier
                     && probe.showMedia == plan.showMedia
                     && probe.renderVideo == plan.renderVideo
+                    && probe.iconMedia == plan.iconMedia
                     && cached.showBody == plan.showBody
                     && cached.showAdvertiser == plan.showAdvertiser
                     && cached.showRating == plan.showRating
-                    && cached.showIcon == plan.showIcon) {
+                    && cached.showIcon == plan.showIcon
+                    && cached.callToActionBelow == plan.callToActionBelow) {
                 return probe;
             }
         }
@@ -939,10 +1085,12 @@ final class RectAdLayoutEngine {
                           , selected.tier
                           , selected.showMedia
                           , selected.renderVideo
+                          , selected.iconMedia
                           , selected.showBody
                           , selected.showAdvertiser
                           , selected.showRating
                           , selected.showIcon
+                          , selected.callToActionBelow
                           , width
                           , desiredWidth
                           , desiredHeight
@@ -956,10 +1104,12 @@ final class RectAdLayoutEngine {
                       , selected.tier
                       , selected.showMedia
                       , selected.renderVideo
+                      , selected.iconMedia
                       , selected.showBody
                       , selected.showAdvertiser
                       , selected.showRating
                       , selected.showIcon
+                      , selected.callToActionBelow
                       , end
                       , desiredWidth
                       , desiredHeight
@@ -978,10 +1128,12 @@ final class RectAdLayoutEngine {
                       , selected.tier
                       , selected.showMedia
                       , selected.renderVideo
+                      , selected.iconMedia
                       , selected.showBody
                       , selected.showAdvertiser
                       , selected.showRating
                       , selected.showIcon
+                      , selected.callToActionBelow
                       , width
                       , desiredWidth
                       , desiredHeight
@@ -1001,10 +1153,13 @@ final class RectAdLayoutEngine {
                     && current.tier == candidate.tier
                     && current.showMedia == candidate.showMedia
                     && current.renderVideo == candidate.renderVideo
+                    && current.iconMedia == candidate.iconMedia
                     && current.showBody == candidate.showBody
                     && current.showAdvertiser == candidate.showAdvertiser
                     && current.showRating == candidate.showRating
-                    && current.showIcon == candidate.showIcon) {
+                    && current.showIcon == candidate.showIcon
+                    && current.callToActionBelow
+                            == candidate.callToActionBelow) {
                 if (candidate.score < current.score) {
                     variants.set(index, candidate);
                 }
@@ -1136,13 +1291,12 @@ final class RectAdLayoutEngine {
             return false;
         }
 
-        float aspect = MediaAspectRatio(plan.renderVideo);
+        float aspect = MediaAspectRatio(plan);
         if (plan.template == TEMPLATE_MEDIA_BACKGROUND) {
-            // Both dimensions carry the registered MediaView, the cell less
-            // its corner clearance, so both are held to the media minimum -
-            // video's floor for a video creative, the far lower image floor
-            // otherwise.
-            int minSide = viewFactory.MediaPolicyFloorPx();
+            // Both dimensions carry the slot, the cell less its corner
+            // clearance, so both are held to the slot's floor.
+            int minSide =
+                    viewFactory.MediaFloorPx(plan.iconMedia, plan.template);
             int mediaHeight = ContentHeight(plan);
             if (contentWidth < minSide || mediaHeight < minSide) {
                 RecordRejection(
@@ -1163,7 +1317,27 @@ final class RectAdLayoutEngine {
             return true;
         }
 
+        // The icon standing in for the picture starts as large as the plan
+        // leaves it, up to the picture's 120dp: as tall as the height left
+        // once the button's row is off when the button sits under it, and as
+        // wide as the width left beside the text's narrowest column. A
+        // picture's 120dp often does not fit, and at its own floor the icon,
+        // kept off the curve inside its slot, would fall under it.
+        // ExpandMediaWithinPlan grows it on.
         int height = viewFactory.MediaSizeForTier(plan.tier);
+        if (plan.iconMedia) {
+            int room = ContentHeight(plan);
+            if (plan.callToActionBelow) {
+                room -= viewFactory.CallToActionHeightPx(plan)
+                        + viewFactory.GapForTier(plan.tier);
+            }
+            int across = (int) Math.floor((contentWidth
+                    - viewFactory.GapForTier(plan.tier)
+                    - RequiredTextSlotWidth(plan)) / aspect);
+            height = Math.max(
+                    viewFactory.MediaFloorPx(true, plan.template)
+                  , Math.min(height, Math.min(room, across)));
+        }
         int width;
         if (plan.renderVideo) {
             int maximumMediaWidth = contentWidth
@@ -1235,8 +1409,22 @@ final class RectAdLayoutEngine {
         return new int[] { width, height };
     }
 
-    private float MediaAspectRatio(boolean renderVideo) {
-        if (renderVideo) {
+    private float MediaAspectRatio(LayoutPlan plan) {
+        // The icon standing in for the picture is sized, scored and
+        // weighed against the text by its own shape: a band wider than the
+        // icon is room it never shows anything in.
+        if (plan.iconMedia) {
+            Drawable icon = nativeAd.getIcon() != null
+                    ? nativeAd.getIcon().getDrawable()
+                    : null;
+            return icon != null
+                    && icon.getIntrinsicWidth() > 0
+                    && icon.getIntrinsicHeight() > 0
+                    ? ClampAspect(icon.getIntrinsicWidth()
+                            / (float) icon.getIntrinsicHeight())
+                    : 1f;
+        }
+        if (plan.renderVideo) {
             MediaContent content = nativeAd.getMediaContent();
             if (content != null && content.getAspectRatio() > 0f) {
                 return ClampAspect(content.getAspectRatio());
@@ -1303,8 +1491,6 @@ final class RectAdLayoutEngine {
     }
 
     static String TemplateName(int template) {
-        if (template == TEMPLATE_COMPACT_ROW) return "COMPACT_ROW";
-        if (template == TEMPLATE_COMPACT_COLUMN) return "COMPACT_COLUMN";
         if (template == TEMPLATE_MEDIA_LEFT) return "MEDIA_LEFT";
         if (template == TEMPLATE_MEDIA_TOP) return "MEDIA_TOP";
         if (template == TEMPLATE_MEDIA_BACKGROUND) {
@@ -1321,6 +1507,7 @@ final class RectAdLayoutEngine {
 
     static String MediaName(LayoutPlan plan) {
         if (!plan.showMedia) return "NONE";
+        if (plan.iconMedia) return "ICON";
         return plan.renderVideo ? "VIDEO" : "IMAGE";
     }
 }

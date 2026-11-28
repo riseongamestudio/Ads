@@ -308,6 +308,7 @@ NSTimeInterval RANRectAdBackoffDelay(
 }
 
 - (void)notifyDisplayed {
+    [_pool noteDisplayed];
     RANRectAdListenerCallbacks callbacks =
             [self ran_currentRectAdCallbacks];
     if (callbacks.displayed == NULL) return;

@@ -6,6 +6,7 @@
 extern "C" UIViewController* UnityGetGLViewController(void);
 
 const int32_t RANNativeAdInternalLoadError = -1;
+const int32_t RANNativeAdPoolStalledError = -3;
 const int32_t RANNativeAdInternalPresentationError = -2;
 
 @implementation RANBaseAd {
@@ -181,6 +182,259 @@ const int32_t RANNativeAdInternalPresentationError = -2;
 
 + (BOOL)isViewControllerUsable:(UIViewController *)viewController {
     return viewController != nil && viewController.view.window != nil;
+}
+
+@end
+
+@implementation RANNativeAdView
+
+- (void)didAddSubview:(UIView *)subview {
+    [super didAddSubview:subview];
+    [self setNeedsLayout];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    // The reserve's place comes out of the content's own pass, which would
+    // otherwise run after this one.
+    for (UIView *child in self.subviews) [child layoutIfNeeded];
+    [self placeSdkMark];
+}
+
+- (void)placeSdkMark {
+    UIView *reserve = self.adChoicesView;
+    if (reserve == nil || reserve.window != self.window) return;
+    UIView *mark = [self ran_sdkMark];
+    if (mark == nil) return;
+    CGRect slot = [reserve convertRect:reserve.bounds toView:self];
+    CGSize size = mark.bounds.size;
+    BOOL hugsCorner = [reserve isKindOfClass:RANAdChoicesReserve.class]
+            && ((RANAdChoicesReserve *)reserve).hugsCorner;
+    mark.frame = CGRectMake(
+            CGRectGetMaxX(slot) - size.width
+          , hugsCorner
+                    ? CGRectGetMinY(slot)
+                    : CGRectGetMidY(slot) - size.height / 2
+          , size.width
+          , size.height);
+    [self bringSubviewToFront:mark];
+}
+
+// The SDK's own child carrying the mark, found by its class's name: the SDK
+// publishes no handle to it.
+- (UIView *)ran_sdkMark {
+    for (UIView *child in self.subviews) {
+        if ([child isKindOfClass:GADAdChoicesView.class]) continue;
+        NSString *name = NSStringFromClass(child.class);
+        if ([name containsString:@"Attribution"]
+                || [name containsString:@"AdChoices"]) {
+            return child;
+        }
+    }
+    return nil;
+}
+
+@end
+
+@implementation RANAdChoicesReserve
+
+- (void)setFrame:(CGRect)frame {
+    [super setFrame:frame];
+    [self ran_moveSdkMark];
+}
+
+- (void)setCenter:(CGPoint)center {
+    [super setCenter:center];
+    [self ran_moveSdkMark];
+}
+
+- (void)ran_moveSdkMark {
+    for (UIView *view = self.superview; view != nil; view = view.superview) {
+        if ([view isKindOfClass:RANNativeAdView.class]) {
+            [(RANNativeAdView *)view placeSdkMark];
+            return;
+        }
+    }
+}
+
+@end
+
+// An icon's corners, as a launcher rounds them.
+static const CGFloat kRANIconCornerRatio = 0.22f;
+// The hairline round the tile.
+static const uint32_t kRANIconEdge = 0x1F000000;
+static const CGFloat kRANIconEdgeWidth = 0.5f;
+
+static CGFloat RANIconMediaResolve(CGFloat minimum, RANMeasureSpec spec) {
+    if (spec.mode == RANMeasureSpecExactly) return spec.size;
+    if (spec.mode == RANMeasureSpecAtMost) return MIN(minimum, spec.size);
+    return minimum;
+}
+
+// How far down from the cell's edge the curve still stands at this distance
+// in from its side.
+static CGFloat RANCurveDepth(CGFloat inFromSide, CGFloat radius) {
+    if (inFromSide >= radius) return 0;
+
+    CGFloat fromCentre = radius - MAX(0, inFromSide);
+    return ceil(radius - sqrt(radius * radius - fromCentre * fromCentre));
+}
+
+// Inside a cell with rounded corners the icon is the largest whose four
+// corners stay clear of the curve. The curve's depth at a corner's x is
+// continuous - nothing at a whole radius in from the side, deeper the nearer
+// the side - so an icon well inside the cell's width reaches its very edge,
+// and a wide one stops exactly where its corners meet the curve. The slot may
+// reach into the cell's edge clearance for this; the icon takes only what
+// its corners allow.
+@implementation RANIconMediaView {
+    __weak UIView *_cell;
+    CGFloat _cornerRadius;
+}
+
+- (void)ran_keepWithinCell:(UIView *)cell cornerRadius:(CGFloat)cornerRadius {
+    _cell = cell;
+    _cornerRadius = MAX(0, cornerRadius);
+    [self setNeedsLayout];
+}
+
+// {top, bottom}: how far in from this slot's top and bottom an icon this
+// wide, centered, must stand for its corners to clear the cell's curve.
+- (UIEdgeInsets)ran_roomForIconWidth:(CGFloat)iconWidth {
+    UIView *cell = _cell;
+    if (cell == nil || _cornerRadius <= 0 || ![self isDescendantOfView:cell]) {
+        return UIEdgeInsetsZero;
+    }
+    CGRect slot = [self convertRect:self.bounds toView:cell];
+    CGFloat leftInCell = CGRectGetMinX(slot) + (slot.size.width - iconWidth) / 2;
+    CGFloat rightGap = cell.bounds.size.width - (leftInCell + iconWidth);
+    CGFloat depth = MAX(RANCurveDepth(leftInCell, _cornerRadius)
+                      , RANCurveDepth(rightGap, _cornerRadius));
+    CGFloat bottomGap = cell.bounds.size.height - CGRectGetMaxY(slot);
+    return UIEdgeInsetsMake(
+            MAX(0, depth - CGRectGetMinY(slot)), 0, MAX(0, depth - bottomGap), 0);
+}
+
+- (instancetype)initWithIcon:(UIImage *)image {
+    self = [super initWithFrame:CGRectZero];
+    if (self == nil) return nil;
+    _icon = [[UIImageView alloc] init];
+    _icon.contentMode = UIViewContentModeScaleToFill;
+    _icon.backgroundColor = UIColor.whiteColor;
+    _icon.image = image;
+    [self addSubview:_icon];
+    return self;
+}
+
+- (void)ran_measureWithWidthSpec:(RANMeasureSpec)widthSpec
+                     heightSpec:(RANMeasureSpec)heightSpec {
+    CGSize minimum = self.ran_minimumSize;
+    self.ran_measuredSize = CGSizeMake(
+            RANIconMediaResolve(minimum.width, widthSpec)
+          , RANIconMediaResolve(minimum.height, heightSpec));
+}
+
+// Its layouts set its frame directly as often as through a measure pass, so
+// the icon is placed from the bounds alone.
+- (void)ran_layoutWithFrame:(CGRect)frame {
+    self.frame = frame;
+    [self setNeedsLayout];
+    [self layoutIfNeeded];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGSize size = self.bounds.size;
+    CGSize picture = _icon.image.size;
+    CGFloat aspect = picture.width > 0 && picture.height > 0
+            ? picture.width / picture.height
+            : 1;
+    // The largest height whose icon fits; fitting only gets harder as the
+    // icon grows, so the search halves, to a pixel.
+    CGFloat low = 0;
+    CGFloat high = size.height;
+    while (high - low > 0.5) {
+        CGFloat middle = (low + high) / 2;
+        CGFloat middleWidth = middle * aspect;
+        UIEdgeInsets room = [self ran_roomForIconWidth:middleWidth];
+        if (middleWidth <= size.width
+                && middle <= size.height - room.top - room.bottom) {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    CGFloat height = floor(low);
+    CGFloat width = floor(height * aspect);
+    UIEdgeInsets room = [self ran_roomForIconWidth:width];
+    // Centered in the height its corners may use.
+    CGRect icon = CGRectMake(
+            round((size.width - width) / 2)
+          , round(room.top + (size.height - room.top - room.bottom - height) / 2)
+          , width
+          , height);
+    _icon.frame = icon;
+
+    // Any other subview is a mark on the picture - the Ad badge, the
+    // AdChoices reserve - placed on the icon's corner by its gravity and
+    // margins, as a frame layout would place it on its own bounds.
+    for (UIView *mark in self.subviews) {
+        if (mark == _icon || mark.ran_gone) continue;
+
+        UIEdgeInsets margins = mark.ran_layoutMargins;
+        CGFloat markWidth = MAX(0, mark.ran_layoutWidth);
+        CGFloat markHeight = MAX(0, mark.ran_layoutHeight);
+        CGFloat x = mark.ran_layoutGravity & RANGravityRight
+                ? CGRectGetMaxX(icon) - markWidth - margins.right
+                : CGRectGetMinX(icon) + margins.left;
+        [mark ran_layoutWithFrame:CGRectMake(
+                x, CGRectGetMinY(icon) + margins.top, markWidth, markHeight)];
+    }
+}
+
+@end
+
+@implementation RANIconView {
+    CAShapeLayer *_tileMask;
+    CAShapeLayer *_edge;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.backgroundColor = UIColor.whiteColor;
+        _tileMask = [CAShapeLayer layer];
+        self.layer.mask = _tileMask;
+        _edge = [CAShapeLayer layer];
+        _edge.fillColor = nil;
+        _edge.strokeColor = [UIColor colorWithRed:((kRANIconEdge >> 16) & 0xFF) / 255.0
+                                            green:((kRANIconEdge >> 8) & 0xFF) / 255.0
+                                             blue:(kRANIconEdge & 0xFF) / 255.0
+                                            alpha:((kRANIconEdge >> 24) & 0xFF) / 255.0].CGColor;
+        _edge.lineWidth = kRANIconEdgeWidth;
+        [self.layer addSublayer:_edge];
+    }
+    return self;
+}
+
+- (void)setImage:(UIImage *)image {
+    [super setImage:image];
+    [self setNeedsLayout];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGRect tile = self.bounds;
+    CGFloat radius = MIN(tile.size.width, tile.size.height) * kRANIconCornerRatio;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _tileMask.frame = self.bounds;
+    _tileMask.path = [UIBezierPath bezierPathWithRoundedRect:tile cornerRadius:radius].CGPath;
+    _edge.frame = self.bounds;
+    CGFloat half = kRANIconEdgeWidth / 2;
+    _edge.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(tile, half, half)
+                                            cornerRadius:MAX(0, radius - half)].CGPath;
+    [CATransaction commit];
 }
 
 @end

@@ -7,13 +7,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Every template has a media slot: the creative's picture, or the icon
+// standing in for it (RANRectAdLayoutPlan.iconMedia).
 typedef NS_ENUM(NSInteger, RANRectAdTemplate) {
-    RANRectAdTemplateCompactRow = 0
-  , RANRectAdTemplateCompactColumn = 1
-  , RANRectAdTemplateMediaLeft = 2
-  , RANRectAdTemplateMediaTop = 3
-  , RANRectAdTemplateMediaBackground = 4
-  , RANRectAdTemplateMediaRight = 5
+    RANRectAdTemplateMediaLeft = 0
+  , RANRectAdTemplateMediaTop = 1
+  , RANRectAdTemplateMediaBackground = 2
+  , RANRectAdTemplateMediaRight = 3
 };
 
 static inline BOOL RANRectAdTemplateIsMediaSide(
@@ -34,10 +34,20 @@ typedef NS_ENUM(NSInteger, RANRectAdTier) {
 @property (nonatomic) RANRectAdTier tier;
 @property (nonatomic) BOOL showMedia;
 @property (nonatomic) BOOL renderVideo;
+// The media slot shows the icon, and no GADMediaView is registered: the
+// creative has no picture, or none of its picture's layouts fits the cell at
+// the 120pt the policy holds a media view to. Leaving the picture out is
+// allowed; a main image or video is not a required asset.
+@property (nonatomic) BOOL iconMedia;
 @property (nonatomic) BOOL showBody;
 @property (nonatomic) BOOL showAdvertiser;
 @property (nonatomic) BOOL showRating;
 @property (nonatomic) BOOL showIcon;
+// On a side template, the button in a row of its own under the picture's row
+// rather than in the text column beside it. Both are tried: a picture the
+// cell's full height beside the text and the button, or one sized to leave
+// the button its row.
+@property (nonatomic) BOOL callToActionBelow;
 @property (nonatomic) CGFloat width;
 @property (nonatomic) CGFloat height;
 @property (nonatomic) CGFloat mediaWidth;
@@ -48,6 +58,11 @@ typedef NS_ENUM(NSInteger, RANRectAdTier) {
 // scrolling just the secondary lines was not enough.
 @property (nonatomic) BOOL marqueeHeadline;
 @property (nonatomic) BOOL marqueeSecondary;
+// How far each text was shrunk on the probe to show whole
+// (ran_nudgeCutTextsWholeInProbe), replayed on the tree bound for real.
+@property (nonatomic) CGFloat headlineNudge;
+@property (nonatomic) CGFloat bodyNudge;
+@property (nonatomic) CGFloat advertiserNudge;
 // Right margins that keep each text clear of the AdChoices mark, found on the
 // probe and replayed on the tree bound for real.
 @property (nonatomic) CGFloat headlineMarkDodge;

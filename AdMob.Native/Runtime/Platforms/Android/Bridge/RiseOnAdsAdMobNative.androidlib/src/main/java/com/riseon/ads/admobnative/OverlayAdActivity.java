@@ -434,8 +434,7 @@ public final class OverlayAdActivity extends Activity {
     // this activity covers it and its surface shows black (measured on a
     // Redmi Note 11, 2026-11-27), so its last frame is copied before the
     // activity opens and shown under the dimmed panel: the player sees the
-    // game they are returning to, as on iOS, where the paused game keeps
-    // its frame.
+    // game they are returning to. iOS copies it the same way.
     private static void CopyGameFrame(
             Activity hostActivity
           , String targetSessionId) {

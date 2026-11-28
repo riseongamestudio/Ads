@@ -98,8 +98,10 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private const int MinIconRowTextWidthDp        = 72;
         private const int RectAdCtaMinHeightDp         = 18;
         private const int RectAdCtaMaxHeightDp         = 36;
-        private const int RectAdCompactFontSize        = 12;
-        private const int RectAdSecondaryFontSize      = 10;
+        // The device's compact tier: the headline a step above the lines
+        // under it, those at Material's smallest label (RectAdViewFactory).
+        private const int RectAdCompactFontSize        = 14;
+        private const int RectAdSecondaryFontSize      = 11;
         private const float RectAdTextHeightMultiplier = 1.2f;
         private const int RectAdCtaMinFontSize         = 10;
         private const int RectAdAttributionMinFontSize = 5;
@@ -182,7 +184,11 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         // panel the tint is blended here, opaque, so a linear project shows
         // the device's colour; over the dimmed game around the app open ad's
         // card only a translucent white can follow what shows through.
-        private Color DiscColor => DimmedBackdrop || EndCardBackdrop
+        // Over the creative's blurred copy, which takes any colour the creative
+        // has: the device's dark translucent disc (#66000000) and white glyph.
+        private Color DiscColor => EndCardBackdrop || HalfBackdrop
+                ? new(0f, 0f, 0f, .4f)
+                : DimmedBackdrop
                 ? new(1f, 1f, 1f, QualitySettings.activeColorSpace == ColorSpace.Linear
                         ? Mathf.Pow(.14f, 2.2f)
                         : .14f)
@@ -190,14 +196,21 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     Theme.Surface
                   , DarkSurface ? Color.white : Color.black
                   , DarkSurface ? .14f : .078f);
-        private Color GlyphColor => DimmedBackdrop || EndCardBackdrop || DarkSurface
+        private Color GlyphColor => EndCardBackdrop || HalfBackdrop
+                ? Color.white
+                : DimmedBackdrop || DarkSurface
                 ? new(.89f, .89f, .89f, 1f)
                 : new(.267f, .278f, .275f, 1f);
         private bool DimmedBackdrop => cardLayout && !Bleeds(config);
-        // The end card's controls stand on its dimmed copy of the creative in
+        // The end card's controls stand on its copy of the creative in
         // portrait; in landscape they stand on the listing.
         private bool EndCardBackdrop =>
                 cardLayout && config.Layout is FullScreenLayout.EndCard && !cardLandscape;
+        // The half panel's controls stand on its copy of the creative.
+        private bool HalfBackdrop =>
+                config.Mode is EditorAdMode.Collapsible
+                && creativeBackdrop != null
+                && creativeBackdrop.gameObject.activeSelf;
         // A grey pill with white text, solid: Google's grey 700, as the
         // device draws it.
         private static readonly Color attributionColor =
@@ -245,6 +258,12 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         // Rect ads only: the clearance every asset keeps from the rounded
         // corners, in canvas units; 0 on a square cell.
         private float rectAdCornerInset;
+        // The device's blurred copy of the creative behind the half
+        // panel's strip and picture, and behind a rect cell's picture
+        // (PlaceCreativeBackdrops).
+        private RectTransform creativeBackdrop;
+        private RectTransform creativeBackdropMedia;
+        private bool creativeBackdropWhole;
         private EditorAdaptiveLayoutGroup contentLayout;
         private LayoutElement mediaLayoutElement;
         private LayoutElement detailsLayoutElement;
@@ -470,15 +489,15 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         // the center stretches. Rasterized from the rounded box's distance
         // field, the way the close glyph is, so the edge is anti-aliased
         // at any preview scale.
-        private static readonly Dictionary<int, Sprite> roundedRectSprites =
+        private static readonly Dictionary<(int, int), Sprite> roundedRectSprites =
                 new();
 
-        // tab: only the bottom right corner round, as the Ad tag flush in a
-        // square corner.
-        private static Sprite RoundedRectSprite(float radius, bool tab = false) {
+        // ring: only a band of that width along the edge.
+        private static Sprite RoundedRectSprite(float radius, float ring = 0f) {
             const int texelsPerUnit = 4;
             var r = Mathf.Max(1, Mathf.RoundToInt(radius * texelsPerUnit));
-            var key = tab ? -r : r;
+            var band = ring * texelsPerUnit;
+            var key = (r, Mathf.RoundToInt(band));
             if (roundedRectSprites.TryGetValue(key, out var cached)
                     && cached != null) {
                 return cached;
@@ -493,12 +512,11 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     var q = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y))
                           - half
                           + Vector2.one * r;
-                    var d = tab && (p.x < 0f || p.y > 0f)
-                          ? Mathf.Max(q.x, q.y) - r
-                          : Vector2.Max(q, Vector2.zero).magnitude
-                                + Mathf.Min(Mathf.Max(q.x, q.y), 0f)
-                                - r;
-                    var alpha = Mathf.Clamp01(.5f - d);
+                    var d = Vector2.Max(q, Vector2.zero).magnitude
+                          + Mathf.Min(Mathf.Max(q.x, q.y), 0f)
+                          - r;
+                    var alpha = Mathf.Clamp01(.5f - d)
+                          * (band > 0f ? Mathf.Clamp01(band + .5f + d) : 1f);
                     pixels[y * size + x] = new Color32(
                         255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
                 }
@@ -628,6 +646,20 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                       , MediaText(config)
                       , MediaMinSizeDp
                       , out mediaLabel);
+            if (!fullScreen) {
+                // The strip and the picture on the creative's blurred copy,
+                // as the end card's banner: the panel's rounded corners cut
+                // the copy, never the creative.
+                creativeBackdrop = CreateCreativeBackdrop(
+                    panel
+                  , "Creative Backdrop");
+                creativeBackdrop.SetSiblingIndex(content.GetSiblingIndex());
+                creativeBackdropMedia =
+                        mediaLayoutElement.GetComponent<RectTransform>();
+                creativeBackdrop.GetComponent<EditorMediaGraphic>().Creative =
+                        creativeBackdropMedia;
+                creativeBackdropWhole = false;
+            }
 
             var detailsObject = new GameObject(
                 DetailsObjectName
@@ -799,6 +831,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 rawImage.texture = icon;
                 rawImage.raycastTarget = false;
                 Stretch(rawImage.rectTransform);
+                EdgeIcon(iconObject.transform, sizeDp * IconCornerRatio);
                 return layout;
             }
 
@@ -817,7 +850,32 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
               , IconTextMinSize
               , IconTextMaxSize
               , followsShortSide: true);
+            EdgeIcon(iconObject.transform, sizeDp * IconCornerRatio);
             return layout;
+        }
+
+        // The hairline round an icon's tile, as the device draws it: the
+        // rounding reads where the icon's own ground is the surface's color.
+        // Over the icon, inside its rounding; sized again with the icon.
+        private static void EdgeIcon(Transform icon, float radius) {
+            var edge = icon.Find(IconEdgeObjectName)?.GetComponent<Image>();
+            if (edge == null) {
+                edge = new GameObject(
+                    IconEdgeObjectName
+                  , typeof(RectTransform)
+                  , typeof(Image)).GetComponent<Image>();
+                edge.transform.SetParent(icon, false);
+                edge.color = iconEdgeColor;
+                edge.raycastTarget = false;
+                Stretch(edge.rectTransform);
+            }
+
+            edge.transform.SetAsLastSibling();
+            edge.sprite = RoundedRectSprite(radius, ring: IconEdgeDp);
+            edge.type = Image.Type.Sliced;
+            var canvas = edge.canvas;
+            edge.pixelsPerUnitMultiplier =
+                    canvas != null ? canvas.referencePixelsPerUnit : 100f;
         }
 
 
@@ -1005,6 +1063,16 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                         new(-rectAdCornerInset, -rectAdCornerInset);
             }
 
+            // The creative's blurred copy behind the picture, out to the
+            // cell's edges: the whole cell under the scrim template's
+            // picture, from the top to the picture's foot over a top band.
+            creativeBackdrop = CreateCreativeBackdrop(
+                panel
+              , "Creative Backdrop");
+            creativeBackdrop.SetSiblingIndex(
+                panel.Find(BackdropObjectName) != null ? 1 : 0);
+            creativeBackdropWhole = scrimTemplate;
+
             // The media: the whole cell less its corner clearance on the
             // scrim template, the top band of the column otherwise.
             var mediaObject = new GameObject(
@@ -1015,6 +1083,9 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
               , typeof(Button));
             mediaObject.transform.SetParent(contentArea, false);
             var mediaRect = mediaObject.GetComponent<RectTransform>();
+            creativeBackdropMedia = mediaRect;
+            creativeBackdrop.GetComponent<EditorMediaGraphic>().Creative =
+                    mediaRect;
             var mediaGraphic =
                     mediaObject.GetComponent<EditorMediaGraphic>();
             mediaGraphic.raycastTarget = true;
@@ -1355,7 +1426,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                   , AttributionHeightDp));
             var attributionImage = attributionObject.GetComponent<Image>();
             attributionImage.color = attributionColor;
-            Round(attributionImage, BadgeCornerDp);
+            ShapeBadge();
             attributionText = CreateOverlayText(
                 attributionObject.transform
               , AdAttributionText
@@ -1688,6 +1759,49 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             return label;
         }
 
+        // The device's blurred copy of the creative behind a picture
+        // that meets a rounded edge (CreativeBackdrop on Android,
+        // RANCreativeBackdrop on iOS), from the parent's top left corner.
+        private static RectTransform CreateCreativeBackdrop(
+            Transform parent
+          , string name) {
+            var copyObject = new GameObject(
+                name
+              , typeof(RectTransform)
+              , typeof(CanvasRenderer)
+              , typeof(EditorMediaGraphic));
+            copyObject.transform.SetParent(parent, false);
+            var copy = copyObject.GetComponent<EditorMediaGraphic>();
+            copy.BlurredCopy = true;
+            copy.raycastTarget = false;
+            var rect = copyObject.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new(0f, 1f);
+            return rect;
+        }
+
+        // The half panel's and the rect cell's copy: the whole cell, or from
+        // the panel's top edge to the picture's foot across its width.
+        private void PlaceCreativeBackdrop() {
+            if (creativeBackdrop == null || creativeBackdropMedia == null) return;
+
+            var onMedia = creativeBackdropMedia.gameObject.activeInHierarchy;
+            creativeBackdrop.gameObject.SetActive(onMedia);
+            if (!onMedia) return;
+
+            var panelRect = panel.rect;
+            creativeBackdrop.anchoredPosition = Vector2.zero;
+            if (creativeBackdropWhole) {
+                creativeBackdrop.sizeDelta = panelRect.size;
+                return;
+            }
+            var corners = new Vector3[4];
+            creativeBackdropMedia.GetWorldCorners(corners);
+            var foot = panel.InverseTransformPoint(corners[0]).y;
+            creativeBackdrop.sizeDelta = new(
+                panelRect.width
+              , Mathf.Max(0f, panelRect.yMax - foot));
+        }
+
         private static void Stretch(RectTransform rect) {
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
@@ -1871,6 +1985,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     panel
                   , mediaLayoutElement.GetComponent<RectTransform>());
             }
+            PlaceCreativeBackdrop();
+            StyleControls();
 
             lastScreenWidth = Screen.width;
             lastScreenHeight = Screen.height;
@@ -1982,7 +2098,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                         attributionRect
                       , new(rectAdCornerInset, -rectAdCornerInset)
                       , new(attributionWidth, badgeSize));
-                    ShapeBadge(rectAdCornerInset <= 0f);
+                    ShapeBadge();
                 }
                 if (adChoicesRect != null) {
                     SetTopRightRect(
@@ -2000,7 +2116,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                   , new(
                         AttributionWidthDp
                       , AttributionHeightDp));
-                ShapeBadge(false);
+                ShapeBadge();
             }
             PlaceAdChoices(adChoicesRect, safeTopInset);
         }

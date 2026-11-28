@@ -9,8 +9,32 @@ namespace RiseOn.Ads.Platforms.Editor {
     internal sealed class EditorMediaGraphic : MaskableGraphic {
         private static readonly Color glow = new(1, 1, 1, .09f);
 
+
         public Color From = new(.2f, .22f, .3f, 1);
         public Color To   = new(.35f, .38f, .5f, 1);
+
+        // The device's blurred copy of the creative that a picture stands on where it meets a rounded edge: the same blues, without the discs a blur
+        // would melt.
+        public bool BlurredCopy;
+
+        // The creative a copy is of, which it is centred on as the device's: the creative's gradient run on past its edges.
+        public RectTransform Creative;
+
+        private Rect creativeSeen;
+        private readonly Vector3[] corners = new Vector3[4];
+
+        // The creative moves with the layout, the copy's own rect not always.
+        private void LateUpdate() {
+            if (BlurredCopy && Creative && CreativeRect() != creativeSeen) SetVerticesDirty();
+        }
+
+        // The creative in this graphic's own space.
+        private Rect CreativeRect() {
+            Creative.GetWorldCorners(corners);
+            Vector2 min = rectTransform.InverseTransformPoint(corners[0]);
+            Vector2 max = rectTransform.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
 
         protected override void OnPopulateMesh(VertexHelper mesh) {
             mesh.Clear();
@@ -18,18 +42,24 @@ namespace RiseOn.Ads.Platforms.Editor {
             var side = Mathf.Min(rect.width, rect.height);
             Vector2 At(float x, float y) => new(Mathf.Lerp(rect.xMin, rect.xMax, x), Mathf.Lerp(rect.yMin, rect.yMax, y));
 
+            if (BlurredCopy) {
+                creativeSeen = Creative ? CreativeRect() : default;
+                EditorShapes.Diagonal(mesh, rect, From, To, creativeSeen.width > 0 && creativeSeen.height > 0 ? EditorShapes.CopyAround(creativeSeen, rect) : rect);
+                return;
+            }
+
             EditorShapes.Diagonal(mesh, rect, From, To);
             EditorShapes.Circle(mesh, At(.86f, .82f), side * .42f, glow, 48);
             EditorShapes.Circle(mesh, At(.1f, .12f), side * .3f, glow, 48);
             EditorShapes.Circle(mesh, At(.7f, .05f), side * .16f, glow, 48);
         }
+
     }
 
     /// <summary>
-    /// The AdChoices mark as the pack's native ads show it on a device: a cyan i in a ring on a light square chip, the same in either appearance.
+    /// The AdChoices mark's glyph as the pack's native ads show it on a device: a cyan i in a ring, the same in either appearance, over its chip.
     /// </summary>
     internal sealed class EditorAdChoicesGraphic : MaskableGraphic {
-        private static readonly Color chip = new(.918f, .918f, .918f, 1);
         private static readonly Color cyan = new(0, .68f, .8f, 1);
 
         protected override void OnPopulateMesh(VertexHelper mesh) {
@@ -38,7 +68,6 @@ namespace RiseOn.Ads.Platforms.Editor {
             var cell   = Mathf.Min(rect.width, rect.height);
             var middle = rect.center;
             var radius = cell * .32f;
-            EditorShapes.Quad(mesh, rect, chip, chip);
             EditorShapes.Ring(mesh, middle, radius, cell * .056f, cyan);
             EditorShapes.Circle(mesh, middle + new Vector2(0, radius * .45f), cell * .06f, cyan, 10);
             EditorShapes.Line(mesh, middle + new Vector2(0, radius * .1f), middle - new Vector2(0, radius * .5f), cell * .048f, cyan);
@@ -188,6 +217,7 @@ namespace RiseOn.Ads.Platforms.Editor {
 
     internal static class EditorShapes {
         private static readonly Dictionary<int, Sprite> rounded = new();
+        private static readonly Dictionary<(int, int), Sprite> rings = new();
 
         public static void Quad(VertexHelper mesh, Rect rect, Color bottom, Color top) {
             var start = mesh.currentVertCount;
@@ -200,6 +230,27 @@ namespace RiseOn.Ads.Platforms.Editor {
         }
 
         // From the bottom left corner to the top right one.
+        // A creative's copy as the device places it: centred on the creative, its shape, no smaller than it, and over the whole band.
+        public static Rect CopyAround(Rect creative, Rect band) {
+            var centre = creative.center;
+            var scale = Mathf.Max(1, 2 * Mathf.Max(Mathf.Max(centre.x - band.xMin, band.xMax - centre.x) / creative.width,
+                                                    Mathf.Max(centre.y - band.yMin, band.yMax - centre.y) / creative.height));
+            var size = creative.size * scale;
+            return new Rect(centre - size / 2, size);
+        }
+
+        // The rect's part of the diagonal gradient laid over the field: from at the field's bottom left corner to to at its top right.
+        public static void Diagonal(VertexHelper mesh, Rect rect, Color from, Color to, Rect field) {
+            Color At(float x, float y) => Color.LerpUnclamped(from, to, ((x - field.xMin) / field.width + (y - field.yMin) / field.height) / 2);
+            var start = mesh.currentVertCount;
+            Vertex(mesh, new Vector2(rect.xMin, rect.yMin), At(rect.xMin, rect.yMin));
+            Vertex(mesh, new Vector2(rect.xMin, rect.yMax), At(rect.xMin, rect.yMax));
+            Vertex(mesh, new Vector2(rect.xMax, rect.yMax), At(rect.xMax, rect.yMax));
+            Vertex(mesh, new Vector2(rect.xMax, rect.yMin), At(rect.xMax, rect.yMin));
+            mesh.AddTriangle(start, start + 1, start + 2);
+            mesh.AddTriangle(start + 2, start + 3, start);
+        }
+
         public static void Diagonal(VertexHelper mesh, Rect rect, Color from, Color to) {
             var middle = Color.Lerp(from, to, .5f);
             var start  = mesh.currentVertCount;
@@ -268,11 +319,9 @@ namespace RiseOn.Ads.Platforms.Editor {
             Circle(mesh, to, halfWidth, color, 12);
         }
 
-        // A white box with corners of the radius in pixels, nine-sliced at it, its edge smoothed over one pixel; drawn once per radius. A tab rounds the bottom
-        // right corner alone, as the Ad tag flush in a square corner.
-        public static Sprite Rounded(int radius, bool tab = false) {
-            var key = tab ? -radius : radius;
-            if (rounded.TryGetValue(key, out var sprite) && sprite != null) return sprite;
+        // A white box with corners of the radius in pixels, nine-sliced at it, its edge smoothed over one pixel; drawn once per radius.
+        public static Sprite Rounded(int radius) {
+            if (rounded.TryGetValue(radius, out var sprite) && sprite != null) return sprite;
 
             var size   = radius * 2 + 2;
             var half   = size / 2f;
@@ -281,8 +330,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 for (var x = 0; x < size; x++) {
                     var dx    = Mathf.Max(Mathf.Abs(x + .5f - half) - (half - radius), 0);
                     var dy    = Mathf.Max(Mathf.Abs(y + .5f - half) - (half - radius), 0);
-                    var square = tab && (x + .5f < half || y + .5f > half);
-                    var alpha = square ? 1f : Mathf.Clamp01(radius + .5f - Mathf.Sqrt(dx * dx + dy * dy));
+                    var alpha = Mathf.Clamp01(radius + .5f - Mathf.Sqrt(dx * dx + dy * dy));
                     pixels[y * size + x] = new Color32(255, 255, 255, (byte) Mathf.RoundToInt(alpha * 255));
                 }
             }
@@ -292,7 +340,36 @@ namespace RiseOn.Ads.Platforms.Editor {
             texture.Apply();
             sprite           = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, Vector4.one * radius);
             sprite.hideFlags = HideFlags.HideAndDontSave;
-            rounded[key]     = sprite;
+            rounded[radius]  = sprite;
+            return sprite;
+        }
+
+        // A white ring of the width in pixels along the edge of a box with corners of the radius, nine-sliced at it, its edges smoothed over one pixel;
+        // drawn once per radius and width.
+        public static Sprite RoundedRing(int radius, int width) {
+            var key = (radius, width);
+            if (rings.TryGetValue(key, out var sprite) && sprite != null) return sprite;
+
+            var size   = radius * 2 + 2;
+            var half   = size / 2f;
+            var pixels = new Color32[size * size];
+            for (var y = 0; y < size; y++) {
+                for (var x = 0; x < size; x++) {
+                    var dx    = Mathf.Max(Mathf.Abs(x + .5f - half) - (half - radius), 0);
+                    var dy    = Mathf.Max(Mathf.Abs(y + .5f - half) - (half - radius), 0);
+                    // How far in from the edge, across the corner's curve or straight in along a side.
+                    var inside = dx > 0 && dy > 0 ? radius - Mathf.Sqrt(dx * dx + dy * dy) : radius - Mathf.Max(dx, dy);
+                    var alpha  = Mathf.Clamp01(inside + .5f) * Mathf.Clamp01(width + .5f - inside);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte) Mathf.RoundToInt(alpha * 255));
+                }
+            }
+
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            sprite           = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, Vector4.one * radius);
+            sprite.hideFlags = HideFlags.HideAndDontSave;
+            rings[key]       = sprite;
             return sprite;
         }
 

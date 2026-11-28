@@ -87,23 +87,25 @@ final class RectAdViewFactory {
     private static final int MEDIA_LEFT_TEXT_WIDTH_COMPACT_DP = 80;
     private static final int MEDIA_LEFT_TEXT_WIDTH_REGULAR_DP = 96;
     private static final int MEDIA_LEFT_TEXT_WIDTH_ROOMY_DP = 120;
-    // The floor for an icon standing in for the media: anything under this
-    // reads as decoration, not as an asset worth the space it was given.
-    private static final int MIN_FILLER_ICON_DP = 24;
-    private static final float OPTIONAL_TEXT_MIN_SP = 10f;
+    // The floor for the icon standing in for the picture: a list's avatar.
+    // Anything under it reads as decoration, not as the picture's stand-in.
+    private static final int ICON_MEDIA_FLOOR_DP = 48;
+    // Lines enough for any body: AdMob caps it at 90 characters.
+    private static final int WHOLE_BODY_MAX_LINES = 8;
+    // The smallest each text is ever set at, whatever the scale: Material's
+    // smallest label is 11sp, and the headline stays a step above the lines
+    // under it, so the order of the texts never turns over. A candidate that
+    // needs less does not fit.
+    static final float HEADLINE_MIN_SP = 12f;
+    static final float SECONDARY_MIN_SP = 11f;
     private static final float BADGE_SHORT_SIDE_RATIO = 0.10f;
     private static final float ATTRIBUTION_ASPECT_RATIO = 4f / 3f;
-    // An icon's corners, as a launcher rounds them.
-    private static final float ICON_CORNER_RATIO = 0.22f;
     private static final String CTA_TEXT_COLOR = "#FFFFFFFF";
     private static final String CTA_RIPPLE_COLOR = "#55FFFFFF";
     // Opaque enough that text over any picture stays readable - the same
     // warrant the badges carry for sitting on the media. Painted as one veil
     // over the whole cell, never as a band that stops short of an edge.
     private static final String SCRIM_BACKGROUND_COLOR = "#B3000000";
-    // The dimming over the ambient backdrop - dark enough that the fitted
-    // creative in front stays the one that reads as the picture.
-    private static final int AMBIENT_DIM_COLOR = 0x8C000000;
     // The least line width worth giving a headline next to an icon. Below
     // it even a marquee reads as a sliver, so the icon leaves the line and
     // the text takes the full width instead.
@@ -162,6 +164,10 @@ final class RectAdViewFactory {
             // Converges in a pass: without the tolerance every resize would set
             // a size that triggers another resize.
             if (Math.abs(getTextSize() - target) < TEXT_SIZE_EPSILON_PX) return;
+            // A label wrapped onto more lines makes the button taller by
+            // itself; growing it from that height would feed on itself until
+            // the button outgrew the cell.
+            if (target > getTextSize() && getLineCount() > 1) return;
 
             setTextSize(TypedValue.COMPLEX_UNIT_PX, target);
         }
@@ -187,6 +193,11 @@ final class RectAdViewFactory {
         // AdChoices reserve stand on its top corners, as on the full-screen
         // faces, not on the cell's. Null: they stand on the cell's.
         FrameLayout badgeHost;
+        // The picture's row on a side template whose button stands in a row
+        // of its own below it: the blurred copy stops at this row's foot, so
+        // the button does not stand half on the copy, half on the theme.
+        // Null: the copy runs down the cell's whole side.
+        View backdropFoot;
         // Where the badge stands when the scrim's first row reached its
         // corner: beside the icon, over the name. Negative: in its corner.
         int attributionLeft = -1;
@@ -200,6 +211,7 @@ final class RectAdViewFactory {
         int tier;
         boolean showMedia;
         boolean renderVideo;
+        boolean iconMedia;
         View root;
         AssetViews views;
     }
@@ -228,6 +240,7 @@ final class RectAdViewFactory {
     // template but the scrim one, where the background picture is meant
     // to run under the curve and only the block in front stands back.
     private final int cornerInsetPx;
+    private final int roundCornerPx;
 
     RectAdViewFactory(
             Activity activity
@@ -240,6 +253,14 @@ final class RectAdViewFactory {
         this.density = density;
         this.slotShortSidePx = Math.max(1, slotShortSidePx);
         this.cornerInsetPx = CornerInsetForRadius(roundCornerPx);
+        this.roundCornerPx = Math.max(0, roundCornerPx);
+    }
+
+    // How much further than the corner clearance the video column stands in
+    // from the cell's left edge: it runs the cell's full height, so only a
+    // whole radius keeps the rounding off every frame of the video.
+    int VideoColumnCornerOffsetPx() {
+        return Math.max(0, roundCornerPx - cornerInsetPx);
     }
 
     static int CornerInsetForRadius(int roundCornerPx) {
@@ -254,6 +275,7 @@ final class RectAdViewFactory {
         probe.tier = plan.tier;
         probe.showMedia = plan.showMedia;
         probe.renderVideo = plan.renderVideo;
+        probe.iconMedia = plan.iconMedia;
         probe.views = new AssetViews();
         View content = BuildContent(plan, true, probe.views, null);
         FrameLayout root = new FrameLayout(activity);
@@ -313,7 +335,7 @@ final class RectAdViewFactory {
                   , BodyMaxLines(plan));
         }
         if (views.advertiser != null) {
-            views.advertiser.setTextSize(OptionalSp(plan));
+            views.advertiser.setTextSize(AdvertiserSp(plan));
             ApplyTextMode(
                     plan.marqueeSecondary
                   , views.advertiser
@@ -321,6 +343,12 @@ final class RectAdViewFactory {
         }
         if (views.rating != null) {
             views.rating.setTextSize(OptionalSp(plan));
+        }
+        // Back to the label its own height gives: an earlier layout of the
+        // cached tree may have stretched it.
+        if (views.callToAction instanceof CallToActionButton) {
+            ((CallToActionButton) views.callToAction).ApplyLabelSize(
+                    views.callToAction.getMinHeight());
         }
     }
 
@@ -335,6 +363,9 @@ final class RectAdViewFactory {
             // takes the click off its own NativeAdView.
             AssetViews views = new AssetViews();
             View content = BuildContent(plan, false, views, mainImage);
+            if (plan.showMedia && views.media != null) {
+                PaintMediaBackdrop(content, views.media, views.backdropFoot, plan);
+            }
             FrameLayout.LayoutParams contentParams =
                     new FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT
@@ -342,7 +373,12 @@ final class RectAdViewFactory {
             InsetSdkOverlay(nativeAdView, contentParams);
             nativeAdView.addView(content, contentParams);
             if (views.badgeHost != null) {
-                FollowMediaWithSdkMark(nativeAdView, content, views.badgeHost);
+                FollowMediaWithSdkMark(
+                        nativeAdView
+                      , content
+                      , views.badgeHost instanceof IconMediaView
+                                ? ((IconMediaView) views.badgeHost).icon
+                                : views.badgeHost);
             }
 
             if (views.headline != null) {
@@ -359,7 +395,7 @@ final class RectAdViewFactory {
             if (views.rating != null) {
                 nativeAdView.setStarRatingView(views.rating);
             }
-            if (plan.showMedia && views.media != null) {
+            if (plan.showMedia && !plan.iconMedia && views.media != null) {
                 // The primary asset must always be registered through
                 // MediaView. Registering it with setImageView() makes AdMob
                 // reject every request for this unit with error code 3
@@ -377,6 +413,57 @@ final class RectAdViewFactory {
         } finally {
             if (!completed) nativeAdView.destroy();
         }
+    }
+
+    // The creative's blurred copy behind the picture, run out from it to the
+    // cell's edges on the picture's side - across the top over a top band,
+    // down the side beside a side column, the whole cell under a background
+    // picture - so the cell's rounding cuts the copy and not the creative.
+    // Behind the icon standing in for the picture, the icon's copy. A side
+    // column's copy stops at the foot of its row when one is given. The copy
+    // is centred on the picture as drawn.
+    private void PaintMediaBackdrop(
+            View root
+          , View media
+          , View foot
+          , RectAdLayoutEngine.LayoutPlan plan) {
+        int template = plan.template;
+        CreativeBackdrop copy = plan.iconMedia
+                ? new CreativeBackdrop(activity, nativeAd.getIcon().getDrawable())
+                : new CreativeBackdrop(activity, nativeAd);
+        root.setBackground(copy);
+        root.addOnLayoutChangeListener(
+                (view, left, top, right, bottom
+                      , oldLeft, oldTop, oldRight, oldBottom) -> {
+                    Rect picture = BoundsIn(view, media);
+                    int width = right - left;
+                    int height = bottom - top;
+                    Rect footRow = BoundsIn(view, foot);
+                    int sideBottom = footRow != null ? footRow.bottom : height;
+                    Rect drawn = BoundsIn(
+                            view
+                          , media instanceof IconMediaView
+                                    ? ((IconMediaView) media).icon
+                                    : media);
+                    if (drawn != null) {
+                        copy.SetCreative(
+                                drawn.left, drawn.top, drawn.right, drawn.bottom);
+                    }
+                    if (picture == null) {
+                        copy.SetBand(0, 0, 0, 0);
+                    } else if (template
+                            == RectAdLayoutEngine.TEMPLATE_MEDIA_TOP) {
+                        copy.SetBand(0, 0, width, picture.bottom);
+                    } else if (template
+                            == RectAdLayoutEngine.TEMPLATE_MEDIA_LEFT) {
+                        copy.SetBand(0, 0, picture.right, sideBottom);
+                    } else if (template
+                            == RectAdLayoutEngine.TEMPLATE_MEDIA_RIGHT) {
+                        copy.SetBand(picture.left, 0, width, sideBottom);
+                    } else {
+                        copy.SetBand(0, 0, width, height);
+                    }
+                });
     }
 
     // The AdChoices mark on screen is the SDK's, not ours. NativeAdView
@@ -598,9 +685,20 @@ final class RectAdViewFactory {
         return null;
     }
 
-    int MinimumWidth(int tier) {
+    int MinimumWidth(int tier, int mediaFloorPx) {
         int horizontalPadding = PaddingForTier(tier) * 2;
-        return MediaPolicyFloorPx() + horizontalPadding;
+        return mediaFloorPx + horizontalPadding;
+    }
+
+    // The least the media slot may measure on either side: a picture the
+    // policy's floor, the icon standing in for one a list's avatar - and
+    // nothing as the scrim's background, where the text in front carries
+    // the ad and the icon its own cell.
+    int MediaFloorPx(boolean iconMedia, int template) {
+        if (!iconMedia) return MediaPolicyFloorPx();
+        return template == RectAdLayoutEngine.TEMPLATE_MEDIA_BACKGROUND
+                ? 0
+                : Dp(ICON_MEDIA_FLOOR_DP);
     }
 
     // The smallest a registered MediaView may end up on either side:
@@ -687,6 +785,7 @@ final class RectAdViewFactory {
             } else {
                 minimumDp = VIDEO_RAIL_MIN_WIDTH_COMPACT_DP;
             }
+            return Dp(minimumDp) + VideoColumnCornerOffsetPx();
         } else if (plan.tier
                 == RectAdLayoutEngine.TIER_ROOMY) {
             minimumDp = MEDIA_LEFT_TEXT_WIDTH_ROOMY_DP;
@@ -718,7 +817,7 @@ final class RectAdViewFactory {
         outer.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         // The corner clearance, spent here once for everything the column
         // holds - media band, side rail, texts, button. The scrim template
-        // spends none here: its ambient backdrop runs under the curve, the
+        // spends none here: the creative's blurred copy runs under the curve, the
         // picture over it and the block in front each keep the clearance on
         // their own.
         boolean mediaIsBackground = plan.template
@@ -733,30 +832,10 @@ final class RectAdViewFactory {
                   , views
                   , probe
                   , mainImage);
-            // The ambient backdrop lives BESIDE the MediaView, never inside
-            // it - the SDK owns the MediaView's children and they do not
-            // survive binding. The media ground is transparent on this
-            // template so the backdrop shows through what the fitted
-            // picture leaves.
-            if (mainImage != null) {
-                Drawable ambientDrawable =
-                        mainImage.getConstantState() != null
-                                ? mainImage.getConstantState()
-                                        .newDrawable().mutate()
-                                : mainImage;
-                ImageView ambientBackdrop = new ImageView(activity);
-                ambientBackdrop.setScaleType(
-                        ImageView.ScaleType.CENTER_CROP);
-                ambientBackdrop.setImageDrawable(ambientDrawable);
-                ambientBackdrop.setColorFilter(
-                        AMBIENT_DIM_COLOR
-                      , android.graphics.PorterDuff.Mode.SRC_ATOP);
-                root.addView(
-                        ambientBackdrop
-                      , new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                          , ViewGroup.LayoutParams.MATCH_PARENT));
-            }
+            // Its ground is the creative's blurred copy, which the root
+            // paints over the whole cell (BuildNativeAdView): beside the
+            // MediaView, never inside it - the SDK owns the MediaView's
+            // children and they do not survive binding.
             // The picture itself stands clear of the curve, so its corners
             // touch it and not a pixel of the creative is cut: the native
             // policy lets a picture lose only width.
@@ -871,55 +950,6 @@ final class RectAdViewFactory {
             return FinishContentRoot(root, outer, views, plan);
         }
 
-        if (plan.template
-                == RectAdLayoutEngine.TEMPLATE_COMPACT_ROW) {
-            LinearLayout row = new LinearLayout(activity);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            views.insetContent = row;
-            views.insetContentAvoidsBadges = true;
-            if (plan.showIcon) AddIcon(row, views, plan.tier, gap, probe);
-
-            LinearLayout texts = BuildTextStack(views, plan);
-            row.addView(
-                    texts
-                  , new LinearLayout.LayoutParams(
-                        0
-                      , ViewGroup.LayoutParams.WRAP_CONTENT
-                      , 1f));
-            AddCallToAction(row, views, plan, gap, false);
-            // One row of assets in a tall slot looked broken glued to the top
-            // edge with the rest of the slot blank under it. Its natural height
-            // is unchanged, so this moves where the row sits without touching
-            // what the engine measures when it scores the plan.
-            outer.setGravity(
-                    Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL);
-            outer.addView(
-                    row
-                  , new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                      , ViewGroup.LayoutParams.WRAP_CONTENT));
-            return FinishContentRoot(root, outer, views, plan);
-        }
-
-        if (plan.template
-                == RectAdLayoutEngine.TEMPLATE_COMPACT_COLUMN) {
-            LinearLayout content = BuildHeadlineAndActionStack(
-                    views
-                  , plan
-                  , probe);
-            views.insetContent = content;
-            // BuildHeadlineAndActionStack decides the badge reserve: it knows
-            // whether the top band holds the icon or the headline.
-            outer.addView(
-                    content
-                  , new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                      , 0
-                      , 1f));
-            return FinishContentRoot(root, outer, views, plan);
-        }
-
         View mediaView = CreateMediaView(
                 plan
               , views
@@ -947,9 +977,7 @@ final class RectAdViewFactory {
             mediaLayoutParams.setMarginEnd(gap);
             row.addView(FrameBadgesOnMedia(mediaView, views), mediaLayoutParams);
 
-            int leftover = SideLayoutLeftoverHeight(plan);
-            boolean callToActionBelow =
-                    leftover >= CallToActionHeightPx(plan) + gap;
+            boolean callToActionBelow = plan.callToActionBelow;
             LinearLayout content = BuildIdentityAndText(
                     views
                   , plan
@@ -970,6 +998,7 @@ final class RectAdViewFactory {
                       , ViewGroup.LayoutParams.WRAP_CONTENT));
             if (callToActionBelow) {
                 AddCallToAction(outer, views, plan, gap, true);
+                views.backdropFoot = row;
             }
             return FinishContentRoot(root, outer, views, plan);
         }
@@ -980,9 +1009,7 @@ final class RectAdViewFactory {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
 
-            int leftover = SideLayoutLeftoverHeight(plan);
-            boolean callToActionBelow =
-                    leftover >= CallToActionHeightPx(plan) + gap;
+            boolean callToActionBelow = plan.callToActionBelow;
             LinearLayout content = BuildIdentityAndText(
                     views
                   , plan
@@ -1010,6 +1037,7 @@ final class RectAdViewFactory {
                       , ViewGroup.LayoutParams.WRAP_CONTENT));
             if (callToActionBelow) {
                 AddCallToAction(outer, views, plan, gap, true);
+                views.backdropFoot = row;
             }
             return FinishContentRoot(root, outer, views, plan);
         }
@@ -1028,6 +1056,16 @@ final class RectAdViewFactory {
                       , 1f);
         mediaLayoutParams.gravity = Gravity.CENTER_HORIZONTAL;
         mediaLayoutParams.bottomMargin = gap;
+        if (mediaView instanceof IconMediaView) {
+            // The band runs out through the column's edge clearance on
+            // three sides: the icon takes what of it its corners leave clear
+            // of the curve (IconMediaView).
+            mediaLayoutParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            mediaLayoutParams.leftMargin = -outer.getPaddingLeft();
+            mediaLayoutParams.rightMargin = -outer.getPaddingRight();
+            mediaLayoutParams.topMargin = -outer.getPaddingTop();
+            outer.setClipToPadding(false);
+        }
         outer.addView(mediaView, mediaLayoutParams);
 
         LinearLayout content = BuildHeadlineAndActionStack(
@@ -1049,10 +1087,9 @@ final class RectAdViewFactory {
           , LinearLayout outer
           , AssetViews views
           , RectAdLayoutEngine.LayoutPlan plan) {
+        KeepIconMediaOffCurve(root, views);
         boolean fillsAvailableHeight =
                 plan.template
-                        == RectAdLayoutEngine.TEMPLATE_COMPACT_COLUMN
-                || plan.template
                         == RectAdLayoutEngine.TEMPLATE_MEDIA_TOP
                 || plan.template
                         == RectAdLayoutEngine
@@ -1216,6 +1253,9 @@ final class RectAdViewFactory {
     // AdChoices reserve join (AddBadgeOverlays) so they keep its corners
     // wherever the row places it.
     private View FrameBadgesOnMedia(View mediaView, AssetViews views) {
+        // The icon's slot places the marks on the icon itself.
+        if (mediaView instanceof IconMediaView) return mediaView;
+
         FrameLayout frame = new FrameLayout(activity);
         frame.addView(
                 mediaView
@@ -1263,12 +1303,15 @@ final class RectAdViewFactory {
         if (plan.template
                     == RectAdLayoutEngine.TEMPLATE_MEDIA_LEFT
                 && plan.renderVideo) {
+            // The rail runs the cell's height, out through the column's
+            // clearance, so the clearance comes back here, above and below.
+            // The badges stand on the video's corners, not over the rail.
             int edgePadding = Dp(VIDEO_RAIL_EDGE_PADDING_DP);
             views.insetContent.setPadding(
                     edgePadding
-                  , BadgeHeightPx(plan) + GapForTier(plan.tier)
+                  , cornerInsetPx + edgePadding
                   , edgePadding
-                  , edgePadding);
+                  , cornerInsetPx + edgePadding);
             return;
         }
 
@@ -1363,9 +1406,6 @@ final class RectAdViewFactory {
                     ? views.attributionTop
                     : edgeInset;
             views.attribution.setLayoutParams(attributionParams);
-            AdTheme.ShapeBadge(
-                    views.attribution
-                  , views.attributionTop < 0 && edgeInset == 0);
         }
         if (views.adChoicesReserve != null) {
             int markSize = Dp(AD_CHOICES_MARK_DP);
@@ -1407,6 +1447,13 @@ final class RectAdViewFactory {
               , Math.min(Dp(ATTRIBUTION_WIDTH_DP), maximumWidth));
     }
 
+    // The video's column and the rail beside it: the icon and the headline
+    // at the rail's top, the button at its foot. The column runs the cell's
+    // whole height, so a cell of video's 120dp floor still hosts one, and
+    // stands a whole corner radius in from the left edge, where the rounding
+    // reaches no frame of the video; the creative's blurred copy behind it
+    // fills the curve (CreativeBackdrop). The rail keeps the clearance; the
+    // badge and the AdChoices mark stand on the video's top corners.
     private void BuildVideoMediaLeftContent(
             LinearLayout outer
           , View mediaView
@@ -1416,54 +1463,34 @@ final class RectAdViewFactory {
         int gap = GapForTier(plan.tier);
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.TOP);
+        row.setGravity(Gravity.CENTER_VERTICAL);
 
         LinearLayout.LayoutParams mediaLayoutParams =
                 new LinearLayout.LayoutParams(
                         plan.mediaWidth
                       , plan.mediaHeight);
+        mediaLayoutParams.setMarginStart(VideoColumnCornerOffsetPx());
         mediaLayoutParams.setMarginEnd(gap);
-        row.addView(mediaView, mediaLayoutParams);
+        row.addView(FrameBadgesOnMedia(mediaView, views), mediaLayoutParams);
 
         LinearLayout rail = BuildVideoSideRail(views, plan, probe);
         views.videoRail = rail;
         views.insetContent = rail;
-        views.insetContentAvoidsBadges = true;
+        views.insetContentAvoidsBadges = false;
         row.addView(
                 rail
               , new LinearLayout.LayoutParams(
                     0
                   , plan.mediaHeight
                   , 1f));
-        outer.addView(
-                row
-              , new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                  , ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        views.headline = CreateText(
-                nativeAd.getHeadline()
-              , HeadlineSp(plan)
-              , true
-              , NO_POLICY_TEXT_LIMIT_UNITS);
-        // One line by design, so it marquees rather than ellipsizing: the
-        // headline is either whole or on a line that scrolls, never cut.
-        ApplyTextMode(false, views.headline, 1);
-        views.headline.setIncludeFontPadding(false);
-        views.headline.setGravity(Gravity.CENTER_VERTICAL);
-        views.headline.setMinWidth(0);
-        views.headline.setMinimumWidth(0);
-        views.headline.setPadding(
-                Dp(VIDEO_HEADLINE_HORIZONTAL_PADDING_DP)
-              , Dp(VIDEO_HEADLINE_VERTICAL_PADDING_DP)
-              , Dp(VIDEO_HEADLINE_HORIZONTAL_PADDING_DP)
-              , Dp(VIDEO_HEADLINE_VERTICAL_PADDING_DP));
-        LinearLayout.LayoutParams headlineParams =
+        // Out through the column's clearance at the top and the foot.
+        LinearLayout.LayoutParams rowParams =
                 new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT
                       , ViewGroup.LayoutParams.WRAP_CONTENT);
-        headlineParams.topMargin = gap;
-        outer.addView(views.headline, headlineParams);
+        rowParams.topMargin = -cornerInsetPx;
+        rowParams.bottomMargin = -cornerInsetPx;
+        outer.addView(row, rowParams);
     }
 
     private LinearLayout BuildVideoSideRail(
@@ -1475,22 +1502,45 @@ final class RectAdViewFactory {
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        LinearLayout iconRow = new LinearLayout(activity);
-        iconRow.setOrientation(LinearLayout.HORIZONTAL);
-        iconRow.setGravity(Gravity.CENTER);
+        LinearLayout identityRow = new LinearLayout(activity);
+        identityRow.setOrientation(LinearLayout.HORIZONTAL);
+        identityRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         AddSizedIcon(
-                iconRow
+                identityRow
               , views
               , VideoRailIconSizeForTier(plan.tier)
-              , 0
+              , gap
               , probe);
-        if (views.icon != null) {
-            rail.addView(
-                    iconRow
-                  , new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                      , ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
+
+        views.headline = CreateText(
+                nativeAd.getHeadline()
+              , HeadlineSp(plan)
+              , true
+              , NO_POLICY_TEXT_LIMIT_UNITS);
+        // One line by design, so it marquees rather than ellipsizing: the
+        // headline is either whole or on a line that scrolls, never cut. A
+        // marquee only moves a value longer than its line.
+        ApplyTextMode(true, views.headline, 1);
+        views.headline.setIncludeFontPadding(false);
+        views.headline.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        views.headline.setMinWidth(0);
+        views.headline.setMinimumWidth(0);
+        views.headline.setPadding(
+                0
+              , Dp(VIDEO_HEADLINE_VERTICAL_PADDING_DP)
+              , Dp(VIDEO_HEADLINE_HORIZONTAL_PADDING_DP)
+              , Dp(VIDEO_HEADLINE_VERTICAL_PADDING_DP));
+        identityRow.addView(
+                views.headline
+              , new LinearLayout.LayoutParams(
+                    0
+                  , ViewGroup.LayoutParams.WRAP_CONTENT
+                  , 1f));
+        rail.addView(
+                identityRow
+              , new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                  , ViewGroup.LayoutParams.WRAP_CONTENT));
 
         View spacer = new View(activity);
         rail.addView(
@@ -1602,14 +1652,8 @@ final class RectAdViewFactory {
         return content;
     }
 
-    // The band the media leaves unused below a side layout. Anything that
-    // fits there is better off spanning the panel than squeezed into the
-    // column beside the picture.
-    private int SideLayoutLeftoverHeight(
-            RectAdLayoutEngine.LayoutPlan plan) {
-        return Math.max(0, plan.height - plan.mediaHeight);
-    }
-
+    // Under the picture on top: the text centred in the band the picture
+    // leaves, the button at the foot with the icon beside it.
     private LinearLayout BuildHeadlineAndActionStack(
             AssetViews views
           , RectAdLayoutEngine.LayoutPlan plan
@@ -1619,41 +1663,12 @@ final class RectAdViewFactory {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.TOP);
 
-        View filler = CreateIconFiller(views, plan);
-        // Standing in for the picture, the icon takes the picture's place at the
-        // top so a creative with no media reads the same way round as one with
-        // it. With nothing to put there the same weighted slot goes below the
-        // text instead, where it is just the gap above the button.
-        boolean fillerCarriesIcon = views.icon != null;
-        // A badge may sit over the icon, never over text. So when the icon
-        // holds the top band the badge reserve is dropped and the band starts
-        // at the slot edge, the same way a media layout starts with its
-        // picture. The band's base height keeps it at least badge-tall, so the
-        // headline below it never rises under the badges however tight the
-        // slot gets - and a slot too tight even for that rejects the candidate
-        // instead of showing a sliver of icon.
-        views.insetContentAvoidsBadges = !fillerCarriesIcon;
-        LinearLayout.LayoutParams fillerParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                      , fillerCarriesIcon ? BadgeHeightPx(plan) : 0
-                      , 1f);
-        if (fillerCarriesIcon) {
-            fillerParams.bottomMargin = gap;
-            content.addView(filler, fillerParams);
-        }
-
-        // With an icon standing in for the picture the text follows it, the way
-        // it follows media. With neither, the text is all there is above the
-        // button, so it takes the whole remaining band and centers itself in it
-        // rather than clinging to the top edge with the space left underneath.
-        LinearLayout textParent = content;
-        if (!fillerCarriesIcon) {
-            textParent = new LinearLayout(activity);
-            textParent.setOrientation(LinearLayout.VERTICAL);
-            textParent.setGravity(Gravity.CENTER_VERTICAL);
-        }
-
+        // The text takes the whole band above the button and centres itself
+        // in it rather than clinging to the top edge with the space left
+        // underneath.
+        LinearLayout textParent = new LinearLayout(activity);
+        textParent.setOrientation(LinearLayout.VERTICAL);
+        textParent.setGravity(Gravity.CENTER_VERTICAL);
         views.headline = CreateText(
                 nativeAd.getHeadline()
               , HeadlineSp(plan)
@@ -1669,10 +1684,12 @@ final class RectAdViewFactory {
                     ViewGroup.LayoutParams.MATCH_PARENT
                   , ViewGroup.LayoutParams.WRAP_CONTENT));
         AddBodyAndOptional(textParent, views, plan);
-
-        if (!fillerCarriesIcon) {
-            content.addView(textParent, fillerParams);
-        }
+        content.addView(
+                textParent
+              , new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                  , 0
+                  , 1f));
 
         LinearLayout actionRow = new LinearLayout(activity);
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1723,31 +1740,7 @@ final class RectAdViewFactory {
                       , ViewGroup.LayoutParams.WRAP_CONTENT);
         actionRowParams.topMargin = gap;
         content.addView(actionRow, actionRowParams);
-        // The filler icon occupies the picture's band above the text, so
-        // the text centers under it exactly as it does beside a side media.
-        if (fillerCarriesIcon) CentreBlockUnderIcon(views);
         return content;
-    }
-
-    private LinearLayout BuildTextStack(
-            AssetViews views
-          , RectAdLayoutEngine.LayoutPlan plan) {
-        LinearLayout texts = new LinearLayout(activity);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        texts.setGravity(Gravity.CENTER_VERTICAL);
-
-        views.headline = CreateText(
-                nativeAd.getHeadline()
-              , HeadlineSp(plan)
-              , true
-              , NO_POLICY_TEXT_LIMIT_UNITS);
-        ApplyTextMode(
-                plan.marqueeHeadline
-              , views.headline
-              , HeadlineMaxLines(plan));
-        texts.addView(views.headline, WrapContentParams());
-        AddBodyAndOptional(texts, views, plan);
-        return texts;
     }
 
     private void AddBodyAndOptional(
@@ -1773,7 +1766,7 @@ final class RectAdViewFactory {
         if (plan.showAdvertiser) {
             views.advertiser = CreateText(
                     nativeAd.getAdvertiser()
-                  , OptionalSp(plan)
+                  , AdvertiserSp(plan)
                   , false
                   , NO_POLICY_TEXT_LIMIT_UNITS);
             views.advertiser.setTextColor(SecondaryTextColor());
@@ -1814,73 +1807,6 @@ final class RectAdViewFactory {
               , ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
-    // A media-free layout leaves a hole where the picture would have been, and
-    // the icon is the one image asset such a creative still carries. Let it take
-    // that space instead of sitting tiny next to the button; the slot is weighted
-    // so it only ever absorbs room that was going to be empty anyway.
-    private View CreateIconFiller(
-            AssetViews views
-          , RectAdLayoutEngine.LayoutPlan plan) {
-        if (plan.showMedia
-                || !plan.showIcon
-                || !HasRenderableIcon()) {
-            return new View(activity);
-        }
-
-        FrameLayout holder = new IconFillerHolder(
-                activity
-              , Dp(MIN_FILLER_ICON_DP));
-        views.icon = new ImageView(activity);
-        views.icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        views.icon.setAdjustViewBounds(false);
-        views.icon.setImageDrawable(nativeAd.getIcon().getDrawable());
-        holder.addView(
-                views.icon
-              , new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                  , ViewGroup.LayoutParams.MATCH_PARENT));
-        return holder;
-    }
-
-    // The filler absorbs leftover height, so what it asks for is only the
-    // smallest icon worth showing; the weighted slot then stretches it over
-    // whatever the fitted text left free. Without this an unconstrained
-    // measure asks the ImageView instead, gets the icon bitmap's intrinsic
-    // size - routinely taller than the whole slot - and every icon variant
-    // is rejected as not fitting, which is exactly a slot full of blank
-    // space with no icon in it.
-    private static final class IconFillerHolder extends FrameLayout {
-        private final int reservedHeightPx;
-
-        IconFillerHolder(Context context, int reservedHeightPx) {
-            super(context);
-            this.reservedHeightPx = reservedHeightPx;
-        }
-
-        @Override
-        protected void onMeasure(
-                int widthMeasureSpec
-              , int heightMeasureSpec) {
-            int heightMode = MeasureSpec.getMode(heightMeasureSpec);
-            if (heightMode == MeasureSpec.EXACTLY) {
-                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-                return;
-            }
-
-            int height = reservedHeightPx;
-            if (heightMode == MeasureSpec.AT_MOST) {
-                height = Math.min(
-                        height
-                      , MeasureSpec.getSize(heightMeasureSpec));
-            }
-            super.onMeasure(
-                    widthMeasureSpec
-                  , MeasureSpec.makeMeasureSpec(
-                        height
-                      , MeasureSpec.EXACTLY));
-        }
-    }
-
     private void AddIcon(
             LinearLayout parent
           , AssetViews views
@@ -1908,24 +1834,8 @@ final class RectAdViewFactory {
         views.icon = new ImageView(activity);
         views.icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         views.icon.setImageDrawable(iconAsset.getDrawable());
-        // A white tile under it, as the overlay's icon has: a transparent
-        // ground loses an icon's dark marks on a dark surface.
-        views.icon.setBackgroundColor(android.graphics.Color.WHITE);
         // The radius follows whatever size the plan settles on.
-        views.icon.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, android.graphics.Outline outline) {
-                int width = view.getWidth();
-                int height = view.getHeight();
-                outline.setRoundRect(
-                        0
-                      , 0
-                      , width
-                      , height
-                      , Math.min(width, height) * ICON_CORNER_RATIO);
-            }
-        });
-        views.icon.setClipToOutline(true);
+        AdTheme.ShapeIcon(views.icon);
         views.icon.setMinimumWidth(size);
         views.icon.setMinimumHeight(size);
 
@@ -2012,19 +1922,16 @@ final class RectAdViewFactory {
           , AssetViews views
           , boolean probe
           , Drawable mainImage) {
+        if (plan.iconMedia) return CreateIconMedia(plan, views);
+
         // The primary asset is always registered as a MediaView. Registering an
         // ImageView through setImageView() is what makes AdMob stop filling the
         // unit, not drawing the pixels with an ImageView.
         MediaView mediaView = new MediaView(activity);
-        boolean backgroundTemplate = plan.template
-                == RectAdLayoutEngine.TEMPLATE_MEDIA_BACKGROUND;
-        // The picture is always shown whole. A band media sits on a
-        // deliberately black ground - when a creative reports one ratio but
-        // renders less inside it, the black exposes the shortfall. The
-        // background template is transparent instead: its ground is the
-        // ambient backdrop standing behind the MediaView.
-        mediaView.setBackgroundColor(
-                backgroundTemplate ? Color.TRANSPARENT : Color.BLACK);
+        // The picture is always shown whole, on a see-through ground: what
+        // the fitted picture leaves shows the creative's blurred copy behind
+        // it (CreativeBackdrop).
+        mediaView.setBackgroundColor(Color.TRANSPARENT);
         mediaView.setImageScaleType(ImageView.ScaleType.FIT_CENTER);
         views.media = mediaView;
         views.mediaSlot = mediaView;
@@ -2057,6 +1964,29 @@ final class RectAdViewFactory {
                     ViewGroup.LayoutParams.MATCH_PARENT
                   , ViewGroup.LayoutParams.MATCH_PARENT));
         return mediaView;
+    }
+
+    // No MediaView: the slot is the icon's. On a plan without the icon's own
+    // cell this is the icon, and registered as it. The marks sit on the
+    // icon's corners, on every template.
+    private View CreateIconMedia(
+            RectAdLayoutEngine.LayoutPlan plan
+          , AssetViews views) {
+        IconMediaView slot =
+                new IconMediaView(activity, nativeAd.getIcon().getDrawable());
+        if (!plan.showIcon) views.icon = slot.icon;
+        views.media = slot;
+        views.mediaSlot = slot;
+        views.badgeHost = slot;
+        return slot;
+    }
+
+    // The icon standing in for the picture keeps its corners off the cell's
+    // curve, whichever template holds it.
+    private void KeepIconMediaOffCurve(View root, AssetViews views) {
+        if (views.media instanceof IconMediaView) {
+            ((IconMediaView) views.media).Within(root, roundCornerPx);
+        }
     }
 
     // Two modes, no middle ground. Wrapped: the value is laid out in full over
@@ -2111,31 +2041,22 @@ final class RectAdViewFactory {
                     ? 2
                     : 3;
         }
-        if (plan.template
-                == RectAdLayoutEngine.TEMPLATE_COMPACT_COLUMN) {
-            return plan.tier == RectAdLayoutEngine.TIER_ROOMY
-                    ? 3
-                    : 2;
-        }
         return 2;
     }
 
+    // Beside the media and under it the body takes the lines it needs: the
+    // space bounds it through the fit ladder, and the media grows only into
+    // what the whole text leaves.
     private int BodyMaxLines(
             RectAdLayoutEngine.LayoutPlan plan) {
         if (plan.renderVideo) return 0;
         if (RectAdLayoutEngine.IsMediaSide(plan.template)) {
             if (ShouldPrioritizeMediaSize(plan)) return 1;
-            return plan.tier == RectAdLayoutEngine.TIER_ROOMY
-                    ? 3
-                    : 2;
+            return WHOLE_BODY_MAX_LINES;
         }
         if (plan.template
-                == RectAdLayoutEngine.TEMPLATE_MEDIA_TOP
-                || plan.template
-                        == RectAdLayoutEngine.TEMPLATE_COMPACT_COLUMN) {
-            return plan.tier == RectAdLayoutEngine.TIER_COMPACT
-                    ? 2
-                    : 3;
+                == RectAdLayoutEngine.TEMPLATE_MEDIA_TOP) {
+            return WHOLE_BODY_MAX_LINES;
         }
         return plan.tier == RectAdLayoutEngine.TIER_COMPACT
                 ? 1
@@ -2163,11 +2084,10 @@ final class RectAdViewFactory {
             return false;
         }
 
-        int compactThreshold = Dp(72);
-        int constrainedHeight = plan.mediaHeight + Dp(12);
-        return plan.mediaWidth <= compactThreshold
-                || plan.height <= constrainedHeight
-                || plan.tier == RectAdLayoutEngine.TIER_COMPACT;
+        // Beside the picture the column has the cell's whole height whatever
+        // the picture's size: its lines are bounded by the fit ladder, which
+        // scrolls a text only when the wrapped one does not fit.
+        return plan.tier == RectAdLayoutEngine.TIER_COMPACT;
     }
 
     private TextView CreateText(
@@ -2231,25 +2151,31 @@ final class RectAdViewFactory {
 
     float HeadlineSp(
             RectAdLayoutEngine.LayoutPlan plan) {
-        return Scaled(plan, HeadlineSpForTier(plan.tier));
+        return Math.max(
+                HEADLINE_MIN_SP
+              , Scaled(plan, HeadlineSpForTier(plan.tier)))
+                * plan.headlineNudge;
     }
 
     private float BodySp(RectAdLayoutEngine.LayoutPlan plan) {
-        return Scaled(plan, BodySpForTier(plan.tier));
+        return Math.max(
+                SECONDARY_MIN_SP
+              , Scaled(plan, BodySpForTier(plan.tier)))
+                * plan.bodyNudge;
     }
 
-    // Rating and advertiser are one short line each - they are never what
-    // makes a candidate too tall - so they do not ride the scale ladder all
-    // the way down with the texts that are. Below this floor they stop
-    // reading as information and just dirty the layout.
+    private float AdvertiserSp(RectAdLayoutEngine.LayoutPlan plan) {
+        return OptionalSp(plan) * plan.advertiserNudge;
+    }
+
     private float OptionalSp(RectAdLayoutEngine.LayoutPlan plan) {
         return Math.max(
-                OPTIONAL_TEXT_MIN_SP
+                SECONDARY_MIN_SP
               , Scaled(plan, OptionalSpForTier(plan.tier)));
     }
 
     private float HeadlineSpForTier(int tier) {
-        if (tier == RectAdLayoutEngine.TIER_COMPACT) return 12f;
+        if (tier == RectAdLayoutEngine.TIER_COMPACT) return 14f;
         if (tier == RectAdLayoutEngine.TIER_REGULAR) return 16f;
         return 17f;
     }

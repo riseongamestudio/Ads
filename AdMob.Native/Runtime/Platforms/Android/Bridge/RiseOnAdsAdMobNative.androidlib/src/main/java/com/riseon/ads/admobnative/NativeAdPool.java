@@ -10,6 +10,7 @@ import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdLoader;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MediaContent;
 import com.google.android.gms.ads.VideoOptions;
 import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.gms.ads.nativead.NativeAdOptions;
@@ -42,6 +43,14 @@ import java.util.Set;
 // consumer finding nothing for its size drops one: an ad that fits no
 // consumer, else the oldest that does not fit it.
 //
+// Ads that keep coming back fitting no consumer mean no place drawing from
+// the unit can show what it serves - a place too small for every creative on
+// this screen's density, or a unit serving video to places under the 120dp a
+// video needs. Loading on would only spend the unit's requests, so past a few
+// in a row the pool stops, logs an error and fails its consumers' load with
+// POOL_STALLED_ERROR. A place asking at a size none of its ads was tried at
+// starts it again.
+//
 // Main thread only.
 final class NativeAdPool {
     static final long ANY_SIZE = -1L;
@@ -52,6 +61,8 @@ final class NativeAdPool {
     static final long MAX_CACHED_AD_AGE_MS = 3_600_000L;
     private static final int MAX_RETRY_EXPONENT = 5;
     private static final long RETRY_BASE_DELAY_MS = 1_000L;
+    // Ads in a row that came back fitting no consumer before the pool stops.
+    private static final int STALL_AFTER_UNFIT_ADS = 5;
     private static final String TAG = "NativeAdPool";
 
     private static final Map<String, NativeAdPool> pools = new HashMap<>();
@@ -100,6 +111,12 @@ final class NativeAdPool {
     private boolean retryScheduled;
     private int noFillStreak;
     private int generation;
+    private int unfitStreak;
+    private boolean stalled;
+    private boolean videoUnfitReported;
+    // The sizes its ads had been tried at when it stopped: one asked for
+    // outside them starts it again.
+    private final Set<Long> stalledOnSizes = new HashSet<>();
 
     private NativeAdPool(
             String key
@@ -188,6 +205,7 @@ final class NativeAdPool {
     CachedAd Take(
             long sizeKey
           , Consumer consumer) {
+        ResumeForSize(sizeKey);
         RemoveExpiredAds();
         for (Iterator<CachedAd> it = cachedAds.iterator(); it.hasNext(); ) {
             CachedAd cached = it.next();
@@ -234,8 +252,61 @@ final class NativeAdPool {
         ScheduleCacheExpiry();
         if (unfitSizeKey != ANY_SIZE) {
             Log.i(TAG, "Took back an ad unfit for size " + unfitSizeKey + ": " + Describe());
+            if (FitsNoConsumer(returned)) NoteUnfitAd(returned);
         }
         main.post(this::NotifyPoolChanged);
+    }
+
+    // From a consumer that displayed an ad: the pool's ads do fit somewhere.
+    void NoteDisplayed() {
+        unfitStreak = 0;
+    }
+
+    private void NoteUnfitAd(CachedAd cached) {
+        MediaContent media = cached.ad.getMediaContent();
+        if (media != null && media.hasVideoContent() && !videoUnfitReported) {
+            videoUnfitReported = true;
+            Log.e(TAG, "Ad unit " + adUnitId + " serves video, but no place"
+                    + " drawing from it holds the 120dp MediaView a video"
+                    + " needs: set the unit's Media type to Image in AdMob,"
+                    + " or give a place that room. " + Describe());
+        }
+        if (++unfitStreak >= STALL_AFTER_UNFIT_ADS && !stalled) Stall();
+    }
+
+    private void Stall() {
+        stalled = true;
+        stalledOnSizes.clear();
+        for (CachedAd cached : cachedAds) {
+            stalledOnSizes.addAll(cached.unfitSizes);
+        }
+        main.removeCallbacks(retryRunnable);
+        retryScheduled = false;
+        String message = "Native pool stopped loading: the last "
+                + unfitStreak + " ads of ad unit " + adUnitId
+                + " fit no place drawing from it, at sizes "
+                + stalledOnSizes + ". It starts again when a place asks at"
+                + " another size. " + Describe();
+        Log.e(TAG, message);
+        NotifyLoadCompleted(
+                BaseAd.POOL_STALLED_ERROR
+              , message
+              , NO_RETRY_SCHEDULED_MS);
+    }
+
+    private void ResumeForSize(long sizeKey) {
+        if (!stalled
+                || sizeKey == ANY_SIZE
+                || stalledOnSizes.contains(sizeKey)) {
+            return;
+        }
+
+        stalled = false;
+        unfitStreak = 0;
+        stalledOnSizes.clear();
+        Log.i(TAG, "Native pool loading again for size " + sizeKey + ": "
+                + Describe());
+        StartLoad();
     }
 
     // An ad that was displayed, or that its holder is done with.
@@ -250,6 +321,8 @@ final class NativeAdPool {
     // pool, then loads when it may.
     void RequestFor(long sizeKey) {
         if (released) return;
+        ResumeForSize(sizeKey);
+        if (stalled) return;
         if (cachedAds.size() >= Capacity()) DropUnfitAd(sizeKey);
         if (StartLoad()) return;
         if (!isAdLoading && !retryScheduled && HasFreeSeat()) {
@@ -313,6 +386,7 @@ final class NativeAdPool {
 
     private boolean StartLoad() {
         if (released
+                || stalled
                 || isAdLoading
                 || retryScheduled
                 || !HasFreeSeat()
@@ -443,7 +517,7 @@ final class NativeAdPool {
 
     private void HandleRetry() {
         retryScheduled = false;
-        if (released) return;
+        if (released || stalled) return;
 
         NotifyPoolChanged();
         if (StartLoad()) return;
@@ -495,6 +569,7 @@ final class NativeAdPool {
         return "unit=" + adUnitId
                 + " muted=" + startMuted
                 + " cache " + cachedAds.size() + "/" + Capacity()
-                + " consumers=" + consumers.size();
+                + " consumers=" + consumers.size()
+                + (stalled ? " stalled" : "");
     }
 }

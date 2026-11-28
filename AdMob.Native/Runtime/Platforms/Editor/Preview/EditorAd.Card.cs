@@ -6,7 +6,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
     // BuildCard and FitCard on Android, ran_arrangeCard and ran_fitCard on
     // iOS. The interstitial over the whole screen: the picture as large as it
     // goes in the middle, the app's strip at the foot. The end card as the
-    // app's store page: the picture as a banner over its dimmed copy, then the
+    // app's store page: the picture as a banner over its blurred copy, then the
     // listing and the button at the foot. The app open ad a rounded card in
     // the middle of the dimmed game. In landscape the picture takes the left.
     // The picture yields first when the screen is short, then the body's
@@ -34,6 +34,10 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private const int   CardBodyMaxLines          = 3;
         private const int   CardHeadlineMaxLines      = 3;
         private const float IconCornerRatio           = .22f;
+        // The hairline round an icon's tile, in points, and its color.
+        private const float IconEdgeDp                = .5f;
+        private const string IconEdgeObjectName       = "Icon Edge";
+        private static readonly Color iconEdgeColor   = new(0f, 0f, 0f, .12f);
         // The preview's creative is drawn at 16:9, the shape most native
         // media arrives in.
         private const float CardMediaAspect           = 16f / 9f;
@@ -68,8 +72,9 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private int           cardHeadlineSize;
         private RectTransform cardInfo;
         private RectTransform cardFoot;
-        // The tone the end card's banner stands on, behind the card, as the
-        // device's dimmed, blurred copy of the creative (PlaceCardBadges).
+        // The device's blurred copy of the creative the end card's
+        // banner and the interstitial's stage stand on, behind the card
+        // (PlaceCardBadges).
         private RectTransform cardBackdrop;
         // The interstitial's app strip, read from the left.
         private bool          cardStrip;
@@ -111,21 +116,14 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             var shape = cardObject.GetComponent<Image>();
             if (!bleeds) Round(shape, CardCornerDp);
             shape.color = Theme.Surface;
-            if (endCard) {
-                // See-through, as the device's: the banner's backdrop stands
-                // behind it, on the surface the panel paints.
+            if (bleeds) {
+                // See-through, as the device's: the creative's backdrop
+                // stands behind it, on the surface the panel paints.
                 cardObject.GetComponent<Mask>().showMaskGraphic = false;
                 if (cardBackdrop == null) {
-                    cardBackdrop = new GameObject(
-                        CardObjectName + " Backdrop"
-                      , typeof(RectTransform)
-                      , typeof(Image)).GetComponent<RectTransform>();
-                    cardBackdrop.SetParent(panel, false);
-                    cardBackdrop.anchorMin = cardBackdrop.anchorMax = new(0f, 1f);
-                    cardBackdrop.pivot = new(0f, 1f);
-                    var backdrop = cardBackdrop.GetComponent<Image>();
-                    backdrop.color = new Color32(0x26, 0x2A, 0x33, 0xFF);
-                    backdrop.raycastTarget = false;
+                    cardBackdrop = CreateCreativeBackdrop(
+                        panel
+                      , CardObjectName + " Backdrop");
                 }
                 cardBackdrop.SetSiblingIndex(card.GetSiblingIndex());
             }
@@ -214,7 +212,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             }
             cardBodyText = CardText(cardInfo, BodyText, 14, Theme.Grey);
             cardBodyText.lineSpacing = 1.15f;
-            if (cardStrip || endCard) cardBodyText.alignment = TextAnchor.UpperLeft;
+            if (cardStrip) cardBodyText.alignment = TextAnchor.UpperLeft;
             cardBody = cardBodyText.GetComponent<LayoutElement>();
             if (bleeds && !cardLandscape) {
                 // The button at the foot of the screen.
@@ -266,18 +264,27 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
 
         private LayoutElement CardMedia(RectTransform parent) {
             var inset = Mathf.RoundToInt(CardMediaInset(Bleeds(config)));
+            EditorMediaGraphic frameCopy = null;
             if (inset > 0) {
                 // In a frame that holds it off the edges it meets
-                // (CardMediaInset).
+                // (CardMediaInset in landscape, CardCornerClearance in
+                // portrait), painted with the creative's blurred copy out to
+                // the card's rounded edges, as on the device: the rounding
+                // cuts the copy, the picture stands clear of it.
                 var frame = new GameObject(
                     "MediaFrame"
                   , typeof(RectTransform)
+                  , typeof(CanvasRenderer)
+                  , typeof(EditorMediaGraphic)
                   , typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
                 frame.SetParent(parent, false);
+                frameCopy = frame.GetComponent<EditorMediaGraphic>();
+                frameCopy.BlurredCopy = true;
+                frameCopy.raycastTarget = false;
                 var frameLayout = frame.GetComponent<HorizontalLayoutGroup>();
                 frameLayout.padding = cardLandscape
                         ? new(inset, 0, inset, inset)
-                        : new(inset, inset, inset, 0);
+                        : new(0, 0, 0, 0);
                 frameLayout.childAlignment = TextAnchor.MiddleCenter;
                 frameLayout.childControlWidth = frameLayout.childControlHeight = true;
                 frameLayout.childForceExpandWidth = frameLayout.childForceExpandHeight = false;
@@ -289,6 +296,9 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
               , 0f
               , out mediaLabel);
             media.flexibleHeight = 0f;
+            if (frameCopy != null) {
+                frameCopy.Creative = media.GetComponent<RectTransform>();
+            }
             // The card's edge frames the picture; a rim of its own would
             // draw a second one inside it.
             foreach (Transform child in media.transform) {
@@ -337,22 +347,14 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             return CreateIcon(holder.transform, size);
         }
 
-        // The end card's listing, read from the left: the icon beside the
-        // name and the advertiser, then the store's figures - the rating's
-        // stars, the price, the store - apart by hairlines. The pitch follows
-        // (CreateCard).
+        // The end card's listing, centred: the icon on a line of its own,
+        // then the name, the advertiser and the store's figures - the
+        // rating's stars, the price, the store - apart by hairlines. The pitch
+        // follows (CreateCard).
         private void EndCardListing(RectTransform info, int iconSize) {
-            info.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleLeft;
-            var row = CardRow(info, 16);
-            cardIcon = CreateIcon(row, iconSize);
-            var identity = CardColumn(row, 0, 0);
-            var identityLayout = identity.GetComponent<VerticalLayoutGroup>();
-            identityLayout.padding = new(0, 0, 0, 0);
-            identityLayout.childAlignment = TextAnchor.MiddleLeft;
-            CardIdentity(identity, true);
-            foreach (var text in identity.GetComponentsInChildren<Text>()) {
-                text.alignment = TextAnchor.UpperLeft;
-            }
+            info.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            cardIcon = CardIcon(info, iconSize);
+            CardIdentity(info, true);
 
             var figures = CardRow(info, 0);
             figures.GetComponent<HorizontalLayoutGroup>().padding = new(0, 0, 16, 0);
@@ -453,8 +455,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         // Paints the image as a rounded rectangle of this radius, the same
         // sliced sprite the rect ad's corners use; see ApplyRoundedCorners
         // for the multiplier.
-        private static void Round(Image image, float radius, bool tab = false) {
-            image.sprite = RoundedRectSprite(radius, tab);
+        private static void Round(Image image, float radius) {
+            image.sprite = RoundedRectSprite(radius);
             image.type = Image.Type.Sliced;
             var canvas = image.canvas;
             image.pixelsPerUnitMultiplier =
@@ -562,8 +564,13 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                       , LayoutUtility.GetPreferredHeight(cardInfo)));
                 infoLayout.minHeight = infoLayout.preferredHeight = cardHeight;
             } else {
-                var mediaInset = Mathf.Round(CardMediaInset(bleeds));
-                var naturalMediaHeight = (cardWidth - 2f * mediaInset) / CardMediaAspect;
+                var naturalMediaHeight = cardWidth / CardMediaAspect;
+                // The app open card's picture in its frame, kept off the
+                // card's rounding (CardCornerClearance).
+                var mediaFrame = bleeds
+                        ? null
+                        : cardMedia.transform.parent.GetComponent<HorizontalLayoutGroup>();
+                var frameTop = 0;
                 // The end card's picture gives the app the middle; the
                 // interstitial's is the face.
                 var mediaCap = maxHeight * (!bleeds
@@ -579,10 +586,13 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 var top = 0;
                 for (var step = 0; ; ++step) {
                     cardGroup.padding.top = 0;
+                    if (mediaFrame != null) mediaFrame.padding.top = 0;
                     cardMedia.minHeight = cardMedia.preferredHeight = 0f;
                     card.sizeDelta = new(cardWidth, maxHeight);
                     LayoutRebuilder.ForceRebuildLayoutImmediate(card);
-                    var room = maxHeight - LayoutUtility.GetPreferredHeight(card);
+                    // The group's height, not the card's: the card's rounded
+                    // sprite, scaled to the canvas, asks for far more.
+                    var room = maxHeight - cardGroup.preferredHeight;
                     mediaHeight = Mathf.Min(
                         naturalMediaHeight
                       , Mathf.Min(mediaCap, room - (bleeds ? strip : 0f)));
@@ -596,23 +606,45 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                             mediaHeight = between;
                             top = 0;
                         }
+                    } else {
+                        // Across the whole card it starts a radius down, and
+                        // narrower, in from the sides, it rises until its
+                        // corners meet the curve. Fitting only gets harder
+                        // as it grows, so the search halves.
+                        var low = 0f;
+                        var high = Mathf.Max(0f, mediaHeight);
+                        while (high - low > .5f) {
+                            var middle = (low + high) / 2f;
+                            if (middle <= room - CardCornerClearance(
+                                    Mathf.Min(cardWidth, middle * CardMediaAspect)
+                                  , cardWidth)) {
+                                low = middle;
+                            } else {
+                                high = middle;
+                            }
+                        }
+                        mediaHeight = Mathf.Floor(low);
+                        frameTop = (int) CardCornerClearance(
+                            Mathf.Min(cardWidth, mediaHeight * CardMediaAspect)
+                          , cardWidth);
                     }
                     if (mediaHeight >= MediaMinSizeDp || !CardGiveWay(step)) {
                         break;
                     }
                 }
                 cardGroup.padding.top = top;
+                if (mediaFrame != null) mediaFrame.padding.top = frameTop;
                 cardMedia.minHeight = cardMedia.preferredHeight =
                         Mathf.Max(0f, mediaHeight);
                 // No wider than the creative at that height.
                 cardMedia.minWidth = cardMedia.preferredWidth =
-                        Mathf.Min(cardWidth - 2f * mediaInset, mediaHeight * CardMediaAspect);
+                        Mathf.Min(cardWidth, mediaHeight * CardMediaAspect);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(card);
                 cardHeight = bleeds
                         ? maxHeight
                         : Mathf.Min(
                               maxHeight
-                            , LayoutUtility.GetPreferredHeight(card));
+                            , cardGroup.preferredHeight);
             }
 
             card.sizeDelta = new(cardWidth, cardHeight);
@@ -631,7 +663,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             PlaceCardControls(safeTop, safeLeft, safeRight, cardLandscape && bleeds);
             if (hasAppBar) {
                 if (appBar == null) CreateAppBar(panel);
-                PlaceAppBar(width, safeTop);
+                PlaceAppBar(width, safeTop, safeRight);
             }
         }
 
@@ -639,36 +671,65 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             PlaceBadgesOnPicture(card, cardMedia.GetComponent<RectTransform>());
             if (cardBackdrop == null) return;
 
-            // Across the screen from its top edge to the foot of the picture,
-            // or in landscape down from its left edge to the picture's right:
-            // the controls stand on it, clear of the creative.
+            // Across the screen from its top edge to the foot of the picture -
+            // the interstitial's to the top of the app's strip, the stage the
+            // picture stands in the middle of - or in landscape down from its
+            // left edge to the picture's right: the controls stand on it,
+            // clear of the creative.
             var corners = new Vector3[4];
             cardMedia.GetComponent<RectTransform>().GetWorldCorners(corners);
             var panelRect = panel.rect;
             var bottomRight = panel.InverseTransformPoint(corners[3]);
+            var foot = bottomRight.y;
+            if (cardStrip) {
+                cardInfo.GetWorldCorners(corners);
+                foot = panel.InverseTransformPoint(corners[1]).y;
+            }
+            cardBackdrop.GetComponent<EditorMediaGraphic>().Creative =
+                    cardMedia.GetComponent<RectTransform>();
             cardBackdrop.anchoredPosition = Vector2.zero;
             cardBackdrop.sizeDelta = cardLandscape
                     ? new(bottomRight.x - panelRect.xMin, panelRect.height)
-                    : new(panelRect.width, panelRect.yMax - bottomRight.y);
+                    : new(panelRect.width, panelRect.yMax - foot);
             cardBackdrop.gameObject.SetActive(cardMedia.gameObject.activeSelf);
         }
 
-        // How far the app open card's picture stands in from each edge it
-        // meets: by what the card's rounding takes from a corner, so its own
-        // corners touch the curve and not a pixel of the creative is cut -
-        // the native policy lets a picture lose only width, a video nothing.
-        // Nothing on the full-screen faces, whose corners are square.
+        // How far the app open card's landscape picture stands in from the
+        // card's left, top and bottom: by what the card's rounding takes from
+        // a corner, no more - its own corners touch the curve, and not a
+        // pixel of the creative is cut. Nothing on the full-screen faces,
+        // whose corners are square.
         private static float CardMediaInset(bool bleeds) =>
                 bleeds ? 0f : Mathf.Ceil(CardCornerDp * rectAdCornerInsetRatio);
+
+        // How far down from the app open card's top a picture this wide,
+        // centered, has to start for its top corners to stay inside the
+        // card's rounding: the radius down across the card's whole width,
+        // nothing once it stands a radius in from the sides, and between the
+        // two where the curve passes over its corner.
+        private static float CardCornerClearance(float width, float faceWidth) {
+            var inFromSide = (faceWidth - width) / 2f;
+            if (inFromSide >= CardCornerDp) return 0f;
+            var across = CardCornerDp - Mathf.Max(0f, inFromSide);
+            return Mathf.Ceil(
+                CardCornerDp - Mathf.Sqrt(CardCornerDp * CardCornerDp - across * across));
+        }
 
         // The badge and the AdChoices mark on the picture's top corners,
         // their centres on one line: the picture is the ad and what is
         // around it is not.
-        // The Ad tag's shape: corners slightly round; flush in a square
-        // corner, a tab - square along the corner's edges, round where it
-        // reaches into the ad.
-        private void ShapeBadge(bool tab) =>
-                Round(attributionRect.GetComponent<Image>(), BadgeCornerDp, tab);
+        // The Ad tag's corners as the build target's device draws them,
+        // wherever it stands: all four slightly round on iOS, square on
+        // Android.
+        private void ShapeBadge() {
+            var image = attributionRect.GetComponent<Image>();
+            if (UnityEditor.EditorUserBuildSettings.activeBuildTarget is UnityEditor.BuildTarget.iOS) {
+                Round(image, BadgeCornerDp);
+            } else {
+                image.sprite = null;
+                image.type = Image.Type.Simple;
+            }
+        }
 
         // Flush on the picture's top corners, which are square everywhere.
         private void PlaceBadgesOnPicture(RectTransform frame, RectTransform media) {
@@ -684,7 +745,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 attributionRect
               , new(left, -top)
               , new(AttributionWidthDp, AttributionHeightDp));
-            ShapeBadge(true);
+            ShapeBadge();
             SetTopRightRect(
                 adChoicesRect
               , new(-right, -top)
@@ -788,6 +849,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             cardIcon.minHeight = cardIcon.preferredHeight = size;
             var image = cardIcon.GetComponent<Image>();
             if (image != null) Round(image, size * IconCornerRatio);
+            if (image != null) EdgeIcon(image.transform, size * IconCornerRatio);
         }
 
         // The discs and their glyphs in the backdrop's colours.
@@ -926,9 +988,12 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         }
 
         // The bar hugs what it holds; its right end runs off the screen.
-        private void PlaceAppBar(float width, float safeTop) {
+        // The right end runs off the screen, as AdMob's bar does: through the
+        // safe area's band on that side too, what it holds staying clear of it.
+        private void PlaceAppBar(float width, float safeTop, float safeRight) {
             var overhang = AppBarHeightDp / 2f;
             var row = appBar.GetComponent<HorizontalLayoutGroup>();
+            row.padding.right = AppBarHeightDp / 2 + 8 + Mathf.RoundToInt(safeRight);
             // A long name gives way first.
             var nameWidth = Mathf.Min(appBarName.preferredWidth, width * .4f);
             var nameLayout = appBarName.GetComponent<LayoutElement>();

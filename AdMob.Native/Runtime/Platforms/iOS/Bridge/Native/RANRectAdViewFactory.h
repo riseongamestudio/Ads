@@ -13,6 +13,10 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// The smallest a rect ad's headline, and the lines under it, are ever set at.
+extern const CGFloat kRANHeadlineMinSize;
+extern const CGFloat kRANSecondaryMinSize;
+
 @interface RANRectAdAssetViews : NSObject
 
 @property (nonatomic, strong, nullable) RANAdTextLabel *headline;
@@ -34,6 +38,11 @@ NS_ASSUME_NONNULL_BEGIN
 // stand on its top corners, as on the full-screen faces, not on the cell's.
 // Nil: they stand on the cell's.
 @property (nonatomic, strong, nullable) RANFrameLayoutView *badgeHost;
+// The picture's row on a side template whose button stands in a row of its
+// own below it: the blurred copy stops at this row's foot, so the button does
+// not stand half on the copy, half on the theme. Nil: the copy runs down the
+// cell's whole side.
+@property (nonatomic, weak, nullable) UIView *backdropFoot;
 // Where the badge stands when the scrim's first row reached its corner:
 // beside the icon, over the name.
 @property (nonatomic) BOOL attributionBesideIcon;
@@ -50,6 +59,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) RANRectAdTier tier;
 @property (nonatomic) BOOL showMedia;
 @property (nonatomic) BOOL renderVideo;
+@property (nonatomic) BOOL iconMedia;
 @property (nonatomic, strong) UIView *root;
 @property (nonatomic, strong) RANRectAdAssetViews *views;
 
@@ -87,9 +97,15 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)hasRenderableIcon;
 - (UIImage *_Nullable)findMainImage;
 
-- (CGFloat)minimumWidthForTier:(RANRectAdTier)tier;
+- (CGFloat)minimumWidthForTier:(RANRectAdTier)tier mediaFloor:(CGFloat)mediaFloor;
 // The smallest a registered MediaView may end up on either side.
 - (CGFloat)mediaPolicyFloor;
+// The least the media slot may measure on either side: a picture the
+// policy's floor, the icon standing in for one a list's avatar - and nothing
+// as the scrim's background, where the text in front carries the ad and the
+// icon its own cell.
+- (CGFloat)mediaFloorForIconMedia:(BOOL)iconMedia
+                         template:(RANRectAdTemplate)layoutTemplate;
 - (CGFloat)mediaSizeForTier:(RANRectAdTier)tier;
 - (CGFloat)paddingForTier:(RANRectAdTier)tier;
 - (CGFloat)gapForTier:(RANRectAdTier)tier;
