@@ -1,10 +1,5 @@
-// The counterpart of a TextView run through ApplyTextMode: two modes and no
-// middle ground. Wrapped lays the whole value over at most maxLines lines
-// and cuts without an ellipsis when it does not fit - the state validators
-// detect and reject. Marquee is one line that scrolls the entire value.
-// iOS has no built-in marquee, so this recreates Android's: 1200ms still,
-// 30pt per second, a ghost copy a third of the view apart, 1200ms before it
-// repeats - the same cadence every Android app shows.
+// Wrapped fields keep whole lines with a tail ellipsis.
+// A field limited to one line may scroll inside its own bounds.
 
 #import <UIKit/UIKit.h>
 
@@ -17,6 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *text;
 @property (nonatomic, strong) UIFont *font;
 @property (nonatomic, strong) UIColor *textColor;
+@property (nonatomic, strong, nullable) UIColor *starColor;
 // Wrapped mode only; ignored while marquee is on.
 @property (nonatomic) NSInteger maxLines;
 @property (nonatomic, getter=isMarquee) BOOL marquee;
@@ -44,5 +40,13 @@ NS_ASSUME_NONNULL_BEGIN
 - (CGFloat)ran_singleLineHeight;
 
 @end
+
+// Allocate against the measured tree, in listing order.
+FOUNDATION_EXPORT void RANAllocateTextLines(NSArray<RANAdTextLabel *> *labels,
+        CGFloat height, NSInteger bodyLimit, CGFloat (^measure)(void));
+
+// Keep each field's first whole line before spending slack on wrapping.
+FOUNDATION_EXPORT void RANAllocateTextLinesKeepingFields(NSArray<RANAdTextLabel *> *labels,
+        CGFloat height, NSInteger bodyLimit, CGFloat (^measure)(void));
 
 NS_ASSUME_NONNULL_END

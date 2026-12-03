@@ -3,7 +3,7 @@
 namespace RiseOn.Ads.AdMob.Native.Platforms.Android {
     // The interface and method names must match the Java side exactly:
     // AndroidJavaProxy dispatches by name. Callbacks arrive on JNI threads;
-    // the core wrapper marshals and gates them.
+    // the core wrapper gates them without changing threads.
     internal sealed class NativeAdLoadListenerProxy : AndroidJavaProxy {
         private const string JavaListenerClassName = "com.riseon.ads.admobnative.NativeAdLoadListener";
 

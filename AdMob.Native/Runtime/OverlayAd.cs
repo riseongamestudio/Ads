@@ -37,10 +37,8 @@ namespace RiseOn.Ads.AdMob.Native {
             : base(adUnitId, format) {
             var platform = AdPlatformRegistry.Installed;
             if (platform == null) {
-                Debug.Log(
-                    $"{GetType().Name} is not supported on "
-                    + Application.platform);
-                return;
+                throw new InvalidOperationException(
+                    $"AdMob.Native platform bootstrap is not installed on {Application.platform}; create ads after SubsystemRegistration.");
             }
             client = platform.CreateOverlay(
                 new OverlayAdSettings {

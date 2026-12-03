@@ -365,7 +365,6 @@ static void *kRANRootBoundsContext = &kRANRootBoundsContext;
                     @"failed to bind %@: %@"
                   , RANRectAdDescribePlan(plan)
                   , exception.reason];
-            NSLog(@"%@: %@", kRANTag, _lastLayoutFailure);
             [self ran_destroyNativeAdView];
         }
     }
@@ -408,13 +407,10 @@ static void *kRANRootBoundsContext = &kRANRootBoundsContext;
     NSString *rejectedPlan = RANRectAdDescribePlan(_activePlan);
     _lastLayoutFailure = [NSString stringWithFormat:@"%@; rejected=%@"
           , reason, rejectedPlan];
-    NSLog(@"%@: %@", kRANTag, _lastLayoutFailure);
     _layoutReady = NO;
     self.hidden = YES;
 
     if ([self ran_activateNextLayoutPlan]) {
-        NSLog(@"%@: Rect ad trying fallback layout %@ after %@"
-              , kRANTag, RANRectAdDescribePlan(_activePlan), rejectedPlan);
         [self ran_beginObservingFinalAssetGeometry];
         return;
     }

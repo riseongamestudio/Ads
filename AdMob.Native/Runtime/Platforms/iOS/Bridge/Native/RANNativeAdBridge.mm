@@ -58,9 +58,9 @@ void RANRectAdSetListener(
       , RANNativeAdLoadingStartedCallback loadingStarted
       , RANNativeAdLoadingCompletedCallback loadingCompleted
       , RANNativeAdPaidCallback adPaid
-      , RANNativeAdDisplayedCallback displayed
-      , RANNativeAdShowNotReadyCallback showNotReady
-      , RANNativeAdPresentationFailedCallback presentationFailed) {
+      , RANRectAdDisplayedCallback displayed
+      , RANRectAdShowNotReadyCallback showNotReady
+      , RANRectAdPresentationFailedCallback presentationFailed) {
     if (handle == NULL) return;
     RANRectAd *ad = (__bridge RANRectAd *)handle;
     RANRectAdListenerCallbacks callbacks;
@@ -79,24 +79,26 @@ void RANRectAdConfigure(
       , int32_t yPx
       , int32_t widthPx
       , int32_t heightPx
-      , int32_t roundCornerPx) {
+      , int32_t roundCornerPx
+      , int32_t generation) {
     if (handle == NULL) return;
     RANRectAd *ad = (__bridge RANRectAd *)handle;
     [ad configureWithX:RANPointsFromPixels(xPx)
                      y:RANPointsFromPixels(yPx)
                  width:RANPointsFromPixels(widthPx)
                 height:RANPointsFromPixels(heightPx)
-           roundCorner:RANPointsFromPixels(roundCornerPx)];
+           roundCorner:RANPointsFromPixels(roundCornerPx)
+            generation:generation];
 }
 
-void RANRectAdShow(void* handle) {
+void RANRectAdShow(void* handle, int32_t generation) {
     if (handle == NULL) return;
-    [(__bridge RANRectAd *)handle show];
+    [(__bridge RANRectAd *)handle show:generation];
 }
 
-void RANRectAdHide(void* handle) {
+void RANRectAdHide(void* handle, int32_t generation) {
     if (handle == NULL) return;
-    [(__bridge RANRectAd *)handle hide];
+    [(__bridge RANRectAd *)handle hide:generation];
 }
 
 void RANRectAdSetPosition(

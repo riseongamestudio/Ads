@@ -204,7 +204,7 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                                width:width
                               height:height];
     plan.bodyNudge =
-            [self ran_nudgeTextWhole:plan.marqueeSecondary ? nil : views.body
+            [self ran_nudgeTextWhole:(plan.marqueeSecondary || plan.renderVideo || views.body.ellipsizes) ? nil : views.body
                              minimum:kRANSecondaryMinSize
                              inProbe:probeLayout.root
                                width:width
@@ -338,7 +338,19 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                         desiredHeight:desiredHeight
                           screenWidth:screenWidth
                          screenHeight:screenHeight];
-        } else if (variants.count == 0) {
+        }
+        if (variants.count == 0) {
+            for (NSInteger mask = 0; mask < 8; ++mask) {
+                [self ran_updateVariantBest:variants candidate:
+                        [self ran_evaluatePlanForTemplate:RANRectAdTemplateMediaLeft
+                                tier:RANRectAdTierCompact showMedia:NO renderVideo:NO iconMedia:NO
+                                showBody:(mask & 1) != 0 showAdvertiser:(mask & 2) != 0
+                                showRating:(mask & 4) != 0 showIcon:NO callToActionBelow:NO
+                                candidateWidth:width desiredHeight:desiredHeight
+                                screenWidth:screenWidth screenHeight:screenHeight]];
+            }
+        }
+        if (variants.count == 0) {
             for (NSInteger layoutTemplate = RANRectAdTemplateMediaLeft;
                  layoutTemplate <= RANRectAdTemplateMediaRight;
                  ++layoutTemplate) {
@@ -393,7 +405,7 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
             if (video) {
                 for (int below = 0; below < 2; ++below) {
                     [self ran_updateVariantBest:variants
-                                     candidate:[self ran_evaluatePlanForTemplate:RANRectAdTemplateMediaLeft
+                                     candidate:[self ran_evaluatePlanForTemplate:below ? RANRectAdTemplateMediaTop : RANRectAdTemplateMediaLeft
                                             tier:(RANRectAdTier)tier
                                        showMedia:YES
                                      renderVideo:YES
@@ -585,10 +597,10 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                                      desiredHeight:(CGFloat)desiredHeight
                                        screenWidth:(CGFloat)screenWidth
                                       screenHeight:(CGFloat)screenHeight {
-    CGFloat minWidth = [_viewFactory
+    CGFloat minWidth = showMedia ? [_viewFactory
             minimumWidthForTier:tier
                      mediaFloor:[_viewFactory mediaFloorForIconMedia:iconMedia
-                                                            template:layoutTemplate]];
+                                                            template:layoutTemplate]] : kRANMinNativeAdSize;
     if (candidateWidth < minWidth) {
         [self ran_recordRejectionForTemplate:layoutTemplate
                                        tier:tier
@@ -616,14 +628,15 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
     plan.showBody = showBody && _nativeAd.body.length > 0;
     plan.showAdvertiser = showAdvertiser && _nativeAd.advertiser.length > 0;
     plan.showIcon = showIcon;
-    plan.callToActionBelow =
-            callToActionBelow && RANRectAdTemplateIsMediaSide(layoutTemplate);
+    plan.callToActionBelow = NO;
     plan.showRating = showRating && [_viewFactory hasValidStarRating];
-    if (renderVideo) {
-        plan.showBody = NO;
-        plan.showAdvertiser = NO;
-        plan.showRating = NO;
-        plan.showIcon = NO;
+    if (renderVideo || layoutTemplate == RANRectAdTemplateMediaBackground) {
+        plan.showAdvertiser = _nativeAd.advertiser.length > 0;
+        plan.showRating = [_viewFactory hasValidStarRating];
+        if (renderVideo) {
+            plan.showIcon = [_viewFactory hasRenderableIcon];
+            plan.showBody = _nativeAd.body.length > 0;
+        }
     }
     plan.width = candidateWidth;
     plan.height = desiredHeight;
@@ -637,13 +650,17 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
     NSString *lastFailure = nil;
     BOOL fitted = NO;
     BOOL hasSecondaryText = plan.showBody || plan.showAdvertiser;
-    for (NSInteger rung = 0; rung < kRANTextLadderRungCount; ++rung) {
+    NSInteger bodyOptions = showMedia && !renderVideo && showBody
+            && layoutTemplate == RANRectAdTemplateMediaTop ? 2 : 1;
+    for (NSInteger attempt = 0; attempt < kRANTextLadderRungCount * bodyOptions; ++attempt) {
+        NSInteger rung = attempt / bodyOptions;
+        plan.bodyLineLimit = bodyOptions == 2 ? 2 - attempt % bodyOptions : 0;
         RANTextMode textMode = kRANTextLadderModes[rung];
         if (textMode == RANTextModeSecondaryMarquee && !hasSecondaryText) {
             continue;
         }
         plan.marqueeHeadline = textMode == RANTextModeAllMarquee;
-        plan.marqueeSecondary = textMode != RANTextModeWrapped;
+        plan.marqueeSecondary = !renderVideo && textMode != RANTextModeWrapped;
         plan.textScale = kRANTextLadderScales[rung];
         plan.headlineNudge = 1;
         plan.bodyNudge = 1;
@@ -729,7 +746,7 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
     NSInteger richness = 0;
     if (showMedia) richness += 8;
     if (renderVideo) richness += 3;
-    if (plan.showBody) richness += 1;
+    if (plan.showBody) richness += 4;
     if (plan.showAdvertiser) richness += 1;
     if (plan.showRating) richness += 1;
     if (plan.showIcon) richness += 1;
@@ -759,13 +776,17 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
             + backgroundPenalty
             + whitespace * 100LL
             + tierPenalty * 1000LL
-            + marqueePenalty * 3000LL
+            + marqueePenalty * 30000LL
             + sidePenalty * 500LL
             - RANVisibleMediaPercent(plan) * kRANMediaAreaPercentWeight
             - (int64_t)llround(
                     [_viewFactory headlineSizeForPlan:plan]
                             * kRANHeadlinePointWeight)
             - (int64_t)richness * 10000LL;
+    if (renderVideo) {
+        plan.score = -(int64_t)llround(plan.mediaWidth * plan.mediaHeight) * 1000000LL
+                + marqueePenalty * 100000LL - richness * 10000LL + tierPenalty * 1000LL;
+    }
     return plan;
 }
 
@@ -937,6 +958,7 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
 - (void)ran_expandMediaWithinPlan:(RANRectAdLayoutPlan *)plan {
     if (plan == nil
             || !plan.showMedia
+            || plan.renderVideo
             || plan.mediaWidth <= 0
             || plan.mediaHeight <= 0) {
         return;
@@ -1065,6 +1087,26 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
     }
 
     CGFloat aspect = [self ran_mediaAspectRatioForPlan:plan];
+    if (plan.renderVideo) {
+        CGFloat contentHeight = [self ran_contentHeightForPlan:plan];
+        CGFloat gap = [_viewFactory gapForTier:plan.tier];
+        BOOL below = plan.layoutTemplate == RANRectAdTemplateMediaTop;
+        CGFloat width = below ? contentWidth
+                : contentWidth - gap - [self ran_requiredTextSlotWidthForPlan:plan];
+        CGFloat railHeight = [_viewFactory videoRailMinimumHeightForPlan:plan];
+        CGFloat height = below ? contentHeight - gap - railHeight : contentHeight;
+        width = MIN(width, height * aspect);
+        height = MAX(120, width / aspect);
+        if (height > (below ? contentHeight - gap - railHeight : contentHeight)
+                || ![_validator isPolicySafeVideoSizeWithWidth:width height:height]) {
+            [self ran_recordRejectionForTemplate:plan.layoutTemplate tier:plan.tier
+                    reason:@"fitted video cannot meet the 120pt minimum with its rail"];
+            return NO;
+        }
+        plan.mediaWidth = width;
+        plan.mediaHeight = height;
+        return YES;
+    }
     if (plan.layoutTemplate == RANRectAdTemplateMediaBackground) {
         // Both dimensions carry the slot, the cell less its corner
         // clearance, so both are held to the slot's floor.
@@ -1097,7 +1139,7 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
     // the width left beside the text's narrowest column. A picture's 120pt
     // often does not fit, and at its own floor the icon, kept off the curve
     // inside its slot, would fall under it. The expansion grows it on.
-    CGFloat height = [_viewFactory mediaSizeForTier:plan.tier];
+    CGFloat height = plan.iconMedia ? 120 : [_viewFactory mediaSizeForTier:plan.tier];
     if (plan.iconMedia) {
         CGFloat room = [self ran_contentHeightForPlan:plan];
         if (plan.callToActionBelow) {
@@ -1190,6 +1232,12 @@ static const NSInteger kRANNudgeTextMaxSteps = 5;
                   , kRANMinMediaAspectRatio
                   , kRANMaxMediaAspectRatio);
         }
+        // A supplied poster can give geometry before the player reports its ratio.
+        UIImage *poster = content.mainImage ?: [_viewFactory findMainImage];
+        CGSize size = poster.size;
+        CGFloat aspect = size.height > 0 ? size.width / size.height : 0;
+        if (isfinite(aspect) && aspect >= kRANMinMediaAspectRatio
+                && aspect <= kRANMaxMediaAspectRatio) return aspect;
         return kRANUnknownVideoAspectRatio;
     }
 

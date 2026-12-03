@@ -2,8 +2,7 @@
 
 namespace RiseOn.Ads.AdMob.Native.Platforms.Android {
     internal static class AdPlatformBootstrap {
-        // This assembly only compiles into Android builds, so it is the one
-        // platform present; install before any scene code constructs an ad.
+        // Editor compiles both transports; only the matching player installs this one.
         [RuntimeInitializeOnLoadMethod(
             RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Install() {

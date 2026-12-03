@@ -30,7 +30,7 @@ static UIBezierPath *StarPath(CGPoint centre, CGFloat radius) {
     return path;
 }
 
-UIImage *RANStarsImage(CGFloat rating, CGFloat pointSize, BOOL onDark) {
+static UIImage *RANStarsImageWithColor(CGFloat rating, CGFloat pointSize, BOOL onDark, UIColor *color) {
     CGFloat size = MAX(1, pointSize);
     CGFloat step = size * (1 + kRANStarGapRatio);
     CGSize canvas = CGSizeMake(
@@ -44,23 +44,31 @@ UIImage *RANStarsImage(CGFloat rating, CGFloat pointSize, BOOL onDark) {
             CGFloat left = index * step;
             UIBezierPath *star = StarPath(
                     CGPointMake(left + size / 2, canvas.height / 2), size / 2);
-            [RANStarColor(RANThemeStarEmpty(onDark)) setFill];
+            [(color ? [color colorWithAlphaComponent:0.25] : RANStarColor(RANThemeStarEmpty(onDark))) setFill];
             [star fill];
             CGFloat fill = MAX(0, MIN(1, filled - index));
             if (fill <= 0) continue;
 
             CGContextSaveGState(context.CGContext);
             UIRectClip(CGRectMake(left, 0, size * fill, canvas.height));
-            [RANStarColor(kRANThemeStarFilled) setFill];
+            [(color ?: RANStarColor(kRANThemeStarFilled)) setFill];
             [star fill];
             CGContextRestoreGState(context.CGContext);
         }
     }];
 }
 
+UIImage *RANStarsImage(CGFloat rating, CGFloat pointSize, BOOL onDark) {
+    return RANStarsImageWithColor(rating, pointSize, onDark, nil);
+}
+
 NSAttributedString *RANStarsText(CGFloat rating, UIFont *font, BOOL onDark) {
+    return RANStarsTextWithColor(rating, font, onDark, nil);
+}
+
+NSAttributedString *RANStarsTextWithColor(CGFloat rating, UIFont *font, BOOL onDark, UIColor *color) {
     NSTextAttachment *stars = [[NSTextAttachment alloc] init];
-    stars.image = RANStarsImage(rating, font.pointSize, onDark);
+    stars.image = RANStarsImageWithColor(rating, font.pointSize, onDark, color);
     CGSize size = stars.image.size;
     // Centred on the digits, not on the line's box.
     stars.bounds = CGRectMake(0, (font.capHeight - size.height) / 2, size.width, size.height);
@@ -110,10 +118,15 @@ NSAttributedString *RANStarsText(CGFloat rating, UIFont *font, BOOL onDark) {
     [self setNeedsDisplay];
 }
 
+- (void)setStarColor:(UIColor *)starColor {
+    _starColor = starColor;
+    [self setNeedsDisplay];
+}
+
 - (NSAttributedString *)ran_text {
     UIFont *font = [UIFont systemFontOfSize:_textSize];
     NSMutableAttributedString *text = [[NSMutableAttributedString alloc]
-            initWithAttributedString:RANStarsText(_rating, font, RANThemeIsDark())];
+            initWithAttributedString:RANStarsTextWithColor(_rating, font, RANThemeIsDark(), _starColor)];
     [text appendAttributedString:[[NSAttributedString alloc]
             initWithString:[NSString stringWithFormat:@" %.1f", _rating]
                 attributes:@{

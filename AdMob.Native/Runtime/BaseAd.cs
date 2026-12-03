@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace RiseOn.Ads.AdMob.Native {
     /// <summary>
-    /// Shared spine of one native ad wrapper: the release gate, the native-to-Unity marshalling, and the unit-level events every format raises.<br/>
+    /// Shared spine of one native ad wrapper: the release gate, native-thread callback delivery, and the unit-level events every format raises.<br/>
     /// Each format keeps its state machine here in the core and talks to its platform through an internal client created by the one platform assembly present in the build.
     /// </summary>
     public abstract class BaseAd {

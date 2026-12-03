@@ -17,9 +17,9 @@ typedef struct {
     RANNativeAdLoadingStartedCallback _Nullable loadingStarted;
     RANNativeAdLoadingCompletedCallback _Nullable loadingCompleted;
     RANNativeAdPaidCallback _Nullable adPaid;
-    RANNativeAdDisplayedCallback _Nullable displayed;
-    RANNativeAdShowNotReadyCallback _Nullable showNotReady;
-    RANNativeAdPresentationFailedCallback _Nullable presentationFailed;
+    RANRectAdDisplayedCallback _Nullable displayed;
+    RANRectAdShowNotReadyCallback _Nullable showNotReady;
+    RANRectAdPresentationFailedCallback _Nullable presentationFailed;
 } RANRectAdListenerCallbacks;
 
 @interface RANRectAd : RANBaseAd
@@ -36,9 +36,10 @@ typedef struct {
                      y:(CGFloat)yPt
                  width:(CGFloat)widthPt
                 height:(CGFloat)heightPt
-           roundCorner:(CGFloat)roundCornerPt;
-- (void)show;
-- (void)hide;
+           roundCorner:(CGFloat)roundCornerPt
+            generation:(int32_t)generation;
+- (void)show:(int32_t)generation;
+- (void)hide:(int32_t)generation;
 - (void)setPositionX:(CGFloat)xPt y:(CGFloat)yPt;
 - (void)releaseAd;
 

@@ -50,21 +50,25 @@ static const CGFloat kRANMarqueeFadeLength = 12;
 }
 
 - (void)setText:(NSString *)text {
+    if ([_text isEqualToString:text] || _text == text) return;
     _text = [text copy];
     [self ran_applyTextConfiguration];
 }
 
 - (void)setFont:(UIFont *)font {
+    if ([_font isEqual:font]) return;
     _font = font;
     [self ran_applyTextConfiguration];
 }
 
 - (void)setTextColor:(UIColor *)textColor {
+    if ([_textColor isEqual:textColor]) return;
     _textColor = textColor;
     [self ran_applyTextConfiguration];
 }
 
 - (void)setMaxLines:(NSInteger)maxLines {
+    if (_maxLines == MAX(1, maxLines)) return;
     _maxLines = MAX(1, maxLines);
     [self ran_applyTextConfiguration];
 }
@@ -76,26 +80,37 @@ static const CGFloat kRANMarqueeFadeLength = 12;
 }
 
 - (void)setTextAlignment:(NSTextAlignment)textAlignment {
+    if (_textAlignment == textAlignment) return;
     _textAlignment = textAlignment;
     [self ran_applyTextConfiguration];
 }
 
 - (void)setLineHeightMultiple:(CGFloat)lineHeightMultiple {
+    if (_lineHeightMultiple == MAX(1, lineHeightMultiple)) return;
     _lineHeightMultiple = MAX(1, lineHeightMultiple);
     [self ran_applyTextConfiguration];
 }
 
 - (void)setEllipsizes:(BOOL)ellipsizes {
+    if (_ellipsizes == ellipsizes) return;
     _ellipsizes = ellipsizes;
     [self ran_applyTextConfiguration];
 }
 
 - (void)setStars:(CGFloat)stars {
+    if (_stars == stars) return;
     _stars = stars;
     [self ran_applyTextConfiguration];
 }
 
+- (void)setStarColor:(UIColor *)starColor {
+    if ([_starColor isEqual:starColor] || _starColor == starColor) return;
+    _starColor = starColor;
+    [self ran_applyTextConfiguration];
+}
+
 - (void)setStarsOnDark:(BOOL)starsOnDark {
+    if (_starsOnDark == starsOnDark) return;
     _starsOnDark = starsOnDark;
     [self ran_applyTextConfiguration];
 }
@@ -125,7 +140,7 @@ static const CGFloat kRANMarqueeFadeLength = 12;
                 attributes:attributes];
     if (_stars > 0) {
         NSMutableAttributedString *stars = [[NSMutableAttributedString alloc]
-                initWithAttributedString:RANStarsText(_stars, self.font, _starsOnDark)];
+                initWithAttributedString:RANStarsTextWithColor(_stars, self.font, _starsOnDark, _starColor)];
         [stars appendAttributedString:[[NSAttributedString alloc]
                 initWithString:@" "
                     attributes:attributes]];
@@ -172,8 +187,10 @@ static const CGFloat kRANMarqueeFadeLength = 12;
                 [self ran_textNaturalWidth]
               , [self ran_singleLineHeight]);
     }
-    CGSize bounded = [_label sizeThatFits:
-            CGSizeMake(size.width, CGFLOAT_MAX)];
+    NSInteger renderedLines = _label.numberOfLines;
+    _label.numberOfLines = self.maxLines;
+    CGSize bounded = [_label sizeThatFits:CGSizeMake(size.width, CGFLOAT_MAX)];
+    _label.numberOfLines = renderedLines;
     return CGSizeMake(ceil(bounded.width), ceil(bounded.height));
 }
 
@@ -184,51 +201,49 @@ static const CGFloat kRANMarqueeFadeLength = 12;
 
     // The height the whole value would need against the height the allowed
     // line count grants; anything beyond the cap is cut, not shown.
-    CGRect unbounded = [_label.attributedText
+    NSMutableAttributedString *wrapped = [_label.attributedText mutableCopy];
+    NSMutableParagraphStyle *paragraph = [[NSMutableParagraphStyle alloc] init];
+    paragraph.lineBreakMode = NSLineBreakByWordWrapping;
+    paragraph.hyphenationFactor = 1;
+    paragraph.lineHeightMultiple = self.lineHeightMultiple;
+    [wrapped addAttribute:NSParagraphStyleAttributeName value:paragraph
+            range:NSMakeRange(0, wrapped.length)];
+    CGRect unbounded = [wrapped
             boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX)
                          options:NSStringDrawingUsesLineFragmentOrigin
                          context:nil];
-    NSInteger cappedLines = _label.numberOfLines;
+    NSInteger cappedLines = self.maxLines;
     CGFloat allowedHeight = cappedLines <= 0
             ? CGFLOAT_MAX
-            : cappedLines * self.font.lineHeight;
+            : cappedLines * self.font.lineHeight * self.lineHeightMultiple;
     return ceil(unbounded.size.height) <= ceil(allowedHeight) + 1;
 }
 
-// A line whose glyphs run past the slot - an unbreakable token, a long URL,
-// a compound noun - never ellipsizes, so it slips past every height-based
-// check and simply draws outside the box. The Java side walks the layout's
-// lines for exactly this and rejects the plan.
-//
-// There are no per-line metrics to walk here, so the question is asked of
-// the TOKENS rather than the paragraph: a wrapping label can only exceed its
-// slot when one token is wider than the slot on its own, and a single token
-// cannot wrap, so its unconstrained width is unambiguous. Measuring the
-// paragraph instead would mean trusting how the typesetter reports a
-// fragment too wide to fit, which is not something this pack reads anywhere
-// else and not something anyone here can run to find out.
-//
-// Unknowns answer YES: a check that cannot see the geometry must not reject
-// a plan.
+// Validate the shaped lines, including UIKit's breaks inside long tokens.
 - (BOOL)ran_fitsWidthWithoutOverflow:(CGFloat)width {
-    if (self.marquee) return YES;
-
-    NSString *value = self.text ?: @"";
-    if (value.length == 0 || self.font == nil || width <= 0) return YES;
-
-    NSDictionary *attributes = @{ NSFontAttributeName: self.font };
-    NSArray<NSString *> *tokens = [value
-            componentsSeparatedByCharactersInSet:
-                    NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    for (NSString *token in tokens) {
-        if (token.length == 0) continue;
-
-        CGFloat tokenWidth = [token sizeWithAttributes:attributes].width;
-        if (ceil(tokenWidth) > ceil(width) + kRANTextBoundsTolerance) {
-            return NO;
+    if (self.marquee || _label.attributedText.length == 0 || width <= 0) return YES;
+    NSTextStorage *storage = [[NSTextStorage alloc]
+            initWithAttributedString:_label.attributedText];
+    NSLayoutManager *layout = [[NSLayoutManager alloc] init];
+    NSTextContainer *container = [[NSTextContainer alloc]
+            initWithSize:CGSizeMake(width, CGFLOAT_MAX)];
+    container.lineFragmentPadding = 0;
+    container.maximumNumberOfLines = _label.numberOfLines;
+    container.lineBreakMode = _label.lineBreakMode;
+    [layout addTextContainer:container];
+    [storage addLayoutManager:layout];
+    NSRange glyphs = [layout glyphRangeForTextContainer:container];
+    __block BOOL fits = YES;
+    [layout enumerateLineFragmentsForGlyphRange:glyphs usingBlock:
+            ^(CGRect line, CGRect used, NSTextContainer *textContainer,
+              NSRange range, BOOL *stop) {
+        if (CGRectGetMinX(used) < -kRANTextBoundsTolerance
+                || CGRectGetMaxX(used) > ceil(width) + kRANTextBoundsTolerance) {
+            fits = NO;
+            *stop = YES;
         }
-    }
-    return YES;
+    }];
+    return fits;
 }
 
 - (void)ran_layoutWithFrame:(CGRect)frame {
@@ -262,9 +277,21 @@ static const CGFloat kRANMarqueeFadeLength = 12;
     self.layer.mask = nil;
     if (!self.marquee) {
         _ghost.hidden = YES;
+        NSInteger lines = MIN(self.maxLines, 128);
+        _label.numberOfLines = lines;
+        _label.hidden = NO;
+        while (lines > 0 && ceil([_label sizeThatFits:
+                CGSizeMake(viewWidth, CGFLOAT_MAX)].height) > viewHeight + 0.1) {
+            _label.numberOfLines = --lines;
+            if (lines == 0) break;
+        }
+        _label.hidden = lines == 0;
+        _label.lineBreakMode = self.ellipsizes
+                ? NSLineBreakByTruncatingTail : NSLineBreakByWordWrapping;
         _label.frame = CGRectMake(0, 0, viewWidth, viewHeight);
         return;
     }
+    _label.hidden = NO;
 
     CGFloat textWidth = [self ran_textNaturalWidth];
     CGFloat lineHeight = [self ran_singleLineHeight];
@@ -348,3 +375,60 @@ static const CGFloat kRANMarqueeFadeLength = 12;
 }
 
 @end
+static void RANAllocateLines(NSArray<RANAdTextLabel *> *labels,
+        CGFloat height, NSInteger bodyLimit, BOOL keepFields, CGFloat (^measure)(void)) {
+    for (RANAdTextLabel *text in labels) {
+        text.ran_gone = YES;
+        text.hidden = YES;
+        text.marquee = NO;
+        text.ellipsizes = YES;
+        text.maxLines = 1;
+    }
+    // Reserve first lines before wrapping any earlier field.
+    if (keepFields) {
+        for (RANAdTextLabel *text in labels) {
+            text.ran_gone = text.text.length == 0;
+            text.hidden = text.ran_gone;
+        }
+        for (RANAdTextLabel *text in labels.reverseObjectEnumerator) {
+            if (measure() <= height + 0.1 || text == labels.firstObject) break;
+            text.ran_gone = YES;
+            text.hidden = YES;
+        }
+    }
+    for (RANAdTextLabel *text in labels) {
+        if (text.text.length == 0 || (keepFields && text.ran_gone)) continue;
+        text.ran_gone = NO;
+        text.hidden = NO;
+        if (measure() > height + 0.1 && text != labels.firstObject) {
+            text.ran_gone = YES;
+            text.hidden = YES;
+            break;
+        }
+        NSInteger limit = text == labels.lastObject ? bodyLimit : 32;
+        for (NSInteger lines = 2; lines <= limit; ++lines) {
+            measure();
+            if ([text ran_showsEntireTextForWidth:text.ran_measuredSize.width]) break;
+            text.maxLines = lines;
+            if (measure() > height + 0.1) {
+                text.maxLines = lines - 1;
+                break;
+            }
+        }
+    }
+    measure();
+    for (RANAdTextLabel *text in labels) {
+        text.marquee = !text.ran_gone && text.maxLines == 1
+                && ![text ran_showsEntireTextForWidth:text.ran_measuredSize.width];
+    }
+    measure();
+}
+void RANAllocateTextLines(NSArray<RANAdTextLabel *> *labels,
+        CGFloat height, NSInteger bodyLimit, CGFloat (^measure)(void)) {
+    RANAllocateLines(labels, height, bodyLimit, NO, measure);
+}
+
+void RANAllocateTextLinesKeepingFields(NSArray<RANAdTextLabel *> *labels,
+        CGFloat height, NSInteger bodyLimit, CGFloat (^measure)(void)) {
+    RANAllocateLines(labels, height, bodyLimit, YES, measure);
+}

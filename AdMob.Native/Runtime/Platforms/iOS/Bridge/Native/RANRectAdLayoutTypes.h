@@ -58,6 +58,8 @@ typedef NS_ENUM(NSInteger, RANRectAdTier) {
 // scrolling just the secondary lines was not enough.
 @property (nonatomic) BOOL marqueeHeadline;
 @property (nonatomic) BOOL marqueeSecondary;
+// Whole body lines tried before the stacked listing may scroll.
+@property (nonatomic) NSInteger bodyLineLimit;
 // How far each text was shrunk on the probe to show whole
 // (ran_nudgeCutTextsWholeInProbe), replayed on the tree bound for real.
 @property (nonatomic) CGFloat headlineNudge;

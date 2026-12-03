@@ -14,6 +14,8 @@ Ads, và không biết gì về thứ được vẽ trên dưới nó ngoài b�
 - [Yêu cầu](#yêu-cầu)
 - [Cài đặt](#cài-đặt)
 - [Tổng quan](#tổng-quan)
+- [Giao diện người chơi thấy](#giao-diện-người-chơi-thấy)
+- [Build và khởi tạo](#build-và-khởi-tạo)
 - [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
   - [Tạo placement](#tạo-placement)
   - [Nửa màn hình: chiều cao và trượt](#nửa-màn-hình-chiều-cao-và-trượt)
@@ -22,7 +24,7 @@ Ads, và không biết gì về thứ được vẽ trên dưới nó ngoài b�
   - [Ô hình chữ nhật](#ô-hình-chữ-nhật)
   - [Trong Editor](#trong-editor)
 - [Thứ tự lớp](#thứ-tự-lớp)
-- [Tài liệu chi tiết](#tài-liệu-chi-tiết)
+- [Thành phần](#thành-phần)
 - [Lịch sử thay đổi](#lịch-sử-thay-đổi)
 - [Giấy phép](#giấy-phép)
 
@@ -85,10 +87,62 @@ https://github.com/riseongamestudio/Ads.git?path=/AdMob.Native
 | Ô hình chữ nhật | `RectAd` | Một ô game đặt chỗ và cỡ: một ô trong danh sách (in-feed), một khối như MRec; mỗi ô một instance |
 
 Ad được vẽ bằng view native của hệ điều hành, đè lên Unity. Assembly core giữ API
-và máy trạng thái; ba assembly nền tảng (Android, iOS, Editor) mỗi cái chỉ biên
-dịch cho nền tảng của nó và tự cắm vào core lúc khởi động. Pack chỉ lo nạp và
+và máy trạng thái; hai assembly transport Android/iOS cùng biên dịch trong Editor; player chỉ chứa
+transport của nền tảng đích. Preview uGUI chỉ chạy trong Editor. Bootstrap tự cắm
+platform đúng vào core lúc khởi động. Pack chỉ lo nạp và
 hiển thị; chính sách của game (gói bỏ quảng cáo, tần suất, remote config) nằm ở
 phía game, trước khi gọi pack.
+
+## Giao diện người chơi thấy
+
+Dev chọn form bằng `FullScreenLayout`, `HeightRatio` hoặc cỡ của `RectAd`; pack tự
+xếp creative, thông tin và CTA theo diện tích có thể dùng. Người chơi thấy màu nền,
+chữ và nút theo theme sáng/tối của máy; Editor dùng theme của Editor.
+
+| Form | Cách người chơi thấy nội dung |
+|---|---|
+| Interstitial | Creative và nhóm thông tin/CTA dùng phần màn hình trong safe area. Màn dọc có ảnh đã rộng hết chỗ thì cả khối căn giữa theo chiều dọc; màn ngang đặt ảnh cạnh thông tin. |
+| End card | Trang giới thiệu app gồm creative, icon, headline, nhà quảng cáo/sao và các thông tin SDK cung cấp; CTA đi cùng nhóm chữ. Màn ngang dành chiều cao cho các dòng chữ trước khi rút gọn. |
+| App open | Thẻ trên nền game tối. Khi không redirect lúc đóng, thanh game đếm chờ rồi hiện “Continue to app”; khi redirect, pack dùng nút đóng và đồng hồ. Creative và thông tin nằm trong safe area. |
+| Panel nửa màn hình | Panel ở đáy. Đủ cao thì ảnh trên, thông tin và CTA dưới; body có thể dùng hai dòng khi ảnh vẫn đạt sàn 120dp/pt. Panel chật dùng ảnh nền với lớp bảo vệ đen sau chữ (scrim), hoặc hàng identity khi không đủ chỗ cho media. |
+| Hàng panel thấp | Icon cạnh headline và nhà quảng cáo/sao, CTA dạng viên bên cạnh; hàng dùng chiều cao còn lại với lề 8dp/pt. CTA thu nhỏ khi cần, không kéo thành khối cao bằng hàng. |
+| Ô hình chữ nhật | Ảnh/video cạnh hoặc trên dải thông tin theo cỡ ô; video chọn hướng cho diện tích video lớn hơn. Thiếu chỗ cho media thì dùng icon ở cỡ identity, chữ và CTA. Không có ảnh lẫn icon thì nhóm chữ căn giữa. |
+
+Người chơi thấy phần trống quanh ảnh/video là bản mờ của cùng creative, giữ độ
+sáng; video dùng ảnh tĩnh SDK gửi kèm, hoặc icon khi thiếu ảnh tĩnh. Icon đứng thay
+ảnh giữ tỉ lệ, tối đa gấp đôi kích thước bitmap quy đổi theo mật độ màn hình, nằm
+giữa bản mờ của chính nó. Chỉ nền/blur phủ dưới notch và góc màn hình; creative,
+chữ, CTA, attribution và control được bố trí trong safe area ngay từ đầu.
+
+Pack dành chỗ cho headline trước, rồi nhà quảng cáo/sao, rồi body. Chữ nhiều dòng
+chỉ vẽ dòng trọn, rút gọn ở cuối dòng cuối khi hết chiều cao; chữ một dòng chỉ cuộn
+ngang khi không còn chỗ xuống dòng. CTA chuẩn cao 48dp/pt, chữ 16sp/pt, đệm ngang
+24dp/pt, rộng tối đa 360dp/pt và căn giữa; hàng chật thu còn 32–44dp/pt. Khoảng
+cách chữ–CTA là 24dp/pt trên form toàn màn hình, 12dp/pt ở ô/panel/rail, có thể giảm
+đến 8dp/pt khi thiếu chiều cao. Cột chữ giữ tối thiểu min(120dp/pt, 40% bề rộng
+nội dung); nhãn CTA có thể rút gọn để giữ chỗ đó.
+
+Người chơi thấy đúng một badge **Ad** và AdChoices do SDK cung cấp. Hai dấu theo
+hai góc trên creative đang vẽ; icon đứng thay ảnh dùng góc của slot chứa bản mờ,
+form identity dùng Ad cạnh nhà quảng cáo và AdChoices ở góc panel/ô. Khi hoàn toàn
+không có creative, hai dấu theo góc mặt nền. Android dùng dấu vuông, iOS bo góc;
+Editor theo build target. Góc nền bo bán kính r đẩy dấu vào cả hai trục
+ceil(0,293 × r) để dấu không bị cắt. Badge chuẩn cao 18dp/pt, chỉ thu nhỏ khi cần
+và giữ sàn chính sách 15px mỗi cạnh.
+
+Control cách mép dấu đang vẽ 4dp/pt. Đồng hồ chỉ giữ chỗ khi đang hiện; hết giờ
+hoặc control chuyển vị trí thì nội dung xếp lại ngay. Video thật dùng nút pause/
+sound của SDK. Editor dùng creative tổng hợp để dev kiểm bố cục, theme, chữ dài,
+safe area và lớp canvas; preview không chứng nhận creative mà mạng sẽ phân phối.
+
+## Build và khởi tạo
+
+Dev build player cho Android hoặc iOS; bước kiểm build dừng các target khác.
+Android dùng **Standard** trong Assets > Google Mobile Ads > Settings; Next-Gen
+thiếu class native-ad classic nên bị chặn. Khi cài adapter AdMob, trang Ads hiển
+thị lỗi này ở đầu trang với nút **Use Standard**. Preview vẫn chạy trong Editor.
+Dev tạo ad sau `SubsystemRegistration` và sau khi Google Mobile Ads khởi tạo;
+thiếu bootstrap gây `InvalidOperationException` tại constructor.
 
 ## Hướng dẫn nhanh
 
@@ -128,14 +182,8 @@ if (interstitial.IsReady()) interstitial.Show();
 - `Layout` chọn cách xếp; bỏ trống là
   `Interstitial`. Đặt lúc tạo, không đổi sau.
 
-  | `FullScreenLayout` | Xếp |
-  |---|---|
-  | `Interstitial` | Ảnh to nhất có thể ở giữa, dải app ở chân: icon cạnh tên, mô tả, nút bấm |
-  | `AppOpen` | Thẻ giữa màn hình, game tối đi phía sau: ảnh trên cùng, rồi icon, tên, mô tả, nút bấm căn giữa. `RedirectOnClose` tắt: thêm thanh ở đầu màn hình với icon và tên game, thay nút đóng và đồng hồ: thanh quay vòng chờ suốt `Cooldown`, rồi ghi "Continue to app" và bấm được. `RedirectOnClose` bật: không có thanh, nút đóng và đồng hồ ở hai góc trên màn hình, trên thẻ (màn ngang: hai bên thẻ) |
-  | `EndCard` | Trang store của app: ảnh làm banner trên cùng, rồi icon cạnh tên và nhà quảng cáo, hàng sao, giá, store, mô tả, nút bấm |
-
-  Màn hình ngang thì ảnh nằm bên trái, chữ bên phải. Ad xoay theo game: game
-  ngang thì ad ngang.
+  Cách xếp từng form và các trường hợp thiếu media ở
+  [Giao diện người chơi thấy](#giao-diện-người-chơi-thấy). Ad xoay theo game.
 
 ### Nửa màn hình: chiều cao và trượt
 
@@ -173,7 +221,8 @@ hình chữ nhật không pause gì.
 
 ### Callback đến trên thread native
 
-Mọi event của pack đến trên thread native, **không** phải thread Unity. Việc gì
+Event trên máy giữ nguyên thread callback native và **không được tự chuyển** sang
+thread Unity; preview gọi trực tiếp trên thread Editor. Việc gì
 đụng tới Unity trong handler phải tự đưa về main thread (`UniTask.Post`,
 `SynchronizationContext`...). Giá trị cần đọc trong callback thì tính sẵn từ
 trước, đừng để nó được ghi qua một lệnh post sang main thread.
@@ -200,7 +249,8 @@ cell.Dispose();                                                       // khi ch�
 - Ô ẩn không giữ ad chưa hiện: `Hide` trả ad đó về kho cho ô khác; ad vừa hiện
   chưa đủ 4s thì ở lại cho lần hiện sau của chính ô đó.
 - Phải `SetSize` trước `SetPosition` và `Show`; `SetSize` lần nữa thì ô ẩn đi, gọi
-  `Show` lại để hiện theo cỡ mới.
+  `Show` lại để hiện theo cỡ mới. `Hide`, `SetSize` và `Dispose` hủy callback
+  `onDisplayed` đang chờ; callback của lần show cũ không hoàn tất lần show mới.
 - Chỉ show khi ô nằm trọn trong khung nhìn. Pack không vẽ gì khi chưa có ad, nên
   giữ một placeholder của game bên dưới ô.
 - Cách đo ô từ uGUI và đổi bán kính bo góc sang pixel:
@@ -243,14 +293,14 @@ chung, mỗi package tự đặt lớp của mình theo bảng:
   khi tạo ad, để màn che của nó chen vào giữa (mediation `com.riseon.ads.admob` đặt
   theo **Editor Sorting Order** trên trang Ads).
 
-## Tài liệu chi tiết
+## Thành phần
 
 | Tài liệu | Nội dung |
 |---|---|
-| [Runtime/README.md](Runtime/README.md) | Kiến trúc, vòng đời ad, engine layout, template, luật chung (cache, xếp lớp, pause, layout, media, AdChoices...), quy trình và sổ sự cố |
+| [Runtime/README.md](Runtime/README.md) | Contract tích hợp: thread, callback, cache, lỗi, build, xếp lớp và tọa độ |
 | [Runtime/Platforms/Android/README.md](Runtime/Platforms/Android/README.md) | Riêng Android: Activity, window type, luồng giao sự kiện, cổng javac, adb |
-| [Runtime/Platforms/iOS/README.md](Runtime/Platforms/iOS/README.md) | Riêng iOS: bảng đối chiếu file, quy ước pt/px, subview và bậc lớp, UnityPause |
-| [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md) | Bản xem trước trong Editor: ảnh chụp thay vì mô phỏng, sorting order |
+| [Runtime/Platforms/iOS/README.md](Runtime/Platforms/iOS/README.md) | Riêng iOS: ABI, pt/px, UIKit, doanh thu, subview và UnityPause |
+| [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md) | Preview uGUI trong Editor: giới hạn mô phỏng, theme, control và sorting order |
 
 ## Lịch sử thay đổi
 

@@ -27,6 +27,7 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
     private final int cacheSize;
     private final RectAdSlot slot;
     private Activity activity;
+    private int showGeneration;
     // Main thread only; joined on the first message, left on release.
     private NativeAdPool pool;
     // The ads the rect holds. The paid event asks from whatever thread the
@@ -77,7 +78,8 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
           , int yPx
           , int widthPx
           , int heightPx
-          , int roundCornerPx) {
+          , int roundCornerPx
+          , int generation) {
         main.post(() -> {
             if (released) {
                 Log.e(
@@ -91,11 +93,12 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
             }
 
             AdoptActivity(currentActivity);
+            showGeneration = generation;
             slot.Configure(xPx, yPx, widthPx, heightPx, roundCornerPx);
         });
     }
 
-    public void Show(Activity currentActivity) {
+    public void Show(Activity currentActivity, int generation) {
         if (released) return;
         main.post(() -> {
             if (released) return;
@@ -105,14 +108,18 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
             }
 
             AdoptActivity(currentActivity);
+            showGeneration = generation;
             slot.Show();
         });
     }
 
-    public void Hide() {
+    public void Hide(int generation) {
         if (released) return;
         main.post(() -> {
-            if (!released) slot.Hide();
+            if (!released) {
+                showGeneration = generation;
+                slot.Hide();
+            }
         });
     }
 
@@ -343,9 +350,10 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
         if (pool != null) pool.NoteDisplayed();
         RectAdListener current = listener;
         if (current == null) return;
+        int generation = showGeneration;
         AdEventDispatcher.Post(() -> {
             try {
-                current.OnDisplayed();
+                current.OnDisplayed(generation);
             } catch (RuntimeException exception) {
                 Log.e(TAG, "OnDisplayed callback failed", exception);
             }
@@ -355,9 +363,10 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
     void NotifyShowNotReady() {
         RectAdListener current = listener;
         if (current == null) return;
+        int generation = showGeneration;
         AdEventDispatcher.Post(() -> {
             try {
-                current.OnShowNotReady();
+                current.OnShowNotReady(generation);
             } catch (RuntimeException exception) {
                 Log.e(TAG, "OnShowNotReady callback failed", exception);
             }
@@ -369,9 +378,10 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
           , String errorMessage) {
         RectAdListener current = listener;
         if (current == null) return;
+        int generation = showGeneration;
         AdEventDispatcher.Post(() -> {
             try {
-                current.OnPresentationFailed(errorCode, errorMessage);
+                current.OnPresentationFailed(generation, errorCode, errorMessage);
             } catch (RuntimeException exception) {
                 Log.e(TAG, "OnPresentationFailed callback failed", exception);
             }

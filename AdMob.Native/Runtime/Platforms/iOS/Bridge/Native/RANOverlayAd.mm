@@ -394,8 +394,8 @@ static const int64_t kRANPanelSizeTag = 1LL << 62;
                 unfitSizeKey:[self ran_sizeKey]];
     }
     NSTimeInterval retryDelay = [self ran_scheduleLayoutRetry];
-    NSLog(@"%@: layout: gave back unrenderable creative, retry in %.0fms"
-          , kRANTag, retryDelay * 1000.0);
+    RANLayoutDebug([NSString stringWithFormat:@"%@: layout: gave back unrenderable creative, retry in %.0fms"
+          , kRANTag, retryDelay * 1000.0]);
     [self ran_notifyCurrentState];
 }
 
@@ -636,8 +636,8 @@ static const int64_t kRANPanelSizeTag = 1LL << 62;
             [createdPresentation releasePresentation];
             self->_presentation = nil;
             NSTimeInterval retryDelay = [self ran_scheduleLayoutRetry];
-            NSLog(@"%@: layout: refused unrenderable creative at show,"
-                   " retry in %.0fms", kRANTag, retryDelay * 1000.0);
+            RANLayoutDebug([NSString stringWithFormat:@"%@: layout: refused unrenderable creative at show,"
+                   " retry in %.0fms", kRANTag, retryDelay * 1000.0]);
             [self ran_completePresentationForAd:shownAd
                                        message:@"Creative cannot be laid"
                                                 " out in this panel"

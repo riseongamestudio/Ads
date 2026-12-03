@@ -19,7 +19,7 @@ import java.util.Locale;
 // listing shows it, then the score in the advertiser's grey. The stars are a
 // span in the text, so the line aligns, sizes and ellipsizes as one.
 @SuppressLint("AppCompatCustomView")
-final class NativeAdStarRatingView extends TextView {
+final class NativeAdStarRatingView extends NativeTextView {
     private static final float TEXT_SIZE_SP = 13f;
     private static final int STAR_COUNT = 5;
 
@@ -52,6 +52,19 @@ final class NativeAdStarRatingView extends TextView {
               , 0
               , 1
               , Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return text;
+    }
+
+    static CharSequence OnScrim(CharSequence value) {
+        if (!(value instanceof Spanned)) return value;
+        SpannableString text = new SpannableString(value);
+        for (StarsSpan span : text.getSpans(0, text.length(), StarsSpan.class)) {
+            int start = text.getSpanStart(span);
+            int end = text.getSpanEnd(span);
+            int flags = text.getSpanFlags(span);
+            text.removeSpan(span);
+            text.setSpan(new StarsSpan(span.rating, 0xB3FFFFFF, 0xB3FFFFFF), start, end, flags);
+        }
         return text;
     }
 

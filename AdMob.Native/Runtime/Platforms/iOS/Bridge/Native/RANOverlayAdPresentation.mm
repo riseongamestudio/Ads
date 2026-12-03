@@ -210,7 +210,8 @@ static const NSTimeInterval kRANSlideDuration = 0.25;
                          completion:nil];
     } else {
         UIView *hostView = host.view;
-        CGFloat panelHeight = _contentView.resolvedPanelHeight;
+        CGFloat panelHeight = _contentView.resolvedPanelHeight
+                + hostView.safeAreaInsets.bottom;
         _contentView.frame = CGRectMake(
                 0
               , hostView.bounds.size.height - panelHeight

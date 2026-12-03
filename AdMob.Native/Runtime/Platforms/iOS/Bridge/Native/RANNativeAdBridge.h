@@ -54,6 +54,10 @@ typedef void (*RANNativeAdStateChangedCallback)(
       , bool isLoading);
 typedef void (*RANNativeAdShowNotReadyCallback)(int32_t instanceID);
 
+typedef void (*RANRectAdDisplayedCallback)(int32_t instanceID, int32_t generation);
+typedef void (*RANRectAdShowNotReadyCallback)(int32_t instanceID, int32_t generation);
+typedef void (*RANRectAdPresentationFailedCallback)(int32_t instanceID, int32_t generation, int32_t errorCode, const char* errorMessage);
+
 // The AdCompletedListener interface on Android. showID is the C#-side
 // show generation, echoed back so a completion can only resolve the show
 // that registered it. cachedCount is the cache as it stands after this
@@ -80,18 +84,19 @@ void RANRectAdSetListener(
       , RANNativeAdLoadingStartedCallback loadingStarted
       , RANNativeAdLoadingCompletedCallback loadingCompleted
       , RANNativeAdPaidCallback adPaid
-      , RANNativeAdDisplayedCallback displayed
-      , RANNativeAdShowNotReadyCallback showNotReady
-      , RANNativeAdPresentationFailedCallback presentationFailed);
+      , RANRectAdDisplayedCallback displayed
+      , RANRectAdShowNotReadyCallback showNotReady
+      , RANRectAdPresentationFailedCallback presentationFailed);
 void RANRectAdConfigure(
         void* handle
       , int32_t xPx
       , int32_t yPx
       , int32_t widthPx
       , int32_t heightPx
-      , int32_t roundCornerPx);
-void RANRectAdShow(void* handle);
-void RANRectAdHide(void* handle);
+      , int32_t roundCornerPx
+      , int32_t generation);
+void RANRectAdShow(void* handle, int32_t generation);
+void RANRectAdHide(void* handle, int32_t generation);
 void RANRectAdSetPosition(
         void* handle
       , int32_t xPx

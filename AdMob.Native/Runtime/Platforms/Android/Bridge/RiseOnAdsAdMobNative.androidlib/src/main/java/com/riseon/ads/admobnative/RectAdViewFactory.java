@@ -99,17 +99,13 @@ final class RectAdViewFactory {
     static final float HEADLINE_MIN_SP = 12f;
     static final float SECONDARY_MIN_SP = 11f;
     private static final float BADGE_SHORT_SIDE_RATIO = 0.10f;
-    private static final float ATTRIBUTION_ASPECT_RATIO = 4f / 3f;
+    private static final float ATTRIBUTION_ASPECT_RATIO = 26f / 18f;
     private static final String CTA_TEXT_COLOR = "#FFFFFFFF";
     private static final String CTA_RIPPLE_COLOR = "#55FFFFFF";
-    // Opaque enough that text over any picture stays readable - the same
-    // warrant the badges carry for sitting on the media. Painted as one veil
-    // over the whole cell, never as a band that stops short of an edge.
-    private static final String SCRIM_BACKGROUND_COLOR = "#B3000000";
     // The least line width worth giving a headline next to an icon. Below
     // it even a marquee reads as a sliver, so the icon leaves the line and
     // the text takes the full width instead.
-    private static final int MIN_ICON_ROW_TEXT_WIDTH_DP = 72;
+    private static final int MIN_ICON_ROW_TEXT_WIDTH_DP = 120;
     private static final float ATTRIBUTION_TEXT_HEIGHT_RATIO = 0.62f;
     // Boxes are sized from the ad, labels are sized from their box. The two
     // short-side ratios are deliberately related - the call to action box is
@@ -139,7 +135,7 @@ final class RectAdViewFactory {
     // lost inside a much taller box. Take the size from the height the button
     // actually ends up with.
     private static final class CallToActionButton
-            extends android.widget.Button {
+            extends NativeCallToActionButton {
         private static final float TEXT_SIZE_EPSILON_PX = 0.5f;
 
         CallToActionButton(Context context) {
@@ -160,7 +156,9 @@ final class RectAdViewFactory {
             // Against the whole button, not what is left after its padding:
             // taking the ratio of the remainder left the label at barely a
             // third of the height it sits in.
-            float target = Math.max(1f, heightPx) * CTA_TEXT_HEIGHT_RATIO;
+            float target = Math.max(1f, heightPx) / 3f
+                    * getResources().getDisplayMetrics().scaledDensity
+                    / getResources().getDisplayMetrics().density;
             // Converges in a pass: without the tolerance every resize would set
             // a size that triggers another resize.
             if (Math.abs(getTextSize() - target) < TEXT_SIZE_EPSILON_PX) return;
@@ -193,6 +191,7 @@ final class RectAdViewFactory {
         // AdChoices reserve stand on its top corners, as on the full-screen
         // faces, not on the cell's. Null: they stand on the cell's.
         FrameLayout badgeHost;
+        LinearLayout attributionRow;
         // The picture's row on a side template whose button stands in a row
         // of its own below it: the blurred copy stops at this row's foot, so
         // the button does not stand half on the copy, half on the theme.
@@ -294,7 +293,6 @@ final class RectAdViewFactory {
         ConfigureInsetContent(probe.views, plan);
         ConfigureBadgeOverlays(probe.views, plan);
         ApplyMarkDodges(probe.views, plan);
-        ApplyPlanTextConfiguration(probe.views, plan);
 
         if (probe.views.mediaSlot != null) {
             ViewGroup.LayoutParams layoutParams =
@@ -303,12 +301,18 @@ final class RectAdViewFactory {
             layoutParams.height = plan.mediaHeight;
             probe.views.mediaSlot.setLayoutParams(layoutParams);
         }
+        if (probe.views.callToAction != null) {
+            ViewGroup.LayoutParams action = probe.views.callToAction.getLayoutParams();
+            action.height = CallToActionHeightPx(plan);
+            probe.views.callToAction.setLayoutParams(action);
+        }
         if (probe.views.videoRail != null) {
             ViewGroup.LayoutParams layoutParams =
                     probe.views.videoRail.getLayoutParams();
-            layoutParams.height = plan.mediaHeight;
+            layoutParams.height = VideoRailHeightPx(plan);
             probe.views.videoRail.setLayoutParams(layoutParams);
         }
+        ApplyPlanTextConfiguration(probe.views, plan);
     }
 
     // A cached probe tree was built for some earlier point on the scale
@@ -320,19 +324,18 @@ final class RectAdViewFactory {
           , RectAdLayoutEngine.LayoutPlan plan) {
         if (views.headline != null) {
             views.headline.setTextSize(HeadlineSp(plan));
-            if (!plan.renderVideo) {
-                ApplyTextMode(
-                        plan.marqueeHeadline
-                      , views.headline
-                      , HeadlineMaxLines(plan));
-            }
+            ApplyTextMode(
+                    plan.marqueeHeadline
+                  , views.headline
+                  , HeadlineMaxLines(plan));
         }
         if (views.body != null) {
             views.body.setTextSize(BodySp(plan));
             ApplyTextMode(
-                    plan.marqueeSecondary
+                    plan.marqueeBody
                   , views.body
                   , BodyMaxLines(plan));
+            if (plan.bodyLineLimit > 0) views.body.setEllipsize(TextUtils.TruncateAt.END);
         }
         if (views.advertiser != null) {
             views.advertiser.setTextSize(AdvertiserSp(plan));
@@ -344,12 +347,39 @@ final class RectAdViewFactory {
         if (views.rating != null) {
             views.rating.setTextSize(OptionalSp(plan));
         }
+        if (views.scrim instanceof LinearLayout) {
+            ScrimContent.Arrange((LinearLayout) views.scrim, views.headline, views.advertiser,
+                    views.rating, views.body, views.icon, views.callToAction, plan.width,
+                    plan.height - BadgeHeightPx(plan) - BadgeEdgeInsetPx());
+        }
+        AllocateListing(views, plan);
         // Back to the label its own height gives: an earlier layout of the
         // cached tree may have stretched it.
         if (views.callToAction instanceof CallToActionButton) {
             ((CallToActionButton) views.callToAction).ApplyLabelSize(
                     views.callToAction.getMinHeight());
         }
+    }
+
+    private void AllocateListing(AssetViews views, RectAdLayoutEngine.LayoutPlan plan) {
+        if (views.scrim != null || views.outer == null) return;
+        View block = views.insetContent != null ? views.insetContent : views.outer;
+        // Measure siblings first; the listing gets the width left by its CTA.
+        NativeLayoutRules.Measure(views.outer, plan.width);
+        int width = block.getMeasuredWidth();
+        int height = plan.height - views.outer.getPaddingTop() - views.outer.getPaddingBottom();
+        if (views.videoRail != null) {
+            block = views.videoRail;
+            height = VideoRailHeightPx(plan);
+
+        } else if (plan.showMedia) {
+            if (plan.template == RectAdLayoutEngine.TEMPLATE_MEDIA_LEFT
+                    || plan.template == RectAdLayoutEngine.TEMPLATE_MEDIA_RIGHT) {
+                // The measured listing already excludes the media and its gap.
+            } else height -= plan.mediaHeight + GapForTier(plan.tier);
+        }
+        NativeLayoutRules.Allocate(block, Math.max(1, width), Math.max(1, height),
+                views.headline, views.advertiser, views.body);
     }
 
     NativeAdViewResult BuildNativeAdView(
@@ -372,30 +402,25 @@ final class RectAdViewFactory {
                           , ViewGroup.LayoutParams.MATCH_PARENT);
             InsetSdkOverlay(nativeAdView, contentParams);
             nativeAdView.addView(content, contentParams);
-            if (views.badgeHost != null) {
-                FollowMediaWithSdkMark(
-                        nativeAdView
-                      , content
-                      , views.badgeHost instanceof IconMediaView
-                                ? ((IconMediaView) views.badgeHost).icon
-                                : views.badgeHost);
+            if (views.media != null) {
+                FollowMediaWithSdkMark(nativeAdView, content, views, mainImage, plan.renderVideo, cornerInsetPx);
             }
 
-            if (views.headline != null) {
+            if (IsAttachedAsset(nativeAdView, views.headline)) {
                 nativeAdView.setHeadlineView(views.headline);
             }
-            if (views.body != null) nativeAdView.setBodyView(views.body);
-            if (views.icon != null) nativeAdView.setIconView(views.icon);
-            if (views.callToAction != null) {
+            if (IsAttachedAsset(nativeAdView, views.body)) nativeAdView.setBodyView(views.body);
+            if (IsAttachedAsset(nativeAdView, views.icon)) nativeAdView.setIconView(views.icon);
+            if (IsAttachedAsset(nativeAdView, views.callToAction)) {
                 nativeAdView.setCallToActionView(views.callToAction);
             }
-            if (views.advertiser != null) {
+            if (IsAttachedAsset(nativeAdView, views.advertiser)) {
                 nativeAdView.setAdvertiserView(views.advertiser);
             }
-            if (views.rating != null) {
+            if (IsAttachedAsset(nativeAdView, views.rating)) {
                 nativeAdView.setStarRatingView(views.rating);
             }
-            if (plan.showMedia && !plan.iconMedia && views.media != null) {
+            if (plan.showMedia && !plan.iconMedia && IsAttachedAsset(nativeAdView, views.media)) {
                 // The primary asset must always be registered through
                 // MediaView. Registering it with setImageView() makes AdMob
                 // reject every request for this unit with error code 3
@@ -415,6 +440,16 @@ final class RectAdViewFactory {
         }
     }
 
+    private static boolean IsAttachedAsset(NativeAdView root, View asset) {
+        if (asset == null) return false;
+        android.view.ViewParent parent = asset.getParent();
+        while (parent instanceof View) {
+            if (parent == root) return true;
+            parent = parent.getParent();
+        }
+        return false;
+    }
+
     // The creative's blurred copy behind the picture, run out from it to the
     // cell's edges on the picture's side - across the top over a top band,
     // down the side beside a side column, the whole cell under a background
@@ -429,7 +464,7 @@ final class RectAdViewFactory {
           , RectAdLayoutEngine.LayoutPlan plan) {
         int template = plan.template;
         CreativeBackdrop copy = plan.iconMedia
-                ? new CreativeBackdrop(activity, nativeAd.getIcon().getDrawable())
+                ? new CreativeBackdrop(activity, nativeAd.getIcon().getDrawable(), true)
                 : new CreativeBackdrop(activity, nativeAd);
         root.setBackground(copy);
         root.addOnLayoutChangeListener(
@@ -502,33 +537,50 @@ final class RectAdViewFactory {
     // content takes the padding back through negative margins, as in
     // InsetSdkOverlay, so nothing else moves.
     private static void FollowMediaWithSdkMark(
-            NativeAdView nativeAdView
-          , View content
-          , View media) {
-        media.addOnLayoutChangeListener(
-                (view, left, top, right, bottom
-                      , oldLeft, oldTop, oldRight, oldBottom) -> view.post(() -> {
-            Rect frame = new Rect(0, 0, view.getWidth(), view.getHeight());
+            NativeAdView nativeAdView, View content, AssetViews views,
+            Drawable picture, boolean video, int cornerInset) {
+        nativeAdView.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            View media = views.media;
+            if (media.getWidth() == 0) return;
+            Rect frame = CreativeGeometry.DrawnRect(media, picture, video);
             try {
-                nativeAdView.offsetDescendantRectToMyCoords(view, frame);
+                nativeAdView.offsetDescendantRectToMyCoords(media, frame);
             } catch (IllegalArgumentException exception) {
                 return;
+            }
+            boolean leftCorner = frame.left < cornerInset && frame.top < cornerInset;
+            boolean rightCorner = frame.right > nativeAdView.getWidth() - cornerInset
+                    && frame.top < cornerInset;
+            if (leftCorner) frame.left = cornerInset;
+            if (rightCorner) frame.right = nativeAdView.getWidth() - cornerInset;
+            if (leftCorner || rightCorner) frame.top = cornerInset;
+            View badgeHost = (View) views.attribution.getParent();
+            Rect badgeFrame = new Rect(frame);
+            int[] rootAt = new int[2];
+            int[] hostAt = new int[2];
+            nativeAdView.getLocationInWindow(rootAt);
+            badgeHost.getLocationInWindow(hostAt);
+            badgeFrame.offset(rootAt[0] - hostAt[0], rootAt[1] - hostAt[1]);
+            // The slot places its own badge inside its rounded outline.
+            if (badgeHost instanceof IconMediaView) badgeFrame.set(0, 0, 0, 0);
+            FrameLayout.LayoutParams badge = (FrameLayout.LayoutParams) views.attribution.getLayoutParams();
+            if (badge.leftMargin != badgeFrame.left || badge.topMargin != badgeFrame.top) {
+                badge.leftMargin = badgeFrame.left;
+                badge.topMargin = badgeFrame.top;
+                views.attribution.setLayoutParams(badge);
             }
             int padTop = Math.max(0, frame.top);
             int padRight = Math.max(0, nativeAdView.getWidth() - frame.right);
             if (nativeAdView.getPaddingTop() == padTop
-                    && nativeAdView.getPaddingRight() == padRight) {
-                return;
-            }
+                    && nativeAdView.getPaddingRight() == padRight) return;
             int padLeft = nativeAdView.getPaddingLeft();
             int padBottom = nativeAdView.getPaddingBottom();
             nativeAdView.setPadding(padLeft, padTop, padRight, padBottom);
             nativeAdView.setClipToPadding(false);
-            FrameLayout.LayoutParams params =
-                    (FrameLayout.LayoutParams) content.getLayoutParams();
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) content.getLayoutParams();
             params.setMargins(-padLeft, -padTop, -padRight, -padBottom);
             content.setLayoutParams(params);
-        }));
+        });
     }
 
     // The padding reaches the AdChoices mark only while every layer the SDK
@@ -560,7 +612,7 @@ final class RectAdViewFactory {
             if (sdkLayerProblemReported) return;
 
             sdkLayerProblemReported = true;
-            Log.w(TAG, "Rect ad AdChoices inset may not reach the mark (GMA "
+            Log.d(TAG, "Rect ad AdChoices inset may not reach the mark (GMA "
                     + SdkVersion() + "): " + problem
                     + " - update InsetSdkOverlay for this SDK");
             return;
@@ -630,7 +682,7 @@ final class RectAdViewFactory {
     // floor, not an addend: the content edge inset and the corner
     // clearance both measure from the same cell edge.
     private int BadgeEdgeInsetPx() {
-        return Math.max(CONTENT_EDGE_INSET_PX, cornerInsetPx);
+        return cornerInsetPx;
     }
 
     boolean HasVideoContent() {
@@ -785,7 +837,7 @@ final class RectAdViewFactory {
             } else {
                 minimumDp = VIDEO_RAIL_MIN_WIDTH_COMPACT_DP;
             }
-            return Dp(minimumDp) + VideoColumnCornerOffsetPx();
+            return Dp(minimumDp);
         } else if (plan.tier
                 == RectAdLayoutEngine.TIER_ROOMY) {
             minimumDp = MEDIA_LEFT_TEXT_WIDTH_ROOMY_DP;
@@ -814,7 +866,7 @@ final class RectAdViewFactory {
         LinearLayout outer = new LinearLayout(activity);
         views.outer = outer;
         outer.setOrientation(LinearLayout.VERTICAL);
-        outer.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        outer.setGravity(Gravity.CENTER);
         // The corner clearance, spent here once for everything the column
         // holds - media band, side rail, texts, button. The scrim template
         // spends none here: the creative's blurred copy runs under the curve, the
@@ -826,6 +878,27 @@ final class RectAdViewFactory {
         int outerInset = mediaIsBackground ? 0 : cornerInsetPx;
         outer.setPadding(outerInset, outerInset, outerInset, outerInset);
 
+        if (!plan.showMedia) {
+            root.setBackgroundColor(AdTheme.Surface(activity));
+            outer.setPadding(outerInset, outerInset + BadgeHeightPx(plan),
+                    outerInset, outerInset);
+            boolean inlineAction = plan.height < Dp(160);
+            LinearLayout text = BuildIdentityAndText(views, plan, probe, !inlineAction);
+            if (inlineAction) {
+                LinearLayout row = new LinearLayout(activity);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+                AddCallToAction(row, views, plan, Dp(plan.actionGapDp), false);
+                outer.addView(row, new LinearLayout.LayoutParams(-1, -2));
+                views.insetContent = text;
+                return FinishContentRoot(root, outer, views, plan);
+            }
+            views.insetContent = text;
+            views.insetContentAvoidsBadges = false;
+            outer.addView(text, new LinearLayout.LayoutParams(-1, -2));
+            return FinishContentRoot(root, outer, views, plan);
+        }
+
         if (mediaIsBackground) {
             View backgroundMedia = CreateMediaView(
                     plan
@@ -836,117 +909,30 @@ final class RectAdViewFactory {
             // paints over the whole cell (BuildNativeAdView): beside the
             // MediaView, never inside it - the SDK owns the MediaView's
             // children and they do not survive binding.
-            // The picture itself stands clear of the curve, so its corners
-            // touch it and not a pixel of the creative is cut: the native
-            // policy lets a picture lose only width.
+            // The fitted creative uses the whole frame; no inset ring.
             FrameLayout.LayoutParams backgroundMediaParams =
                     new FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT
                           , ViewGroup.LayoutParams.MATCH_PARENT);
             backgroundMediaParams.setMargins(
-                    cornerInsetPx, cornerInsetPx, cornerInsetPx, cornerInsetPx);
+                    0, 0, 0, 0);
             root.addView(backgroundMedia, backgroundMediaParams);
 
-            // One veil over the whole cell, not a band that stops short of
-            // the top edge: the media reads as the panel's background
-            // through it and no uncovered strip is left above the text.
             View veil = new View(activity);
-            veil.setBackgroundColor(
-                    Color.parseColor(SCRIM_BACKGROUND_COLOR));
-            veil.setClickable(false);
-            veil.setFocusable(false);
-            root.addView(
-                    veil
-                  , new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                      , ViewGroup.LayoutParams.MATCH_PARENT));
-
+            root.addView(veil, new FrameLayout.LayoutParams(-1, -1));
             LinearLayout scrim = new LinearLayout(activity);
-            scrim.setOrientation(LinearLayout.VERTICAL);
-            // Slim borders: the veil already separates the text from the
-            // picture, so the block spends only the tier's own gap on every
-            // side - a tiny cell cannot afford more.
-            // A hair of breathing room, sized by the cell instead of
-            // by the tier: enough that the text is not printed onto the
-            // picture's edge, never enough to read as a border. It counts
-            // from that edge, which stands the corner clearance in from the
-            // cell's.
-            int scrimPad = cornerInsetPx + CellEdgePaddingPx();
-            scrim.setPadding(scrimPad, scrimPad, scrimPad, scrimPad);
-
-            views.headline = CreateText(
-                    nativeAd.getHeadline()
-                  , HeadlineSp(plan)
-                  , true
-                  , NO_POLICY_TEXT_LIMIT_UNITS);
-            ApplyTextMode(
-                    plan.marqueeHeadline
-                  , views.headline
-                  , HeadlineMaxLines(plan));
-            // The icon only shares the headline's line while the line keeps a
-            // usable width for text - a marquee squeezed into a sliver reads
-            // worse than no icon row at all. Below that floor the icon stands
-            // alone and every text follows at full width.
-            int scrimContentWidth =
-                    Math.max(0, plan.width - 2 * scrimPad);
-            boolean iconStandsAlone = plan.showIcon
-                    && HasRenderableIcon()
-                    && scrimContentWidth
-                                - IconSizeForTier(plan.tier)
-                                - gap
-                            < Dp(MIN_ICON_ROW_TEXT_WIDTH_DP);
-            LinearLayout headlineRow = null;
-            if (iconStandsAlone) {
-                AddIcon(scrim, views, plan.tier, 0, probe);
-                if (views.icon != null) {
-                    LinearLayout.LayoutParams iconParams =
-                            (LinearLayout.LayoutParams)
-                                    views.icon.getLayoutParams();
-                    iconParams.gravity = Gravity.CENTER_HORIZONTAL;
-                    iconParams.bottomMargin = gap;
-                    views.icon.setLayoutParams(iconParams);
-                }
-                scrim.addView(
-                        views.headline
-                      , new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                          , ViewGroup.LayoutParams.WRAP_CONTENT));
-            } else {
-                headlineRow = new LinearLayout(activity);
-                headlineRow.setOrientation(LinearLayout.HORIZONTAL);
-                headlineRow.setGravity(Gravity.CENTER_VERTICAL);
-                if (plan.showIcon) {
-                    AddIcon(headlineRow, views, plan.tier, gap, probe);
-                }
-                headlineRow.addView(
-                        views.headline
-                      , new LinearLayout.LayoutParams(
-                            0
-                          , ViewGroup.LayoutParams.WRAP_CONTENT
-                          , 1f));
-                scrim.addView(
-                        headlineRow
-                      , new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                          , ViewGroup.LayoutParams.WRAP_CONTENT));
-            }
+            views.headline = CreateText(nativeAd.getHeadline(), HeadlineSp(plan), true, NO_POLICY_TEXT_LIMIT_UNITS);
+            scrim.addView(views.headline);
+            AddIcon(scrim, views, plan.tier, gap, probe);
             AddBodyAndOptional(scrim, views, plan);
             AddCallToAction(scrim, views, plan, gap, true);
-            if (iconStandsAlone) CentreBlockUnderIcon(views);
-            if (headlineRow != null) {
-                SetBadgeBesideIcon(scrim, headlineRow, views, plan, scrimPad);
-            }
-
-            // Not the inset content: ConfigureInsetContent would
-            // reset the scrim's own padding to the slot edge.
             views.scrim = scrim;
-            outer.setGravity(
-                    Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            outer.addView(
-                    scrim
-                  , new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                      , ViewGroup.LayoutParams.WRAP_CONTENT));
+            ScrimContent.Arrange(scrim, views.headline, views.advertiser, views.rating,
+                    views.body, views.icon, views.callToAction, plan.width,
+                    plan.height - BadgeHeightPx(plan) - BadgeEdgeInsetPx());
+            ProtectionScrim.Attach(veil, scrim);
+            outer.setGravity(Gravity.BOTTOM | Gravity.LEFT);
+            outer.addView(scrim, new LinearLayout.LayoutParams(-1, -2));
             return FinishContentRoot(root, outer, views, plan);
         }
 
@@ -1100,11 +1086,12 @@ final class RectAdViewFactory {
                     ViewGroup.LayoutParams.MATCH_PARENT
                   , fillsAvailableHeight
                             ? ViewGroup.LayoutParams.MATCH_PARENT
-                            : ViewGroup.LayoutParams.WRAP_CONTENT));
+                            : ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         AddBadgeOverlays(root, views);
         ConfigureInsetContent(views, plan);
         ConfigureBadgeOverlays(views, plan);
         ApplyMarkDodges(views, plan);
+        AllocateListing(views, plan);
         return root;
     }
 
@@ -1253,7 +1240,7 @@ final class RectAdViewFactory {
     // AdChoices reserve join (AddBadgeOverlays) so they keep its corners
     // wherever the row places it.
     private View FrameBadgesOnMedia(View mediaView, AssetViews views) {
-        // The icon's slot places the marks on the icon itself.
+        // The stand-in slot carries its corner marks.
         if (mediaView instanceof IconMediaView) return mediaView;
 
         FrameLayout frame = new FrameLayout(activity);
@@ -1273,8 +1260,9 @@ final class RectAdViewFactory {
             FrameLayout root
           , AssetViews views) {
         FrameLayout host = views.badgeHost != null ? views.badgeHost : root;
-        views.attribution = new TextView(activity);
+        views.attribution = new NativeTextView(activity);
         views.attribution.setText(ATTRIBUTION_TEXT);
+        views.attribution.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         views.attribution.setTextColor(AdTheme.ATTRIBUTION_TEXT);
         views.attribution.setGravity(Gravity.CENTER);
         views.attribution.setIncludeFontPadding(false);
@@ -1285,7 +1273,11 @@ final class RectAdViewFactory {
         attributionBackground.setShape(GradientDrawable.RECTANGLE);
         attributionBackground.setColor(AdTheme.ATTRIBUTION);
         views.attribution.setBackground(attributionBackground);
-        host.addView(views.attribution);
+        if (views.attributionRow != null) {
+            LinearLayout.LayoutParams badge = new LinearLayout.LayoutParams(Dp(26), Dp(18));
+            badge.rightMargin = Dp(8);
+            views.attributionRow.addView(views.attribution, 0, badge);
+        } else host.addView(views.attribution);
 
         if (nativeAd.getAdChoicesInfo() != null) {
             views.adChoicesReserve = new View(activity);
@@ -1303,15 +1295,9 @@ final class RectAdViewFactory {
         if (plan.template
                     == RectAdLayoutEngine.TEMPLATE_MEDIA_LEFT
                 && plan.renderVideo) {
-            // The rail runs the cell's height, out through the column's
-            // clearance, so the clearance comes back here, above and below.
-            // The badges stand on the video's corners, not over the rail.
             int edgePadding = Dp(VIDEO_RAIL_EDGE_PADDING_DP);
             views.insetContent.setPadding(
-                    edgePadding
-                  , cornerInsetPx + edgePadding
-                  , edgePadding
-                  , cornerInsetPx + edgePadding);
+                    edgePadding, edgePadding, edgePadding, edgePadding);
             return;
         }
 
@@ -1332,50 +1318,6 @@ final class RectAdViewFactory {
         }
     }
 
-    // The scrim's first row: when the name beside the icon is shorter than
-    // the icon by the badge's height, the badge stands in that room, over
-    // the name, instead of in the cell's corner - the row keeps its height
-    // and the icon its place. The name steps down by a margin, not padding,
-    // so its view stays clear of the badge. The AdChoices side is the mark
-    // dodge's (DodgeAdChoicesMark).
-    private void SetBadgeBesideIcon(
-            LinearLayout scrim
-          , LinearLayout row
-          , AssetViews views
-          , RectAdLayoutEngine.LayoutPlan plan
-          , int scrimPad) {
-        if (views.icon == null || views.icon.getParent() != row) return;
-
-        int width = View.MeasureSpec.makeMeasureSpec(plan.width, View.MeasureSpec.EXACTLY);
-        int free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
-        scrim.measure(width, free);
-        TextView headline = views.headline;
-        LinearLayout.LayoutParams iconParams =
-                (LinearLayout.LayoutParams) views.icon.getLayoutParams();
-        int step = BadgeHeightPx(plan) + Dp(2);
-        if (headline.getMeasuredHeight() + step
-                > iconParams.topMargin
-                        + views.icon.getMeasuredHeight()
-                        + iconParams.bottomMargin) {
-            return;
-        }
-
-        LinearLayout.LayoutParams headlineParams =
-                (LinearLayout.LayoutParams) headline.getLayoutParams();
-        headlineParams.topMargin += step;
-        headline.setLayoutParams(headlineParams);
-        scrim.measure(width, free);
-        views.attributionLeft = scrimPad
-                + iconParams.leftMargin
-                + views.icon.getMeasuredWidth()
-                + iconParams.rightMargin;
-        views.attributionTop = plan.height
-                - scrim.getMeasuredHeight()
-                + scrimPad
-                + (row.getMeasuredHeight()
-                        - headline.getMeasuredHeight()
-                        - headlineParams.topMargin) / 2;
-    }
 
     private void ConfigureBadgeOverlays(
             AssetViews views
@@ -1393,7 +1335,8 @@ final class RectAdViewFactory {
                     TypedValue.COMPLEX_UNIT_PX
                   , Math.max(
                         1f
-                      , badgeHeight * ATTRIBUTION_TEXT_HEIGHT_RATIO));
+                      , 11 * density * badgeHeight
+                        / Math.max(1, (int) (ATTRIBUTION_HEIGHT_DP * density))));
             FrameLayout.LayoutParams attributionParams =
                     new FrameLayout.LayoutParams(
                             attributionWidth
@@ -1405,7 +1348,7 @@ final class RectAdViewFactory {
             attributionParams.topMargin = views.attributionTop >= 0
                     ? views.attributionTop
                     : edgeInset;
-            views.attribution.setLayoutParams(attributionParams);
+            if (views.attributionRow == null) views.attribution.setLayoutParams(attributionParams);
         }
         if (views.adChoicesReserve != null) {
             int markSize = Dp(AD_CHOICES_MARK_DP);
@@ -1420,17 +1363,9 @@ final class RectAdViewFactory {
         }
     }
 
-    // The overlay's badge size wherever the cell has room for it; only a
-    // thin cell shrinks it, and a cell of 48dp or more never under 16dp, so
-    // its text stays readable (10dp).
-    private int BadgeHeightPx(
-            RectAdLayoutEngine.LayoutPlan plan) {
-        return Clamp(
-                Math.round(slotShortSidePx * BADGE_SHORT_SIDE_RATIO)
-              , slotShortSidePx >= Dp(48)
-                        ? Dp(16)
-                        : MIN_ATTRIBUTION_SIZE_PX
-              , Dp(ATTRIBUTION_HEIGHT_DP));
+    private int BadgeHeightPx(RectAdLayoutEngine.LayoutPlan plan) {
+        return Math.max(MIN_ATTRIBUTION_SIZE_PX,
+                Math.min((int) (ATTRIBUTION_HEIGHT_DP * density), Math.min(plan.width, plan.height)));
     }
 
     private int AttributionWidthPx(
@@ -1447,13 +1382,18 @@ final class RectAdViewFactory {
               , Math.min(Dp(ATTRIBUTION_WIDTH_DP), maximumWidth));
     }
 
-    // The video's column and the rail beside it: the icon and the headline
-    // at the rail's top, the button at its foot. The column runs the cell's
-    // whole height, so a cell of video's 120dp floor still hosts one, and
-    // stands a whole corner radius in from the left edge, where the rounding
-    // reaches no frame of the video; the creative's blurred copy behind it
-    // fills the curve (CreativeBackdrop). The rail keeps the clearance; the
-    // badge and the AdChoices mark stand on the video's top corners.
+    int VideoRailMinimumHeightPx(RectAdLayoutEngine.LayoutPlan plan) {
+        return Math.max(VideoRailIconSizeForTier(plan.tier),
+                CallToActionHeightPx(plan)) + 2 * Dp(VIDEO_RAIL_EDGE_PADDING_DP);
+    }
+
+    private int VideoRailHeightPx(RectAdLayoutEngine.LayoutPlan plan) {
+        int height = Math.max(0, plan.height - 2 * cornerInsetPx);
+        return plan.callToActionBelow
+                ? height - plan.mediaHeight - GapForTier(plan.tier)
+                : height;
+    }
+
     private void BuildVideoMediaLeftContent(
             LinearLayout outer
           , View mediaView
@@ -1462,35 +1402,26 @@ final class RectAdViewFactory {
           , boolean probe) {
         int gap = GapForTier(plan.tier);
         LinearLayout row = new LinearLayout(activity);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout.LayoutParams mediaLayoutParams =
-                new LinearLayout.LayoutParams(
-                        plan.mediaWidth
-                      , plan.mediaHeight);
-        mediaLayoutParams.setMarginStart(VideoColumnCornerOffsetPx());
-        mediaLayoutParams.setMarginEnd(gap);
-        row.addView(FrameBadgesOnMedia(mediaView, views), mediaLayoutParams);
+        row.setOrientation(plan.callToActionBelow
+                ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams mediaParams = new LinearLayout.LayoutParams(
+                plan.mediaWidth, plan.mediaHeight);
+        mediaParams.gravity = Gravity.CENTER;
+        if (plan.callToActionBelow) mediaParams.bottomMargin = gap;
+        else mediaParams.rightMargin = gap;
+        row.addView(FrameBadgesOnMedia(mediaView, views), mediaParams);
 
         LinearLayout rail = BuildVideoSideRail(views, plan, probe);
         views.videoRail = rail;
         views.insetContent = rail;
         views.insetContentAvoidsBadges = false;
-        row.addView(
-                rail
-              , new LinearLayout.LayoutParams(
-                    0
-                  , plan.mediaHeight
-                  , 1f));
-        // Out through the column's clearance at the top and the foot.
-        LinearLayout.LayoutParams rowParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                      , ViewGroup.LayoutParams.WRAP_CONTENT);
-        rowParams.topMargin = -cornerInsetPx;
-        rowParams.bottomMargin = -cornerInsetPx;
-        outer.addView(row, rowParams);
+        row.addView(rail, new LinearLayout.LayoutParams(
+                plan.callToActionBelow ? ViewGroup.LayoutParams.MATCH_PARENT : 0,
+                VideoRailHeightPx(plan), plan.callToActionBelow ? 0f : 1f));
+        outer.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                plan.height - 2 * cornerInsetPx));
     }
 
     private LinearLayout BuildVideoSideRail(
@@ -1498,65 +1429,82 @@ final class RectAdViewFactory {
           , RectAdLayoutEngine.LayoutPlan plan
           , boolean probe) {
         int gap = GapForTier(plan.tier);
+        boolean bottom = plan.callToActionBelow;
         LinearLayout rail = new LinearLayout(activity);
-        rail.setOrientation(LinearLayout.VERTICAL);
-        rail.setGravity(Gravity.CENTER_HORIZONTAL);
-
-        LinearLayout identityRow = new LinearLayout(activity);
-        identityRow.setOrientation(LinearLayout.HORIZONTAL);
-        identityRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        AddSizedIcon(
-                identityRow
-              , views
-              , VideoRailIconSizeForTier(plan.tier)
-              , gap
-              , probe);
-
-        views.headline = CreateText(
-                nativeAd.getHeadline()
-              , HeadlineSp(plan)
-              , true
-              , NO_POLICY_TEXT_LIMIT_UNITS);
-        // One line by design, so it marquees rather than ellipsizing: the
-        // headline is either whole or on a line that scrolls, never cut. A
-        // marquee only moves a value longer than its line.
-        ApplyTextMode(true, views.headline, 1);
+        rail.setOrientation(bottom ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        rail.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        AddSizedIcon(rail, views, VideoRailIconSizeForTier(plan.tier),
+                bottom ? Math.max(gap, Dp(8)) : 0, probe);
+        if (!bottom && views.icon != null) {
+            LinearLayout.LayoutParams iconParams =
+                    (LinearLayout.LayoutParams) views.icon.getLayoutParams();
+            iconParams.bottomMargin = gap;
+            views.icon.setLayoutParams(iconParams);
+        }
+        LinearLayout texts = new LinearLayout(activity);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        views.headline = CreateText(nativeAd.getHeadline(), HeadlineSp(plan),
+                true, NO_POLICY_TEXT_LIMIT_UNITS);
+        ApplyTextMode(plan.marqueeHeadline, views.headline, HeadlineMaxLines(plan));
         views.headline.setIncludeFontPadding(false);
-        views.headline.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        views.headline.setMinWidth(0);
-        views.headline.setMinimumWidth(0);
-        views.headline.setPadding(
-                0
-              , Dp(VIDEO_HEADLINE_VERTICAL_PADDING_DP)
-              , Dp(VIDEO_HEADLINE_HORIZONTAL_PADDING_DP)
-              , Dp(VIDEO_HEADLINE_VERTICAL_PADDING_DP));
-        identityRow.addView(
-                views.headline
-              , new LinearLayout.LayoutParams(
-                    0
-                  , ViewGroup.LayoutParams.WRAP_CONTENT
-                  , 1f));
-        rail.addView(
-                identityRow
-              , new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                  , ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        View spacer = new View(activity);
-        rail.addView(
-                spacer
-              , new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                  , 0
-                  , 1f));
-
-        AddCallToAction(rail, views, plan, gap, true);
+        views.headline.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        texts.addView(views.headline, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        AddBodyAndOptional(texts, views, plan);
+        rail.addView(texts, new LinearLayout.LayoutParams(
+                bottom ? 0 : ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, bottom ? 1f : 0f));
+        AddCallToAction(rail, views, plan, gap, !bottom);
         if (views.callToAction != null) {
             views.callToAction.setSingleLine(false);
             views.callToAction.setMaxLines(2);
             views.callToAction.setGravity(Gravity.CENTER);
+            if (bottom) {
+                LinearLayout.LayoutParams ctaParams =
+                        (LinearLayout.LayoutParams) views.callToAction.getLayoutParams();
+                ctaParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                ctaParams.height = CallToActionHeightPx(plan);
+                ctaParams.topMargin = 0;
+                ctaParams.leftMargin = gap;
+                views.callToAction.setLayoutParams(ctaParams);
+            }
+        }
+        if (views.body != null) {
+            int edge = Dp(VIDEO_RAIL_EDGE_PADDING_DP);
+            int railWidth = plan.width - 2 * cornerInsetPx
+                    - (bottom ? 0 : plan.mediaWidth + gap) - 2 * edge;
+            int railHeight = VideoRailHeightPx(plan) - 2 * edge;
+            int widthSpec = View.MeasureSpec.makeMeasureSpec(Math.max(1, railWidth),
+                    View.MeasureSpec.EXACTLY);
+            int freeSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+            for (int lines = BodyMaxLines(plan); lines >= 1; --lines) {
+                views.body.setMaxLines(lines);
+                rail.measure(widthSpec, freeSpec);
+                if (rail.getMeasuredHeight() <= railHeight) break;
+            }
+            if (rail.getMeasuredHeight() > railHeight) {
+                views.body.setVisibility(View.GONE);
+                rail.measure(widthSpec, freeSpec);
+            }
+            if (rail.getMeasuredHeight() > railHeight && views.icon != null) {
+                views.icon.setVisibility(View.GONE);
+            }
         }
         return rail;
+    }
+
+    private boolean IconNeedsOwnRow(RectAdLayoutEngine.LayoutPlan plan, int width) {
+        if (width < Dp(MIN_ICON_ROW_TEXT_WIDTH_DP)) return true;
+        TextView probe = CreateText(nativeAd.getHeadline(), HeadlineSp(plan), true, NO_POLICY_TEXT_LIMIT_UNITS);
+        probe.setSingleLine(false);
+        probe.setHorizontallyScrolling(false);
+        // Four lines answer the only question: does the headline exceed three?
+        probe.setMaxLines(4);
+        probe.setEllipsize(TextUtils.TruncateAt.END);
+        probe.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return probe.getLineCount() > 3;
     }
 
     private LinearLayout BuildIdentityAndText(
@@ -1574,20 +1522,18 @@ final class RectAdViewFactory {
         int gap = GapForTier(plan.tier);
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setGravity(Gravity.TOP);
+        content.setGravity(Gravity.CENTER_VERTICAL);
 
         // The same floor the scrim template applies: the icon only shares
         // the headline's line while the line keeps a usable text width. In a
         // narrow column beside the media it stands alone instead, and the
         // texts follow below at the column's full width.
         int textColumnWidth =
-                Math.max(0, plan.width - plan.mediaWidth - gap);
+                Math.max(0, plan.width - (plan.showMedia ? plan.mediaWidth + gap : 0)
+                        - 2 * cornerInsetPx);
         boolean iconStandsAlone = plan.showIcon
                 && HasRenderableIcon()
-                && textColumnWidth
-                            - IconSizeForTier(plan.tier)
-                            - gap
-                        < Dp(MIN_ICON_ROW_TEXT_WIDTH_DP);
+                && IconNeedsOwnRow(plan, textColumnWidth - IconSizeForTier(plan.tier) - gap);
         if (iconStandsAlone) {
             AddIcon(content, views, plan.tier, 0, probe);
             if (views.icon != null) {
@@ -1636,14 +1582,15 @@ final class RectAdViewFactory {
                   , ViewGroup.LayoutParams.WRAP_CONTENT));
 
         AddBodyAndOptional(content, views, plan);
-
-        View spacer = new View(activity);
-        content.addView(
-                spacer
-              , new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                  , 0
-                  , 1f));
+        if (!plan.showMedia && views.icon != null && views.advertiser != null) {
+            LinearLayout row = new LinearLayout(activity);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            int index = content.indexOfChild(views.advertiser);
+            content.removeView(views.advertiser);
+            row.addView(views.advertiser, new LinearLayout.LayoutParams(0, -2, 1f));
+            content.addView(row, index, new LinearLayout.LayoutParams(-1, -2));
+            views.attributionRow = row;
+        }
 
         if (includeCallToAction) {
             AddCallToAction(content, views, plan, gap, true);
@@ -1661,7 +1608,7 @@ final class RectAdViewFactory {
         int gap = GapForTier(plan.tier);
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setGravity(Gravity.TOP);
+        content.setGravity(Gravity.CENTER_VERTICAL);
 
         // The text takes the whole band above the button and centres itself
         // in it rather than clinging to the top edge with the space left
@@ -1709,7 +1656,7 @@ final class RectAdViewFactory {
                       , probe);
             }
         }
-        AddCallToAction(actionRow, views, plan, gap, false);
+        AddCallToAction(actionRow, views, plan, gap, true);
         if (views.callToAction != null) {
             LinearLayout.LayoutParams callToActionParams =
                     (LinearLayout.LayoutParams)
@@ -1717,6 +1664,7 @@ final class RectAdViewFactory {
             callToActionParams.width = 0;
             callToActionParams.weight = 1f;
             callToActionParams.setMarginStart(0);
+            callToActionParams.topMargin = 0;
             views.callToAction.setLayoutParams(callToActionParams);
         }
         // With an icon beside it, the icon already fixes this row's height; a
@@ -1738,7 +1686,7 @@ final class RectAdViewFactory {
                 new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT
                       , ViewGroup.LayoutParams.WRAP_CONTENT);
-        actionRowParams.topMargin = gap;
+        actionRowParams.topMargin = Dp(plan.actionGapDp);
         content.addView(actionRow, actionRowParams);
         return content;
     }
@@ -1747,22 +1695,6 @@ final class RectAdViewFactory {
             LinearLayout parent
           , AssetViews views
           , RectAdLayoutEngine.LayoutPlan plan) {
-        String bodyValue = nativeAd.getBody();
-        if (plan.showBody && !TextUtils.isEmpty(bodyValue)) {
-            views.body = CreateText(
-                    bodyValue
-                  , BodySp(plan)
-                  , false
-                  , NO_POLICY_TEXT_LIMIT_UNITS);
-            ApplyTextMode(
-                    plan.marqueeSecondary
-                  , views.body
-                  , BodyMaxLines(plan));
-            views.body.setTextColor(SecondaryTextColor());
-            views.body.setIncludeFontPadding(false);
-            parent.addView(views.body, WrapContentParams());
-        }
-
         if (plan.showAdvertiser) {
             views.advertiser = CreateText(
                     nativeAd.getAdvertiser()
@@ -1793,6 +1725,23 @@ final class RectAdViewFactory {
             views.rating.setTextColor(SecondaryTextColor());
             parent.addView(views.rating, WrapContentParams());
         }
+        String bodyValue = nativeAd.getBody();
+        if (plan.showBody && !TextUtils.isEmpty(bodyValue)) {
+            views.body = CreateText(
+                    bodyValue
+                  , BodySp(plan)
+                  , false
+                  , NO_POLICY_TEXT_LIMIT_UNITS);
+            ApplyTextMode(
+                    plan.marqueeBody
+                  , views.body
+                  , BodyMaxLines(plan));
+            if (plan.bodyLineLimit > 0) views.body.setEllipsize(TextUtils.TruncateAt.END);
+            views.body.setTextColor(SecondaryTextColor());
+            views.body.setIncludeFontPadding(false);
+            parent.addView(views.body, WrapContentParams());
+        }
+
     }
 
     private int SecondaryTextColor() {
@@ -1911,8 +1860,10 @@ final class RectAdViewFactory {
                         fullWidth
                                 ? ViewGroup.LayoutParams.MATCH_PARENT
                                 : ViewGroup.LayoutParams.WRAP_CONTENT
-                      , ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (fullWidth) layoutParams.topMargin = gap;
+                       , callToActionHeight);
+        layoutParams.gravity = Gravity.CENTER;
+        ((NativeCallToActionButton) views.callToAction).compact = !fullWidth;
+        if (fullWidth) layoutParams.topMargin = Dp(plan.actionGapDp);
         else layoutParams.setMarginStart(gap);
         parent.addView(views.callToAction, layoutParams);
     }
@@ -1932,7 +1883,13 @@ final class RectAdViewFactory {
         // the fitted picture leaves shows the creative's blurred copy behind
         // it (CreativeBackdrop).
         mediaView.setBackgroundColor(Color.TRANSPARENT);
-        mediaView.setImageScaleType(ImageView.ScaleType.FIT_CENTER);
+        boolean heightFill = plan.template == RectAdLayoutEngine.TEMPLATE_MEDIA_BACKGROUND
+                && mainImage != null && mainImage.getIntrinsicHeight() > 0
+                && mainImage.getIntrinsicWidth() / (float) mainImage.getIntrinsicHeight()
+                        > plan.width / (float) plan.height;
+        ImageView.ScaleType imageScale = heightFill
+                ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER;
+        mediaView.setImageScaleType(imageScale);
         views.media = mediaView;
         views.mediaSlot = mediaView;
         if (probe) return mediaView;
@@ -1955,7 +1912,7 @@ final class RectAdViewFactory {
                     "Main image is required for an image fallback layout");
         }
         ImageView fallbackImageView = new ImageView(activity);
-        fallbackImageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        fallbackImageView.setScaleType(imageScale);
         fallbackImageView.setAdjustViewBounds(false);
         fallbackImageView.setImageDrawable(mainImage);
         mediaView.addView(
@@ -2023,25 +1980,15 @@ final class RectAdViewFactory {
         text.setSingleLine(maxLines <= 1);
         text.setMaxLines(Math.max(1, maxLines));
         text.setHorizontallyScrolling(false);
-        text.setEllipsize(null);
+        text.setEllipsize(TextUtils.TruncateAt.END);
         text.setSelected(false);
     }
 
     private int HeadlineMaxLines(
             RectAdLayoutEngine.LayoutPlan plan) {
-        if (plan.renderVideo) return 1;
-        if (RectAdLayoutEngine.IsMediaSide(plan.template)) {
-            return plan.tier == RectAdLayoutEngine.TIER_ROOMY
-                    ? 3
-                    : 2;
-        }
-        if (plan.template
-                == RectAdLayoutEngine.TEMPLATE_MEDIA_TOP) {
-            return plan.tier == RectAdLayoutEngine.TIER_COMPACT
-                    ? 2
-                    : 3;
-        }
-        return 2;
+        // The fit ladder measures the whole candidate before accepting it.
+        int height = plan.renderVideo ? VideoRailHeightPx(plan) : plan.height;
+        return Math.max(1, height / Math.max(1, Dp(HEADLINE_MIN_SP)));
     }
 
     // Beside the media and under it the body takes the lines it needs: the
@@ -2049,32 +1996,15 @@ final class RectAdViewFactory {
     // what the whole text leaves.
     private int BodyMaxLines(
             RectAdLayoutEngine.LayoutPlan plan) {
-        if (plan.renderVideo) return 0;
-        if (RectAdLayoutEngine.IsMediaSide(plan.template)) {
-            if (ShouldPrioritizeMediaSize(plan)) return 1;
-            return WHOLE_BODY_MAX_LINES;
-        }
-        if (plan.template
-                == RectAdLayoutEngine.TEMPLATE_MEDIA_TOP) {
-            return WHOLE_BODY_MAX_LINES;
-        }
-        return plan.tier == RectAdLayoutEngine.TIER_COMPACT
-                ? 1
-                : 2;
+        if (plan.bodyLineLimit > 0) return plan.bodyLineLimit;
+        int height = plan.renderVideo ? VideoRailHeightPx(plan) : plan.height;
+        return Math.max(1, height / Math.max(1, Dp(SECONDARY_MIN_SP)));
     }
 
     private int AdvertiserMaxLines(
             RectAdLayoutEngine.LayoutPlan plan) {
-        if (plan.renderVideo) return 0;
-        if (RectAdLayoutEngine.IsMediaSide(plan.template)) {
-            if (ShouldPrioritizeMediaSize(plan)) return 1;
-            return plan.tier == RectAdLayoutEngine.TIER_ROOMY
-                    ? 2
-                    : 1;
-        }
-        return plan.tier == RectAdLayoutEngine.TIER_ROOMY
-                ? 2
-                : 1;
+        int height = plan.renderVideo ? VideoRailHeightPx(plan) : plan.height;
+        return Math.max(1, height / Math.max(1, Dp(SECONDARY_MIN_SP)));
     }
 
     private boolean ShouldPrioritizeMediaSize(
@@ -2095,7 +2025,7 @@ final class RectAdViewFactory {
           , float sizeSp
           , boolean bold
           , int policyTextLimitUnits) {
-        TextView text = new TextView(activity);
+        TextView text = new NativeTextView(activity);
         text.setText(
                 RectAdLayoutValidator.TruncatePolicyText(
                         value
@@ -2193,18 +2123,7 @@ final class RectAdViewFactory {
 
     int CallToActionHeightPx(
             RectAdLayoutEngine.LayoutPlan plan) {
-        if (plan.template
-                    == RectAdLayoutEngine.TEMPLATE_MEDIA_LEFT
-                && plan.renderVideo) {
-            return VideoRailCallToActionHeightForTier(plan.tier);
-        }
-        // Sized from the slot rather than from the height this particular plan
-        // settled on, so the button - and the label derived from it - comes out
-        // the same whichever layout wins.
-        return Clamp(
-                Math.round(slotShortSidePx * CTA_SHORT_SIDE_RATIO)
-              , Dp(CTA_MIN_HEIGHT_DP)
-              , Dp(CTA_MAX_HEIGHT_DP));
+        return Dp(plan.actionHeightDp);
     }
 
     private int CtaVerticalPadding(int tier) {

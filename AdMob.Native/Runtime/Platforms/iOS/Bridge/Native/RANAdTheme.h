@@ -12,6 +12,12 @@
 static const uint32_t kRANThemeAttribution = 0xFF5F6368;
 static const uint32_t kRANThemeAttributionText = 0xFFFFFFFF;
 
+// One attribution geometry and type across cells, rows and full-screen faces.
+static const CGFloat kRANAttributionWidth = 27;
+static const CGFloat kRANAttributionHeight = 18;
+static const CGFloat kRANAttributionTextSize = 11;
+static const CGFloat kRANAttributionHorizontalPadding = 6;
+
 // The Ad tag's corners: a small rounding, not round ends.
 static const CGFloat kRANThemeBadgeCorner = 4;
 
@@ -20,6 +26,42 @@ static const CGFloat kRANThemeBadgeCorner = 4;
 static inline void RANShapeBadge(UIView *badge) {
     badge.layer.cornerRadius = kRANThemeBadgeCorner;
     badge.layer.masksToBounds = YES;
+}
+
+// One CTA geometry and type for every native layout.
+static const CGFloat kRANCTAHeight = 48;
+static const CGFloat kRANCTAMaxWidth = 360;
+static inline void RANStyleCTA(UIButton *button, CGFloat height) {
+    button.titleLabel.font = [UIFont systemFontOfSize:16 * MIN(1, height / 48)
+                                             weight:UIFontWeightMedium];
+    button.contentEdgeInsets = UIEdgeInsetsMake(0, 24, 0, 24);
+    button.titleLabel.numberOfLines = 1;
+    button.titleLabel.adjustsFontSizeToFitWidth = NO;
+    button.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    button.layer.cornerRadius = height / 2;
+}
+
+// Use the same label width when deciding whether to stack a CTA.
+static inline CGFloat RANCTARequiredWidth(NSString *title, CGFloat height, CGFloat width) {
+    UIFont *font = [UIFont systemFontOfSize:16 * MIN(1, height / 48)
+                                   weight:UIFontWeightMedium];
+    CGFloat desired = ceil([title sizeWithAttributes:@{NSFontAttributeName:font}].width) + 48;
+    return MIN(MAX(0, width), MIN(kRANCTAMaxWidth, desired));
+}
+
+// Preserve a readable listing beside a horizontal CTA.
+static inline CGFloat RANListingMinWidth(CGFloat width) {
+    return MIN(120, width * 0.4);
+}
+// Tall icon columns give way to a full-width listing.
+static inline CGFloat RANSideListingMinWidth(CGFloat width, CGFloat height, BOOL iconMedia) {
+    return iconMedia && height >= 120 && height >= width
+            ? MIN(120, width) : RANListingMinWidth(width);
+}
+static inline CGFloat RANHorizontalCTAWidth(CGFloat desired, CGFloat width,
+        CGFloat leading, CGFloat gap) {
+    return MAX(0, MIN(kRANCTAMaxWidth,
+            MIN(desired, width - leading - gap - RANListingMinWidth(width))));
 }
 
 // The rating's stars: Google's yellow filled on both appearances; the empty

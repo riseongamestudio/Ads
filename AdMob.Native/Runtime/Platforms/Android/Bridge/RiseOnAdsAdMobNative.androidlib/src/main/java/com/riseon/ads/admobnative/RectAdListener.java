@@ -16,7 +16,7 @@ public interface RectAdListener {
       , double value
       , String currencyCode
       , int precision);
-    void OnDisplayed();
-    void OnShowNotReady();
-    void OnPresentationFailed(int errorCode, String errorMessage);
+    void OnDisplayed(int generation);
+    void OnShowNotReady(int generation);
+    void OnPresentationFailed(int generation, int errorCode, String errorMessage);
 }

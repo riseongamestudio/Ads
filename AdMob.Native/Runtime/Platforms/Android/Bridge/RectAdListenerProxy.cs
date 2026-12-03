@@ -3,7 +3,7 @@
 namespace RiseOn.Ads.AdMob.Native.Platforms.Android {
     // The interface and method names must match the Java side exactly:
     // AndroidJavaProxy dispatches by name. Callbacks arrive on JNI threads;
-    // the core wrapper marshals and gates them.
+    // the core wrapper gates them without changing threads.
     internal sealed class RectAdListenerProxy : AndroidJavaProxy {
         private const string JavaListenerClassName = "com.riseon.ads.admobnative.RectAdListener";
 
@@ -39,14 +39,14 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Android {
             // for it, so it stops here rather than riding along unused.
             => callbacks.OnAdPaid(adSource, adUnitId, value, currencyCode);
 
-        public void OnDisplayed() => callbacks.OnDisplayed();
+        public void OnDisplayed(int generation) => callbacks.OnDisplayed(generation);
 
-        public void OnShowNotReady() => callbacks.OnShowNotReady();
+        public void OnShowNotReady(int generation) => callbacks.OnShowNotReady(generation);
 
         // Named for the Java interface method, not the C# callback it
         // forwards to: AndroidJavaProxy dispatches by name, so a name that
         // differs from the Java one silently swallows every failure it reports.
-        public void OnPresentationFailed(int errorCode, string errorMessage)
-            => callbacks.OnDisplayFailed(errorCode, errorMessage);
+        public void OnPresentationFailed(int generation, int errorCode, string errorMessage)
+            => callbacks.OnDisplayFailed(generation, errorCode, errorMessage);
     }
 }

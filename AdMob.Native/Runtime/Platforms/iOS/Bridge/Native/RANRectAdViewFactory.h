@@ -18,6 +18,7 @@ extern const CGFloat kRANHeadlineMinSize;
 extern const CGFloat kRANSecondaryMinSize;
 
 @interface RANRectAdAssetViews : NSObject
+@property (nonatomic, strong, nullable) RANLinearLayoutView *allocationRoot;
 
 @property (nonatomic, strong, nullable) RANAdTextLabel *headline;
 @property (nonatomic, strong, nullable) RANAdTextLabel *body;
@@ -111,6 +112,7 @@ extern const CGFloat kRANSecondaryMinSize;
 - (CGFloat)gapForTier:(RANRectAdTier)tier;
 - (RANRectAdTier)preferredTierForWidth:(CGFloat)width height:(CGFloat)height;
 - (CGFloat)minimumMediaLeftTextSlotWidthForPlan:(RANRectAdLayoutPlan *)plan;
+- (CGFloat)videoRailMinimumHeightForPlan:(RANRectAdLayoutPlan *)plan;
 - (CGFloat)callToActionHeightForPlan:(RANRectAdLayoutPlan *)plan;
 - (CGFloat)headlineSizeForPlan:(RANRectAdLayoutPlan *)plan;
 

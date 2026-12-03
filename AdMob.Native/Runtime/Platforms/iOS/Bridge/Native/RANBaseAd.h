@@ -4,6 +4,12 @@
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <os/log.h>
+
+static inline void RANLayoutDebug(NSString *message) {
+    os_log_debug(OS_LOG_DEFAULT, "%{public}s", message.UTF8String);
+}
+
 #import <GoogleMobileAds/GoogleMobileAds.h>
 
 #import "RANMeasureLayout.h"
@@ -89,13 +95,19 @@ extern const int32_t RANNativeAdPoolStalledError;          // -3, same as Java
 
 @end
 
+// Optional SDK assets must belong to the ad at registration time.
+FOUNDATION_EXPORT UIView *_Nullable RANAttachedAdAsset(GADNativeAdView *adView, UIView *_Nullable asset);
+
 // A GADNativeAdView that keeps the SDK's AdChoices mark where the layout
 // reserved it. The SDK takes the adChoicesView it is given yet draws its mark
 // in a view of its own, pinned to this view's top right corner (the view tree
 // on a simulator, GMA 13, 2026-11-28), as it does on Android. Each layout pass
 // moves that view onto the reserve's right edge, centred on its height.
 @interface RANNativeAdView : GADNativeAdView
+// Reconcile dependent controls after the SDK settles its drawn mark.
+@property (nonatomic, copy, nullable) dispatch_block_t ran_sdkMarkDidLayout;
 - (void)placeSdkMark;
+- (nullable UIView *)ran_sdkMark;
 @end
 
 // The adChoicesView a RANNativeAdView is given: wherever its layout moves it,

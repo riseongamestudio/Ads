@@ -14,11 +14,10 @@ import com.google.android.gms.ads.nativead.NativeAd;
 import java.util.ArrayList;
 
 final class RectAdLayoutEngine {
-    // Every template has a media slot: the creative's picture, or the icon
-    // standing in for it (LayoutPlan.iconMedia).
+    // Media templates also host the centred text-only fallback.
     static final int TEMPLATE_MEDIA_LEFT = 0;
     static final int TEMPLATE_MEDIA_TOP = 1;
-    // The media is the whole slot, everything else lives in an opaque scrim
+    // The media is the whole slot, everything else lives on a protection scrim
     // over its bottom edge. This is the template that serves squarish slots
     // where neither a media band nor a media column fits beside the text.
     static final int TEMPLATE_MEDIA_BACKGROUND = 2;
@@ -122,12 +121,16 @@ final class RectAdLayoutEngine {
         int mediaWidth;
         int mediaHeight;
         int measuredContentHeight;
+        int actionHeightDp = 48;
+        int actionGapDp = 12;
         float textScale = 1f;
         // Marquee is decided per text, not per plan: the headline only ever
         // scrolls after scrolling just the secondary lines was not enough,
         // so a layout never moves more text than the space actually demands.
         boolean marqueeHeadline;
         boolean marqueeSecondary;
+        boolean marqueeBody;
+        int bodyLineLimit;
         // How far each text was shrunk on the probe to show whole
         // (NudgeCutTextsWhole), replayed on the tree bound for real.
         float headlineNudge = 1f;
@@ -153,6 +156,8 @@ final class RectAdLayoutEngine {
         final boolean showRating;
         final boolean showIcon;
         final boolean callToActionBelow;
+        final int actionHeightDp;
+        final int actionGapDp;
 
         CachedProbeLayout(
                 RectAdViewFactory.ProbeLayout probe
@@ -163,6 +168,8 @@ final class RectAdLayoutEngine {
             showRating = plan.showRating;
             showIcon = plan.showIcon;
             callToActionBelow = plan.callToActionBelow;
+            actionHeightDp = plan.actionHeightDp;
+            actionGapDp = plan.actionGapDp;
         }
     }
 
@@ -282,11 +289,16 @@ final class RectAdLayoutEngine {
                       , screenWidth
                       , screenHeight);
             } else if (variants.isEmpty()) {
-                for (int template : MEDIA_TEMPLATES) {
-                    RecordRejection(
-                            template
-                          , TIER_COMPACT
-                          , "no picture and no icon for the media slot");
+                for (int tier = TIER_COMPACT; tier <= TIER_ROOMY; ++tier) {
+                    for (int mask = 0; mask < OPTIONAL_ICON; ++mask) {
+                        UpdateVariantBest(variants, EvaluatePlan(TEMPLATE_MEDIA_TOP, tier,
+                                false, false, false,
+                                (mask & OPTIONAL_BODY) != 0,
+                                (mask & OPTIONAL_ADVERTISER) != 0,
+                                (mask & OPTIONAL_RATING) != 0,
+                                false, false, desiredWidth, desiredWidth, desiredHeight,
+                                screenWidth, screenHeight));
+                    }
                 }
             }
         }
@@ -309,6 +321,27 @@ final class RectAdLayoutEngine {
     // Every variant of one kind of media: each optional asset on or off, at
     // every tier and width, the best of each kept.
     private void CollectVariants(
+            ArrayList<LayoutPlan> variants
+          , boolean video
+          , boolean iconMedia
+          , ArrayList<Integer> widths
+          , int desiredWidth
+          , int desiredHeight
+          , int screenWidth
+          , int screenHeight) {
+        // A compact CTA is considered only after every standard layout fails.
+        for (int height : new int[] {48, 44, 40, 36, 32}) {
+            actionHeightForSearch = height;
+            CollectVariantsAtActionHeight(variants, video, iconMedia, widths,
+                    desiredWidth, desiredHeight, screenWidth, screenHeight);
+            if (!variants.isEmpty()) break;
+        }
+        actionHeightForSearch = 0;
+    }
+
+    private int actionHeightForSearch;
+
+    private void CollectVariantsAtActionHeight(
             ArrayList<LayoutPlan> variants
           , boolean video
           , boolean iconMedia
@@ -450,6 +483,28 @@ final class RectAdLayoutEngine {
             ++expandedMediaPlans;
         }
         SortPlansByScore(plans);
+        // Spend available wrapping space before accepting a moving body.
+        if (!plans.isEmpty()) {
+            LayoutPlan first = plans.get(0);
+            if (first.showBody && first.marqueeSecondary && !first.renderVideo) {
+                for (int index = 1; index < plans.size(); ++index) {
+                    LayoutPlan wrapped = plans.get(index);
+                    if (wrapped.marqueeSecondary || wrapped.marqueeHeadline
+                            || wrapped.width != first.width || wrapped.height != first.height
+                            || wrapped.showMedia != first.showMedia
+                            || wrapped.renderVideo != first.renderVideo
+                            || wrapped.iconMedia != first.iconMedia
+                            || wrapped.showBody != first.showBody
+                            || wrapped.showAdvertiser != first.showAdvertiser
+                            || wrapped.showRating != first.showRating
+                            || wrapped.showIcon != first.showIcon
+                            || wrapped.actionHeightDp < first.actionHeightDp) continue;
+                    plans.remove(index);
+                    plans.add(0, wrapped);
+                    break;
+                }
+            }
+        }
     }
 
     void Clear() {
@@ -485,9 +540,36 @@ final class RectAdLayoutEngine {
           , int desiredHeight
           , int screenWidth
           , int screenHeight) {
+        // Measure the standard before allowing a compact exception.
+        for (int actionHeight : actionHeightForSearch > 0
+                ? new int[] {actionHeightForSearch} : new int[] {48, 44, 40, 36, 32}) {
+            for (int actionGap : new int[] {12, 8}) {
+                LayoutPlan result = EvaluateActionPlan(template, tier, showMedia, renderVideo, iconMedia, showBody, showAdvertiser, showRating, showIcon, callToActionBelow, candidateWidth, desiredWidth, desiredHeight, screenWidth, screenHeight, actionHeight, actionGap);
+                if (result != null) return result;
+            }
+        }
+        return null;
+    }
+
+    private LayoutPlan EvaluateActionPlan(
+            int template
+          , int tier
+          , boolean showMedia
+          , boolean renderVideo
+          , boolean iconMedia
+          , boolean showBody
+          , boolean showAdvertiser
+          , boolean showRating
+          , boolean showIcon
+          , boolean callToActionBelow
+          , int candidateWidth
+          , int desiredWidth
+          , int desiredHeight
+          , int screenWidth
+          , int screenHeight, int actionHeight, int actionGap) {
         int minWidth = viewFactory.MinimumWidth(
                 tier
-              , viewFactory.MediaFloorPx(iconMedia, template));
+              , showMedia ? viewFactory.MediaFloorPx(iconMedia, template) : 0);
         if (candidateWidth < minWidth) {
             RecordRejection(
                     template
@@ -516,19 +598,31 @@ final class RectAdLayoutEngine {
         plan.showAdvertiser = showAdvertiser
                 && !TextUtils.isEmpty(nativeAd.getAdvertiser());
         plan.showIcon = showIcon;
-        plan.callToActionBelow = callToActionBelow && IsMediaSide(template);
+        // Video may put its entire listing below; side listings keep the CTA.
+        plan.callToActionBelow = callToActionBelow && IsMediaSide(template) && renderVideo;
         plan.showRating = showRating
                 && viewFactory.HasValidStarRating();
         if (renderVideo) {
-            plan.showBody = false;
-            plan.showAdvertiser = false;
-            plan.showRating = false;
-            plan.showIcon = false;
+            plan.showIcon = viewFactory.HasRenderableIcon();
         }
         plan.width = width;
 
         plan.height = desiredHeight;
+        plan.actionHeightDp = actionHeight;
+        plan.actionGapDp = actionGap;
+        if (renderVideo && !ResolveVideoRail(plan)) return null;
         if (!ResolveMediaDimensions(plan)) return null;
+        if (showMedia && !renderVideo && template != TEMPLATE_MEDIA_BACKGROUND) {
+            MediaFloorGeometry floor = MediaFloorGeometry.Floor(
+                    viewFactory.MediaFloorPx(iconMedia, template), MediaAspectRatio(plan));
+            if (ContentWidth(plan) < floor.width || ContentHeight(plan) < floor.height) return null;
+            if (template == TEMPLATE_MEDIA_TOP && ContentHeight(plan) < floor.height
+                    + viewFactory.CallToActionHeightPx(plan) + viewFactory.GapForTier(tier)) return null;
+        }
+        if (!renderVideo && IsMediaSide(template)
+                && desiredHeight > viewFactory.Dp(180)
+                && ContentWidth(plan) - plan.mediaWidth - viewFactory.GapForTier(tier)
+                        < viewFactory.Dp(160)) return null;
         // Shrinking to fit mutates the media dimensions on the plan. Each
         // rung of the ladder has to start from the resolved size, or a shrink
         // that a later validation rejects poisons every attempt after it.
@@ -549,7 +643,10 @@ final class RectAdLayoutEngine {
                 continue;
             }
             plan.marqueeHeadline = textMode == TEXT_MODE_ALL_MARQUEE;
-            plan.marqueeSecondary = textMode != TEXT_MODE_WRAPPED;
+            plan.marqueeSecondary = !renderVideo && textMode != TEXT_MODE_WRAPPED;
+            plan.marqueeBody = plan.marqueeSecondary;
+            plan.bodyLineLimit = 0;
+            if (renderVideo && plan.showBody && plan.marqueeHeadline) continue;
             plan.textScale = TEXT_LADDER_SCALES[rung];
             plan.headlineNudge = 1f;
             plan.bodyNudge = 1f;
@@ -627,6 +724,27 @@ final class RectAdLayoutEngine {
             return null;
         }
 
+        if (plan.showBody && plan.marqueeBody && !plan.renderVideo) {
+            plan.marqueeBody = false;
+            int bestLines = 0;
+            for (int lines = 2; lines <= 8; lines++) {
+                plan.bodyLineLimit = lines;
+                RectAdViewFactory.ProbeLayout wrapped = GetProbeLayout(plan);
+                viewFactory.ConfigureProbeLayout(wrapped, plan);
+                int wrappedHeight = MeasureNaturalContentHeight(wrapped.root, width);
+                wrapped.root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(desiredHeight, View.MeasureSpec.EXACTLY));
+                wrapped.root.layout(0, 0, width, desiredHeight);
+                if (wrappedHeight > desiredHeight
+                        || !validator.ValidateAssetGeometry(wrapped.root, wrapped.views, plan, false)) break;
+                bestLines = lines;
+                naturalContentHeight = wrappedHeight;
+                if (wrapped.views.body.getLineCount() < lines) break;
+            }
+            plan.marqueeBody = bestLines == 0;
+            plan.bodyLineLimit = bestLines;
+            viewFactory.ConfigureProbeLayout(GetProbeLayout(plan), plan);
+        }
         plan.measuredContentHeight = naturalContentHeight;
 
         long movement = Math.abs(
@@ -684,6 +802,9 @@ final class RectAdLayoutEngine {
                 - VisibleMediaPercent(plan) * MEDIA_AREA_PERCENT_WEIGHT
                 - Math.round(viewFactory.HeadlineSp(plan) * HEADLINE_SP_WEIGHT)
                 - richness * 10_000L;
+        if (renderVideo) {
+            plan.score -= (long) plan.mediaWidth * plan.mediaHeight * 1_000_000L;
+        }
         return plan;
     }
 
@@ -857,6 +978,7 @@ final class RectAdLayoutEngine {
         int bestMediaWidth = plan.mediaWidth;
         int bestMediaHeight = plan.mediaHeight;
         int bestNaturalHeight = minimumNaturalHeight;
+        java.util.HashMap<Long, Integer> measuredSizes = new java.util.HashMap<>();
         double low = minimumScale;
         double high = 1.0;
         for (int iteration = 0;
@@ -869,10 +991,16 @@ final class RectAdLayoutEngine {
             plan.mediaHeight = Math.max(
                     minimumMediaSide
                   , (int) Math.floor(originalMediaHeight * scale));
-            viewFactory.ConfigureProbeLayout(probeLayout, plan);
-            int naturalHeight = MeasureNaturalContentHeight(
-                    probeLayout.root
-                  , width);
+            long geometry = ((long) plan.mediaWidth << 32) | (plan.mediaHeight & 0xffffffffL);
+            Integer cachedHeight = measuredSizes.get(geometry);
+            int naturalHeight;
+            if (cachedHeight != null) {
+                naturalHeight = cachedHeight;
+            } else {
+                viewFactory.ConfigureProbeLayout(probeLayout, plan);
+                naturalHeight = MeasureNaturalContentHeight(probeLayout.root, width);
+                measuredSizes.put(geometry, naturalHeight);
+            }
             if (naturalHeight <= desiredHeight) {
                 bestMediaWidth = plan.mediaWidth;
                 bestMediaHeight = plan.mediaHeight;
@@ -976,7 +1104,7 @@ final class RectAdLayoutEngine {
               , height);
         plan.bodyNudge = NudgeTextWhole(
                 probeRoot
-              , plan.marqueeSecondary ? null : views.body
+              , plan.marqueeBody ? null : views.body
               , RectAdViewFactory.SECONDARY_MIN_SP
               , width
               , height);
@@ -1046,6 +1174,8 @@ final class RectAdLayoutEngine {
                     && cached.showAdvertiser == plan.showAdvertiser
                     && cached.showRating == plan.showRating
                     && cached.showIcon == plan.showIcon
+                    && cached.actionHeightDp == plan.actionHeightDp
+                    && cached.actionGapDp == plan.actionGapDp
                     && cached.callToActionBelow == plan.callToActionBelow) {
                 return probe;
             }
@@ -1171,6 +1301,7 @@ final class RectAdLayoutEngine {
 
     private LayoutPlan ExpandMediaWithinPlan(LayoutPlan plan) {
         if (plan == null
+                || plan.renderVideo
                 || !plan.showMedia
                 || plan.mediaWidth <= 0
                 || plan.mediaHeight <= 0) {
@@ -1182,6 +1313,9 @@ final class RectAdLayoutEngine {
         if (IsMediaSide(plan.template)) {
             maxMediaWidth -= viewFactory.GapForTier(plan.tier)
                     + RequiredTextSlotWidth(plan);
+        }
+        if (plan.iconMedia && IsMediaSide(plan.template)) {
+            maxMediaWidth = Math.min(maxMediaWidth, contentWidth / 2);
         }
         if (maxMediaWidth <= plan.mediaWidth) return plan;
 
@@ -1275,6 +1409,31 @@ final class RectAdLayoutEngine {
         return plan.height - 2 * viewFactory.PaddingForTier(plan.tier);
     }
 
+    private boolean ResolveVideoRail(LayoutPlan plan) {
+        float aspect = MediaAspectRatio(plan);
+        int gap = viewFactory.GapForTier(plan.tier);
+        int across = ContentWidth(plan);
+        int high = ContentHeight(plan);
+        int railWidth = RequiredTextSlotWidth(plan);
+        int railHeight = viewFactory.VideoRailMinimumHeightPx(plan);
+        int sideWidth = Math.min(across - railWidth - gap,
+                (int) Math.floor(high * aspect));
+        int sideHeight = (int) Math.floor(sideWidth / aspect);
+        int bottomWidth = Math.min(across,
+                (int) Math.floor((high - railHeight - gap) * aspect));
+        int bottomHeight = (int) Math.floor(bottomWidth / aspect);
+        boolean sideFits = sideWidth > 0 && sideHeight > 0
+                && validator.IsPolicySafeVideoSize(sideWidth, sideHeight);
+        boolean bottomFits = bottomWidth > 0 && bottomHeight > 0
+                && validator.IsPolicySafeVideoSize(bottomWidth, bottomHeight);
+        boolean bottom = bottomFits && (!sideFits
+                || (long) bottomWidth * bottomHeight >= (long) sideWidth * sideHeight);
+        if ((!sideFits && !bottomFits) || plan.callToActionBelow != bottom) return false;
+        plan.mediaWidth = bottom ? bottomWidth : sideWidth;
+        plan.mediaHeight = bottom ? bottomHeight : sideHeight;
+        return true;
+    }
+
     private boolean ResolveMediaDimensions(LayoutPlan plan) {
         if (!plan.showMedia) {
             plan.mediaWidth = 0;
@@ -1291,6 +1450,7 @@ final class RectAdLayoutEngine {
             return false;
         }
 
+        if (plan.renderVideo) return true;
         float aspect = MediaAspectRatio(plan);
         if (plan.template == TEMPLATE_MEDIA_BACKGROUND) {
             // Both dimensions carry the slot, the cell less its corner
@@ -1338,28 +1498,9 @@ final class RectAdLayoutEngine {
                     viewFactory.MediaFloorPx(true, plan.template)
                   , Math.min(height, Math.min(room, across)));
         }
-        int width;
-        if (plan.renderVideo) {
-            int maximumMediaWidth = contentWidth
-                    - viewFactory.GapForTier(plan.tier)
-                    - RequiredTextSlotWidth(plan);
-            int[] videoSize = ResolveVideoSlot(
-                    height
-                  , maximumMediaWidth
-                  , aspect);
-            if (videoSize == null) {
-                RecordRejection(
-                        plan.template
-                      , plan.tier
-                      , "video cannot fit media width "
-                                + maximumMediaWidth + "px");
-                return false;
-            }
-            width = videoSize[0];
-            height = videoSize[1];
-        } else {
-            width = Math.max(1, (int) Math.ceil(height * aspect));
-        }
+        if (plan.iconMedia) height = Math.min(height,
+                Math.max(1, (int) Math.floor(contentWidth / (2f * aspect))));
+        int width = Math.max(1, (int) Math.ceil(height * aspect));
 
         int minimumTextWidth = RequiredTextSlotWidth(plan);
         int requiredWidth = width
@@ -1385,28 +1526,12 @@ final class RectAdLayoutEngine {
 
     private int RequiredTextSlotWidth(LayoutPlan plan) {
         if (IsMediaSide(plan.template)) {
-            return viewFactory.MinimumMediaLeftTextSlotWidth(plan);
+            return Math.max(viewFactory.MinimumMediaLeftTextSlotWidth(plan),
+                    NativeLayoutRules.ListingFloor(ContentWidth(plan),
+                            viewFactory.Dp(120) / 120f));
         }
         return MIN_VISIBLE_TEXT_SLOT_PX
                 + 2 * viewFactory.PaddingForTier(plan.tier);
-    }
-
-    private int[] ResolveVideoSlot(
-            int preferredHeight
-          , int maximumWidth
-          , float creativeAspect) {
-        int requiredWidth = validator.RequiredVideoWidth(creativeAspect);
-        int requiredHeight = validator.RequiredVideoHeight(creativeAspect);
-        if (maximumWidth < requiredWidth) return null;
-
-        int height = Math.max(requiredHeight, preferredHeight);
-        int aspectWidth = Math.max(
-                requiredWidth
-              , (int) Math.ceil(height * creativeAspect));
-        int width = Math.min(maximumWidth, aspectWidth);
-
-        if (!validator.IsPolicySafeVideoSize(width, height)) return null;
-        return new int[] { width, height };
     }
 
     private float MediaAspectRatio(LayoutPlan plan) {

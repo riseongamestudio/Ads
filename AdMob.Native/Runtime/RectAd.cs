@@ -23,14 +23,16 @@ namespace RiseOn.Ads.AdMob.Native {
         public event Action<AdError> OnDisplayFailed;
 
         private bool          sized;
+        private bool          visibleRequested;
+        private int           showGeneration;
         private Action        pendingOnDisplayed;
         private IRectAdClient client;
 
         public RectAd(in Settings settings) : base(settings.AdUnitId, settings.Format) {
             var platform = AdPlatformRegistry.Installed;
             if (platform == null) {
-                Debug.Log($"{nameof(RectAd)} is not supported on {Application.platform}");
-                return;
+                throw new InvalidOperationException(
+                    $"AdMob.Native platform bootstrap is not installed on {Application.platform}; create ads after SubsystemRegistration.");
             }
 
             client = platform.CreateRectAd(settings, this);
@@ -46,7 +48,8 @@ namespace RiseOn.Ads.AdMob.Native {
                 if (releasedManaged) return;
 
                 pendingOnDisplayed = null;
-                client?.SetSize(sizePx, Mathf.Max(0, roundCornerPx));
+                visibleRequested = false;
+                client?.SetSize(sizePx, Mathf.Max(0, roundCornerPx), ++showGeneration);
                 sized = true;
             }
         }
@@ -66,7 +69,8 @@ namespace RiseOn.Ads.AdMob.Native {
                 if (releasedManaged || WarnIfNotSized(nameof(Show))) return;
 
                 pendingOnDisplayed = onDisplayed;
-                client?.Show();
+                visibleRequested = true;
+                client?.Show(++showGeneration);
             }
         }
 
@@ -75,7 +79,8 @@ namespace RiseOn.Ads.AdMob.Native {
                 if (releasedManaged || !sized) return;
 
                 pendingOnDisplayed = null;
-                client?.Hide();
+                visibleRequested = false;
+                client?.Hide(++showGeneration);
             }
         }
 
@@ -86,6 +91,8 @@ namespace RiseOn.Ads.AdMob.Native {
                 if (releasedManaged) return;
 
                 releasedManaged    = true;
+                visibleRequested   = false;
+                ++showGeneration;
                 releasedClient     = client;
                 client             = null;
                 pendingOnDisplayed = null;
@@ -100,13 +107,33 @@ namespace RiseOn.Ads.AdMob.Native {
         void IRectAdCallbacks.OnAdPaid(string source, string adUnitId, double value, string currencyCode)
             => DispatchFromNative(() => RaiseAdPaid(source, adUnitId, value, currencyCode));
 
-        void IRectAdCallbacks.OnDisplayed() => DispatchFromNative(HandleDisplayed);
+        void IRectAdCallbacks.OnDisplayed(int generation) {
+            DispatchFromNative(() => HandleDisplayed(this, generation));
 
-        void IRectAdCallbacks.OnShowNotReady()
-            => DispatchFromNative(() => Debug.LogWarning($"{nameof(RectAd)} {Format}: Show Called While Not Ready"));
+            static void HandleDisplayed(RectAd context, int generation) {
+                Action onDisplayed;
+                lock (context.nativeAdStateLock) {
+                    if (context.releasedManaged || !context.visibleRequested || generation != context.showGeneration) return;
 
-        void IRectAdCallbacks.OnDisplayFailed(int errorCode, string errorMessage)
+                    onDisplayed = context.pendingOnDisplayed;
+                    context.pendingOnDisplayed = null;
+                }
+                InvokeSafely(onDisplayed);
+            }
+        }
+
+        void IRectAdCallbacks.OnShowNotReady(int generation) {
+            lock (nativeAdStateLock) {
+                if (releasedManaged || !visibleRequested || generation != showGeneration) return;
+            }
+            DispatchFromNative(() => Debug.LogWarning($"{nameof(RectAd)} {Format}: Show Called While Not Ready"));
+        }
+
+        void IRectAdCallbacks.OnDisplayFailed(int generation, int errorCode, string errorMessage)
             => DispatchFromNative(() => {
+                lock (nativeAdStateLock) {
+                    if (releasedManaged || !visibleRequested || generation != showGeneration) return;
+                }
                 var handler = OnDisplayFailed;
                 if (handler == null) return;
 
@@ -121,16 +148,5 @@ namespace RiseOn.Ads.AdMob.Native {
             return true;
         }
 
-        private void HandleDisplayed() {
-            Action onDisplayed;
-            lock (nativeAdStateLock) {
-                if (releasedManaged) return;
-
-                onDisplayed        = pendingOnDisplayed;
-                pendingOnDisplayed = null;
-            }
-
-            InvokeSafely(onDisplayed);
-        }
     }
 }

@@ -30,13 +30,13 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
               , (int)settings.Layout);
             NativeAdBridge.RANOverlayAdSetListener(
                 handle
-              , NativeAdBridge.OnLoadingStartedCallback
-              , NativeAdBridge.OnLoadingCompletedCallback
+              , NativeAdBridge.onLoadingStartedCallback
+              , NativeAdBridge.onLoadingCompletedCallback
               , NativeAdBridge.onAdPaidCallback
-              , NativeAdBridge.OnDisplayedCallback
-              , NativeAdBridge.OnPresentationFailedCallback
-              , NativeAdBridge.OnStateChangedCallback
-              , NativeAdBridge.OnShowNotReadyCallback);
+              , NativeAdBridge.onDisplayedCallback
+              , NativeAdBridge.onPresentationFailedCallback
+              , NativeAdBridge.onStateChangedCallback
+              , NativeAdBridge.onShowNotReadyCallback);
         }
 
         public float PanelHeight
@@ -73,7 +73,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
               , showId
               , slideIn
               , slideOutOnClose
-              , NativeAdBridge.OnShowCompletedCallback);
+              , NativeAdBridge.onShowCompletedCallback);
         }
 
         public void Hide(bool slideOut) {

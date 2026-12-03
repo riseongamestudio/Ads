@@ -3,7 +3,6 @@ package com.riseon.ads.admobnative;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -21,9 +20,9 @@ import java.util.List;
 // card's picture, the half panel's, a rect cell's. The rounding then cuts
 // the copy and never the creative. Of the icon when the ad has no picture,
 // as the icon then stands in for one; a plain tone when it has neither.
-// Black behind a video, as a player's letterbox: the still Google sends with
-// one is any frame of it, rarely the one playing, and the frames the player
-// draws are out of reach.
+// Behind a video, of the still Google sends with it: blurred this far, any
+// frame of the video gives the same ground, and the frames the player draws
+// are out of reach.
 //
 // Centred on the creative as drawn, at its size or larger: the picture
 // stands on its own copy, which runs out from it to the band's edges.
@@ -48,28 +47,19 @@ final class CreativeBackdrop extends Drawable {
     private final RectF copyRect = new RectF();
 
     CreativeBackdrop(Context context, NativeAd nativeAd) {
-        this(IsVideo(nativeAd) ? null : FindPicture(nativeAd)
-           , IsVideo(nativeAd) ? Color.BLACK : Tone(context));
+        this(context, FindPicture(nativeAd), nativeAd.getIcon() != null
+                && FindPicture(nativeAd) == nativeAd.getIcon().getDrawable());
     }
 
     // Of the given picture: the icon where it stands in for a picture the
     // ad does carry.
     CreativeBackdrop(Context context, Drawable picture) {
-        this(picture, Tone(context));
+        this(context, picture, false);
     }
 
-    private CreativeBackdrop(Drawable picture, int toneColor) {
-        blurred = Blur(picture);
-        this.toneColor = toneColor;
-    }
-
-    private static int Tone(Context context) {
-        return AdTheme.IsDark(context) ? 0xFF1F1F1F : 0xFFE9EEF6;
-    }
-
-    private static boolean IsVideo(NativeAd nativeAd) {
-        MediaContent content = nativeAd.getMediaContent();
-        return content != null && content.hasVideoContent();
+    CreativeBackdrop(Context context, Drawable picture, boolean whiteGround) {
+        blurred = Blur(picture, whiteGround);
+        toneColor = AdTheme.IsDark(context) ? 0xFF1F1F1F : 0xFFE9EEF6;
     }
 
     boolean HasPicture() {
@@ -178,7 +168,7 @@ final class CreativeBackdrop extends Drawable {
         return icon != null ? icon.getDrawable() : null;
     }
 
-    private static Bitmap Blur(Drawable picture) {
+    private static Bitmap Blur(Drawable picture, boolean whiteGround) {
         if (picture == null) return null;
         int width = picture.getIntrinsicWidth();
         int height = picture.getIntrinsicHeight();
@@ -194,7 +184,9 @@ final class CreativeBackdrop extends Drawable {
                 : picture;
         Rect bounds = new Rect(copy.getBounds());
         copy.setBounds(0, 0, sampleWidth, sampleHeight);
-        copy.draw(new Canvas(sample));
+        Canvas canvas = new Canvas(sample);
+        if (whiteGround) canvas.drawColor(android.graphics.Color.WHITE);
+        copy.draw(canvas);
         copy.setBounds(bounds);
 
         int[] pixels = new int[sampleWidth * sampleHeight];

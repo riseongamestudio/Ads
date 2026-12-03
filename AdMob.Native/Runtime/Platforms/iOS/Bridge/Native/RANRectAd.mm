@@ -20,6 +20,7 @@ NSTimeInterval RANRectAdBackoffDelay(
     NSString *_adUnitID;
     NSInteger _cacheSize;
     RANRectAdSlot *_slot;
+    int32_t _showGeneration;
     // Main thread only; joined on the first turn, left on release.
     RANNativeAdPool *_pool;
     // The ads the rect holds. The paid event asks from whatever thread the
@@ -75,7 +76,8 @@ NSTimeInterval RANRectAdBackoffDelay(
                      y:(CGFloat)yPt
                  width:(CGFloat)widthPt
                 height:(CGFloat)heightPt
-           roundCorner:(CGFloat)roundCornerPt {
+           roundCorner:(CGFloat)roundCornerPt
+            generation:(int32_t)generation {
     [RANBaseAd runOnMainThread:^{
         if (self.released) {
             NSLog(@"%@: Configure ignored after Release", kRANTag);
@@ -86,6 +88,7 @@ NSTimeInterval RANRectAdBackoffDelay(
             NSLog(@"%@: Configure requires a usable host", kRANTag);
             return;
         }
+        self->_showGeneration = generation;
         [self->_slot configureWithX:xPt
                                   y:yPt
                               width:widthPt
@@ -94,7 +97,7 @@ NSTimeInterval RANRectAdBackoffDelay(
     }];
 }
 
-- (void)show {
+- (void)show:(int32_t)generation {
     if (self.released) return;
     [RANBaseAd runOnMainThread:^{
         if (self.released) return;
@@ -103,14 +106,18 @@ NSTimeInterval RANRectAdBackoffDelay(
             NSLog(@"%@: Show ignored because the host is not usable", kRANTag);
             return;
         }
+        self->_showGeneration = generation;
         [self->_slot show];
     }];
 }
 
-- (void)hide {
+- (void)hide:(int32_t)generation {
     if (self.released) return;
     [RANBaseAd runOnMainThread:^{
-        if (!self.released) [self->_slot hide];
+        if (!self.released) {
+            self->_showGeneration = generation;
+            [self->_slot hide];
+        }
     }];
 }
 
@@ -312,14 +319,14 @@ NSTimeInterval RANRectAdBackoffDelay(
     RANRectAdListenerCallbacks callbacks =
             [self ran_currentRectAdCallbacks];
     if (callbacks.displayed == NULL) return;
-    callbacks.displayed(self.instanceID);
+    callbacks.displayed(self.instanceID, _showGeneration);
 }
 
 - (void)notifyShowNotReady {
     RANRectAdListenerCallbacks callbacks =
             [self ran_currentRectAdCallbacks];
     if (callbacks.showNotReady == NULL) return;
-    callbacks.showNotReady(self.instanceID);
+    callbacks.showNotReady(self.instanceID, _showGeneration);
 }
 
 - (void)notifyPresentationFailedWithCode:(int32_t)errorCode
@@ -329,6 +336,7 @@ NSTimeInterval RANRectAdBackoffDelay(
     if (callbacks.presentationFailed == NULL) return;
     callbacks.presentationFailed(
             self.instanceID
+          , _showGeneration
           , errorCode
           , (errorMessage ?: @"").UTF8String);
 }

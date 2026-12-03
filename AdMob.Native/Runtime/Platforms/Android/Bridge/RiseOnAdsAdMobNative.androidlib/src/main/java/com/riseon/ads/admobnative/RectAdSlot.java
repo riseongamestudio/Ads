@@ -195,7 +195,7 @@ final class RectAdSlot {
         if (materializingEntry != null) {
             materializingEntry.presentation.RequestDisplayNotification();
         }
-        if (!IsReadyForShow()) owner.NotifyShowNotReady();
+        if (!IsReadyForShow()) Log.d(TAG, "Rect ad waiting for a ready presentation");
         if (materializingEntry != null) {
             if (materializingEntry.ready) {
                 // Already laid out, so open straight onto it. Showing the

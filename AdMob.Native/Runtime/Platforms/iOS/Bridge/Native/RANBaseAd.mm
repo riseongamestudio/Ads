@@ -9,6 +9,10 @@ const int32_t RANNativeAdInternalLoadError = -1;
 const int32_t RANNativeAdPoolStalledError = -3;
 const int32_t RANNativeAdInternalPresentationError = -2;
 
+UIView *RANAttachedAdAsset(GADNativeAdView *adView, UIView *asset) {
+    return asset != adView && [asset isDescendantOfView:adView] ? asset : nil;
+}
+
 @implementation RANBaseAd {
     atomic_bool _released;
     // Callbacks are read on SDK threads and written from Unity's thread; the
@@ -186,7 +190,25 @@ const int32_t RANNativeAdInternalPresentationError = -2;
 
 @end
 
-@implementation RANNativeAdView
+static void *kRANSDKMarkBoundsContext = &kRANSDKMarkBoundsContext;
+
+@implementation RANNativeAdView {
+    UIView *_observedSdkMark;
+    BOOL _placingSdkMark;
+}
+
+- (void)dealloc {
+    [_observedSdkMark removeObserver:self forKeyPath:@"bounds" context:kRANSDKMarkBoundsContext];
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
+                      change:(NSDictionary *)change context:(void *)context {
+    if (context == kRANSDKMarkBoundsContext) {
+        [self placeSdkMark];
+    } else {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+    }
+}
 
 - (void)didAddSubview:(UIView *)subview {
     [super didAddSubview:subview];
@@ -202,10 +224,17 @@ const int32_t RANNativeAdInternalPresentationError = -2;
 }
 
 - (void)placeSdkMark {
+    if (_placingSdkMark) return;
     UIView *reserve = self.adChoicesView;
     if (reserve == nil || reserve.window != self.window) return;
     UIView *mark = [self ran_sdkMark];
     if (mark == nil) return;
+    if (_observedSdkMark != mark) {
+        [_observedSdkMark removeObserver:self forKeyPath:@"bounds" context:kRANSDKMarkBoundsContext];
+        _observedSdkMark = mark;
+        [mark addObserver:self forKeyPath:@"bounds" options:0 context:kRANSDKMarkBoundsContext];
+    }
+    _placingSdkMark = YES;
     CGRect slot = [reserve convertRect:reserve.bounds toView:self];
     CGSize size = mark.bounds.size;
     BOOL hugsCorner = [reserve isKindOfClass:RANAdChoicesReserve.class]
@@ -218,6 +247,8 @@ const int32_t RANNativeAdInternalPresentationError = -2;
           , size.width
           , size.height);
     [self bringSubviewToFront:mark];
+    _placingSdkMark = NO;
+    if (self.ran_sdkMarkDidLayout) self.ran_sdkMarkDidLayout();
 }
 
 // The SDK's own child carrying the mark, found by its class's name: the SDK
@@ -352,7 +383,10 @@ static CGFloat RANCurveDepth(CGFloat inFromSide, CGFloat radius) {
     // The largest height whose icon fits; fitting only gets harder as the
     // icon grows, so the search halves, to a pixel.
     CGFloat low = 0;
-    CGFloat high = size.height;
+    // At most two device pixels per source pixel.
+    CGFloat pixelsHigh = _icon.image.CGImage ? CGImageGetHeight(_icon.image.CGImage)
+            : picture.height * _icon.image.scale;
+    CGFloat high = MIN(size.height, pixelsHigh * 2 / MAX(1, UIScreen.mainScreen.scale));
     while (high - low > 0.5) {
         CGFloat middle = (low + high) / 2;
         CGFloat middleWidth = middle * aspect;
@@ -375,9 +409,21 @@ static CGFloat RANCurveDepth(CGFloat inFromSide, CGFloat radius) {
           , height);
     _icon.frame = icon;
 
-    // Any other subview is a mark on the picture - the Ad badge, the
-    // AdChoices reserve - placed on the icon's corner by its gravity and
-    // margins, as a frame layout would place it on its own bounds.
+    // Stand-in marks belong to the blurred slot, regardless of icon size.
+    CGRect markCorners = self.bounds;
+    if (_cell != nil && _cornerRadius > 0 && [self isDescendantOfView:_cell]) {
+        CGRect slot = [self convertRect:self.bounds toView:_cell];
+        CGFloat inset = ceil(0.293 * _cornerRadius);
+        if (slot.origin.y < inset) {
+            CGFloat left = MAX(0, inset - slot.origin.x);
+            CGFloat right = MAX(0, CGRectGetMaxX(slot) - (_cell.bounds.size.width - inset));
+            if (left > 0 || right > 0) {
+                markCorners.origin.y += inset - slot.origin.y;
+                markCorners.origin.x += left;
+                markCorners.size.width -= left + right;
+            }
+        }
+    }
     for (UIView *mark in self.subviews) {
         if (mark == _icon || mark.ran_gone) continue;
 
@@ -385,10 +431,10 @@ static CGFloat RANCurveDepth(CGFloat inFromSide, CGFloat radius) {
         CGFloat markWidth = MAX(0, mark.ran_layoutWidth);
         CGFloat markHeight = MAX(0, mark.ran_layoutHeight);
         CGFloat x = mark.ran_layoutGravity & RANGravityRight
-                ? CGRectGetMaxX(icon) - markWidth - margins.right
-                : CGRectGetMinX(icon) + margins.left;
+                ? CGRectGetMaxX(markCorners) - markWidth - margins.right
+                : CGRectGetMinX(markCorners) + margins.left;
         [mark ran_layoutWithFrame:CGRectMake(
-                x, CGRectGetMinY(icon) + margins.top, markWidth, markHeight)];
+                x, CGRectGetMinY(markCorners) + margins.top, markWidth, markHeight)];
     }
 }
 

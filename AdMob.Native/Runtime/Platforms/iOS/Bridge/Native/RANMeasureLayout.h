@@ -104,3 +104,6 @@ typedef NS_OPTIONS(NSUInteger, RANGravity) {
 @end
 
 NS_ASSUME_NONNULL_END
+
+// Fixed siblings count only beside an actual listing.
+FOUNDATION_EXPORT CGFloat RANListingRequiredWidth(UIView *view, CGFloat textFloor);

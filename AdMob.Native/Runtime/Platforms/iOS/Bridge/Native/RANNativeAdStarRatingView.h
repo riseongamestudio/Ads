@@ -12,6 +12,7 @@ UIImage *RANStarsImage(CGFloat rating, CGFloat pointSize, BOOL onDark);
 
 // The stars as text runs them in: centred on the digits of this font.
 NSAttributedString *RANStarsText(CGFloat rating, UIFont *font, BOOL onDark);
+NSAttributedString *RANStarsTextWithColor(CGFloat rating, UIFont *font, BOOL onDark, UIColor *_Nullable color);
 
 // The ad's star rating as every ad of the pack draws it, the rect ad and the
 // Ads placeholders alike: five stars filled to the score, as a store's
@@ -22,6 +23,7 @@ NSAttributedString *RANStarsText(CGFloat rating, UIFont *font, BOOL onDark);
 @property (nonatomic) CGFloat rating;
 
 @property (nonatomic, strong) UIColor *textColor;
+@property (nonatomic, strong, nullable) UIColor *starColor;
 
 // 13pt unless a face makes the rating stand out.
 @property (nonatomic) CGFloat textSize;

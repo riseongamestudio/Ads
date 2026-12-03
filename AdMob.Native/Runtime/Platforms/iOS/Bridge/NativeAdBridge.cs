@@ -5,7 +5,7 @@ using AOT;
 namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
     /// <summary>
     /// The C# side of the Obj-C++ bridge.<br/>
-    /// Native calls back through static trampolines (an IL2CPP requirement) that look the client up by its instance id and hand over; the core wrappers marshal to the Unity thread themselves.
+    /// Native calls back through static trampolines (an IL2CPP requirement) that look the client up by its instance id and hand over; callbacks remain on the native calling thread; listeners post to Unity themselves when needed.
     /// </summary>
     internal static class NativeAdBridge {
         internal delegate void LoadingStartedDelegate(int instanceId);
@@ -23,6 +23,9 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
           , string currencyCode
           , int precision);
         internal delegate void DisplayedDelegate(int instanceId);
+        internal delegate void RectDisplayedDelegate(int instanceId, int generation);
+        internal delegate void RectShowNotReadyDelegate(int instanceId, int generation);
+        internal delegate void RectPresentationFailedDelegate(int instanceId, int generation, int errorCode, string errorMessage);
         internal delegate void PresentationFailedDelegate(
             int instanceId, int errorCode, string errorMessage);
         internal delegate void StateChangedDelegate(
@@ -48,9 +51,9 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
           , LoadingStartedDelegate loadingStarted
           , LoadingCompletedDelegate loadingCompleted
           , AdPaidDelegate adPaid
-          , DisplayedDelegate displayed
-          , ShowNotReadyDelegate showNotReady
-          , PresentationFailedDelegate presentationFailed);
+          , RectDisplayedDelegate displayed
+          , RectShowNotReadyDelegate showNotReady
+          , RectPresentationFailedDelegate presentationFailed);
         [DllImport("__Internal")]
         internal static extern void RANRectAdConfigure(
             IntPtr handle
@@ -58,11 +61,12 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
           , int yPx
           , int widthPx
           , int heightPx
-          , int roundCornerPx);
+          , int roundCornerPx
+          , int generation);
         [DllImport("__Internal")]
-        internal static extern void RANRectAdShow(IntPtr handle);
+        internal static extern void RANRectAdShow(IntPtr handle, int generation);
         [DllImport("__Internal")]
-        internal static extern void RANRectAdHide(IntPtr handle);
+        internal static extern void RANRectAdHide(IntPtr handle, int generation);
         [DllImport("__Internal")]
         internal static extern void RANRectAdSetPosition(
             IntPtr handle, int xPx, int yPx);
@@ -124,27 +128,27 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
 
         // Static references keep the delegates alive while native code
         // still holds their function pointers.
-        internal static readonly LoadingStartedDelegate OnLoadingStartedCallback
+        internal static readonly LoadingStartedDelegate onLoadingStartedCallback
             = OnLoadingStarted;
-        internal static readonly LoadingCompletedDelegate OnLoadingCompletedCallback
+        internal static readonly LoadingCompletedDelegate onLoadingCompletedCallback
             = OnLoadingCompleted;
         internal static readonly AdPaidDelegate onAdPaidCallback = OnAdPaid;
-        internal static readonly DisplayedDelegate OnDisplayedCallback
+        internal static readonly DisplayedDelegate onDisplayedCallback
             = OnDisplayed;
         internal static readonly PresentationFailedDelegate
-            OnPresentationFailedCallback = OnPresentationFailed;
-        internal static readonly StateChangedDelegate OnStateChangedCallback
+            onPresentationFailedCallback = OnPresentationFailed;
+        internal static readonly StateChangedDelegate onStateChangedCallback
             = OnStateChanged;
-        internal static readonly ShowNotReadyDelegate OnShowNotReadyCallback
+        internal static readonly ShowNotReadyDelegate onShowNotReadyCallback
             = OnShowNotReady;
-        internal static readonly ShowCompletedDelegate OnShowCompletedCallback
+        internal static readonly ShowCompletedDelegate onShowCompletedCallback
             = OnShowCompleted;
-        internal static readonly DisplayedDelegate OnRectAdDisplayedCallback
+        internal static readonly RectDisplayedDelegate onRectAdDisplayedCallback
             = OnRectAdDisplayed;
-        internal static readonly ShowNotReadyDelegate
-            OnRectAdShowNotReadyCallback = OnRectAdShowNotReady;
-        internal static readonly PresentationFailedDelegate
-            OnRectAdPresentationFailedCallback = OnRectAdPresentationFailed;
+        internal static readonly RectShowNotReadyDelegate
+            onRectAdShowNotReadyCallback = OnRectAdShowNotReady;
+        internal static readonly RectPresentationFailedDelegate
+            onRectAdPresentationFailedCallback = OnRectAdPresentationFailed;
 
         private static readonly Dictionary<int, object> instances = new();
         private static readonly object registryLock = new();
@@ -232,18 +236,18 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
                 ?.HandleShowCompleted(
                     showId, errorMessage, adConsumed, cachedCount);
 
-        [MonoPInvokeCallback(typeof(DisplayedDelegate))]
-        private static void OnRectAdDisplayed(int instanceId)
-            => (Find(instanceId) as RectAdClient)?.HandleDisplayed();
+        [MonoPInvokeCallback(typeof(RectDisplayedDelegate))]
+        private static void OnRectAdDisplayed(int instanceId, int generation)
+            => (Find(instanceId) as RectAdClient)?.HandleDisplayed(generation);
 
-        [MonoPInvokeCallback(typeof(ShowNotReadyDelegate))]
-        private static void OnRectAdShowNotReady(int instanceId)
-            => (Find(instanceId) as RectAdClient)?.HandleShowNotReady();
+        [MonoPInvokeCallback(typeof(RectShowNotReadyDelegate))]
+        private static void OnRectAdShowNotReady(int instanceId, int generation)
+            => (Find(instanceId) as RectAdClient)?.HandleShowNotReady(generation);
 
-        [MonoPInvokeCallback(typeof(PresentationFailedDelegate))]
+        [MonoPInvokeCallback(typeof(RectPresentationFailedDelegate))]
         private static void OnRectAdPresentationFailed(
-            int instanceId, int errorCode, string errorMessage)
+            int instanceId, int generation, int errorCode, string errorMessage)
             => (Find(instanceId) as RectAdClient)
-                ?.HandlePresentationFailed(errorCode, errorMessage);
+                ?.HandlePresentationFailed(generation, errorCode, errorMessage);
     }
 }

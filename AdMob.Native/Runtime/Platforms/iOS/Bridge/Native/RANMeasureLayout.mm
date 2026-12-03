@@ -533,3 +533,34 @@ static CGFloat RANCrossMargins(UIEdgeInsets margins, BOOL mainIsVertical) {
 }
 
 @end
+
+static BOOL RANContainsListing(UIView *view) {
+    if (view.ran_gone) return NO;
+    if ([view isKindOfClass:NSClassFromString(@"RANAdTextLabel")]) return YES;
+    for (UIView *child in view.subviews) if (RANContainsListing(child)) return YES;
+    return NO;
+}
+
+CGFloat RANListingRequiredWidth(UIView *view, CGFloat textFloor) {
+    if (!RANContainsListing(view)) return 0;
+    UIEdgeInsets margins = view.ran_layoutMargins;
+    if ([view isKindOfClass:NSClassFromString(@"RANAdTextLabel")])
+        return textFloor + margins.left + margins.right;
+    BOOL row = [view isKindOfClass:RANLinearLayoutView.class]
+            && !((RANLinearLayoutView *)view).ran_vertical;
+    CGFloat width = 0;
+    for (UIView *child in view.subviews) {
+        if (child.ran_gone) continue;
+        CGFloat childWidth = RANListingRequiredWidth(child, textFloor);
+        if (row && childWidth == 0) {
+            UIEdgeInsets gap = child.ran_layoutMargins;
+            childWidth = MAX(0, child.ran_layoutWidth) + gap.left + gap.right;
+        }
+        width = row ? width + childWidth : MAX(width, childWidth);
+    }
+    if ([view isKindOfClass:RANLayoutContainerView.class]) {
+        UIEdgeInsets padding = ((RANLayoutContainerView *)view).ran_padding;
+        width += padding.left + padding.right;
+    }
+    return width + margins.left + margins.right;
+}

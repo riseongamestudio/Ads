@@ -5,7 +5,8 @@
         "RiseOn.Ads.AdMob.Native"
     ],
     "includePlatforms": [
-        "Android"
+        "Android",
+        "Editor"
     ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

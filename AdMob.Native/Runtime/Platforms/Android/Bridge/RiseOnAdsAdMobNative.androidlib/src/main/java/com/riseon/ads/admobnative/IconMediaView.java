@@ -3,6 +3,7 @@ package com.riseon.ads.admobnative;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.BitmapDrawable;
 import android.view.View;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
@@ -36,6 +37,7 @@ import android.widget.ImageView;
 final class IconMediaView extends FrameLayout {
     final ImageView icon;
     private final float aspectRatio;
+    private final int pixelHeight;
     private View cell;
     private int cornerRadius;
 
@@ -46,6 +48,9 @@ final class IconMediaView extends FrameLayout {
                 && picture.getIntrinsicHeight() > 0
                 ? (float) picture.getIntrinsicWidth() / picture.getIntrinsicHeight()
                 : 1f;
+        pixelHeight = picture instanceof BitmapDrawable
+                ? ((BitmapDrawable) picture).getBitmap().getHeight()
+                : picture != null ? picture.getIntrinsicHeight() : 0;
         icon = new ImageView(context);
         icon.setScaleType(ImageView.ScaleType.FIT_XY);
         icon.setBackgroundColor(Color.WHITE);
@@ -83,7 +88,8 @@ final class IconMediaView extends FrameLayout {
         // The largest height whose icon fits; fitting only gets harder as
         // the icon grows, so the search halves.
         int low = 0;
-        int high = height;
+        // Preserve bitmap detail at no more than twice its pixel size.
+        int high = pixelHeight > 0 ? Math.min(height, pixelHeight * 2) : height;
         while (low < high) {
             int middle = (low + high + 1) / 2;
             if (Fits(middle, width, height, origin)) {
@@ -114,12 +120,24 @@ final class IconMediaView extends FrameLayout {
             int markWidth = mark.getMeasuredWidth();
             int markHeight = mark.getMeasuredHeight();
             int horizontal = params.gravity & android.view.Gravity.HORIZONTAL_GRAVITY_MASK;
+            android.graphics.Rect frame = MarkRect();
             int markLeft = horizontal == android.view.Gravity.RIGHT
-                    ? x + iconWidth - params.rightMargin - markWidth
-                    : x + params.leftMargin;
-            int markTop = y + params.topMargin;
+                    ? frame.right - params.rightMargin - markWidth
+                    : frame.left + params.leftMargin;
+            int markTop = frame.top + params.topMargin;
             mark.layout(markLeft, markTop, markLeft + markWidth, markTop + markHeight);
         }
+    }
+
+    // Slot corners, kept inside the cell's rounded outline.
+    android.graphics.Rect MarkRect() {
+        int inset = (int) Math.ceil(0.293 * cornerRadius);
+        int[] origin = OriginInCell();
+        int left = origin != null ? Math.max(0, inset - origin[0]) : 0;
+        int top = origin != null ? Math.max(0, inset - origin[1]) : 0;
+        int right = origin != null
+                ? Math.max(0, inset - (cell.getWidth() - origin[0] - getWidth())) : 0;
+        return new android.graphics.Rect(left, top, getWidth() - right, getHeight());
     }
 
     private boolean Fits(int iconHeight, int width, int height, int[] origin) {

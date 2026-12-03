@@ -6,6 +6,38 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+### Đổi
+
+- Người bảo trì preview dùng helper static local tại hàm sở hữu và member nội bộ đúng phạm vi; các form, thao tác nút và nội dung preview giữ nguyên.
+
+- Người chơi thấy layout thống nhất trên Android, iOS và Editor: interstitial/end card/app open dùng creative cùng nhóm chữ–CTA; màn dọc căn giữa cả khối khi creative đã đạt bề rộng tối đa, màn ngang dành chỗ cho chữ cạnh ảnh.
+- Panel nửa màn hình dùng ảnh trên chữ, scrim hoặc hàng identity theo chiều cao; ô hình chữ nhật chọn ảnh/video cạnh hoặc trên rail để dùng diện tích hợp lý. Form thiếu cả ảnh và icon căn giữa chữ.
+- Người chơi thấy blur của chính creative phủ kín phần trống, giữ độ sáng; video dùng poster SDK, icon đứng thay ảnh không phóng quá gấp đôi bitmap quy đổi theo mật độ.
+- Safe area chứa creative, chữ, CTA, dấu và control; chỉ nền/blur phủ dưới notch. Headline, nhà quảng cáo/sao rồi body dùng hết các dòng trọn trước khi rút gọn; một dòng chỉ cuộn khi không còn chỗ xuống dòng.
+- CTA chuẩn là viên 48dp/pt, chữ 16sp/pt, rộng tối đa 360dp/pt; hàng chật dùng 32–44dp/pt và giữ bề rộng cho cột chữ. Nền/chữ/nút theo theme sáng/tối.
+- Người chơi thấy một badge Ad và AdChoices theo góc creative hoặc slot thay ảnh; form identity dùng Ad cạnh nhà quảng cáo. Android dùng dấu vuông, iOS bo góc; dấu tránh góc bo và safe area.
+- Đồng hồ/nút đóng giữ chỗ theo vị trí đang hiện, cách dấu 4dp/pt; hết giờ trả lại chỗ và xếp lại nội dung. App open không redirect dùng thanh chờ rồi “Continue to app”.
+- Dev dùng preview uGUI có blur từ creative tổng hợp, CTA và bố cục co giãn theo form; dấu theo build target Android/iOS, màu theo theme Editor.
+
+### Sửa
+
+- Người chơi không còn thấy viền sáng trong panel scrim, khe hở giữa creative và nền hoặc chữ/CTA bị đẩy khỏi panel thấp.
+- Preview giữ icon identity trong ô vuông/bo góc và hàng thấp, giữ các dòng body trọn khi còn chỗ; control không giữ cột trống sau khi biến mất.
+
+### Sửa bridge và build
+
+- Dev nhận `OnAdLoadFailed` khi SDK iOS trả lỗi mã 0; chi tiết giữ domain, mã vendor và description, không phát sự kiện nạp thành công.
+- Dev dùng `RectAd.Show(onDisplayed)` theo generation xuyên C#/Android/iOS/Editor. Hide, resize và dispose hủy callback đang chờ; callback/lỗi trình bày cũ không lấy callback của lượt mới.
+- Pool Android/iOS giữ toàn bộ tập cỡ không vừa theo identity ad qua các lần lấy/trả, để ad không quay lại cỡ đã bị từ chối.
+- Dev build AdMob.Native dùng độc lập được kiểm target Android/iOS và Standard Android SDK; adapter AdMob dùng cùng checker Next-Gen. Hai transport cùng compile trong Editor và chỉ bootstrap trên platform đúng.
+- Dev nhận lỗi rõ ngay tại constructor khi bootstrap chưa cài. Tài liệu callback mô tả thread native được giữ nguyên.
+
+### Nâng cấp lên 4.0.0
+
+- Dev lấy `AdInfo` từ `OnAdPaid`; constructor đổi thành internal. Dev bỏ lời gọi `new AdInfo(...)` ngoài package và dùng dữ liệu của game cho impression do game tự tạo.
+- Dev bỏ AdMob.Native khỏi manifest khi build player ngoài Android/iOS; Editor preview vẫn dùng được.
+- Người bảo trì cập nhật cả C# và native cùng phiên bản vì chữ ký configure/show/hide và callback rect mang generation. Không trộn bridge biên dịch từ phiên bản cũ.
+
 ## [3.1.0] - 2026-11-29
 
 ### Thêm

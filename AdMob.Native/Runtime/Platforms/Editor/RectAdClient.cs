@@ -21,7 +21,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             format          = settings.Format;
         }
 
-        public void SetSize(Vector2Int sizePx, int roundCornerPx) {
+        public void SetSize(Vector2Int sizePx, int roundCornerPx, int generation) {
             ReleasePreview();
             config = EditorAdConfig.CreateRectAd(
                 adUnitId
@@ -37,10 +37,10 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             if (preview) preview.SetPosition(newPositionPx);
         }
 
-        public void Show() {
+        public void Show(int generation) {
             if (preview) {
                 preview.SetVisible(true);
-                callbacks.OnDisplayed();
+                callbacks.OnDisplayed(generation);
                 return;
             }
 
@@ -56,11 +56,11 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
               , string.Empty
               , 1
               , 1);
-            callbacks.OnDisplayed();
+            callbacks.OnDisplayed(generation);
         }
 
         // A hidden rect holds no ad, so the next show builds a fresh one.
-        public void Hide() {
+        public void Hide(int generation) {
             ReleasePreview();
         }
 

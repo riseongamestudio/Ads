@@ -48,6 +48,7 @@ static NSTimeInterval RANNow(void) {
     NSMutableArray<RANNativeAdPoolCachedAd *> *_cachedAds;
     // Who holds each ad taken out, for its clicks.
     NSMapTable<GADNativeAd *, id<RANNativeAdPoolConsumer>> *_holders;
+    NSMapTable<GADNativeAd *, RANNativeAdPoolCachedAd *> *_checkedOut;
     GADAdLoader *_adLoader;
     BOOL _released;
     BOOL _isAdLoading;
@@ -102,13 +103,18 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
     _consumers = [NSHashTable weakObjectsHashTable];
     _cachedAds = [NSMutableArray array];
     _holders = [NSMapTable strongToWeakObjectsMapTable];
+    _checkedOut = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsStrongMemory | NSPointerFunctionsObjectPointerPersonality
+                                       valueOptions:NSPointerFunctionsStrongMemory];
     return self;
 }
 
 - (void)leave:(id<RANNativeAdPoolConsumer>)consumer {
     [_consumers removeObject:consumer];
     for (GADNativeAd *ad in [[_holders keyEnumerator] allObjects]) {
-        if ([_holders objectForKey:ad] == consumer) [_holders removeObjectForKey:ad];
+        if ([_holders objectForKey:ad] == consumer) {
+            [_checkedOut removeObjectForKey:ad];
+            [_holders removeObjectForKey:ad];
+        }
     }
     if (_consumers.allObjects.count > 0 || _released) return;
 
@@ -120,6 +126,7 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
     }
     [_cachedAds removeAllObjects];
     [_holders removeAllObjects];
+    [_checkedOut removeAllObjects];
     _adLoader = nil;
     [RANPools() removeObjectForKey:_key];
 }
@@ -160,6 +167,7 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
         RANNativeAdPoolCachedAd *cached = candidate;
         [_cachedAds removeObject:cached];
         [_holders setObject:consumer forKey:cached.ad];
+        [_checkedOut setObject:cached forKey:cached.ad];
         [self ran_scheduleCacheExpiry];
         [self ran_startLoad];
         return cached;
@@ -178,9 +186,11 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
         return;
     }
 
-    RANNativeAdPoolCachedAd *returned = [[RANNativeAdPoolCachedAd alloc] init];
-    returned.ad = ad;
-    returned.loadedAt = loadedAt;
+    RANNativeAdPoolCachedAd *returned = [_checkedOut objectForKey:ad];
+    [_checkedOut removeObjectForKey:ad];
+    if (returned == nil) {
+        [NSException raise:NSInternalInconsistencyException format:@"Returned ad was not taken from this pool"];
+    }
     if (unfitSizeKey != kRANNativeAdPoolAnySize) {
         [returned.unfitSizes addObject:@(unfitSizeKey)];
     }
@@ -216,10 +226,10 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
 - (void)ran_noteUnfitAd:(RANNativeAdPoolCachedAd *)cached {
     if (cached.ad.mediaContent.hasVideoContent && !_videoUnfitReported) {
         _videoUnfitReported = YES;
-        NSLog(@"%@: ERROR Ad unit %@ serves video, but no place drawing from"
+        RANLayoutDebug([NSString stringWithFormat:@"%@: Ad unit %@ serves video, but no place drawing from"
                " it holds the 120pt MediaView a video needs: set the unit's"
                " Media type to Image in AdMob, or give a place that room. %@"
-              , kRANTag, _adUnitID, [self describe]);
+              , kRANTag, _adUnitID, [self describe]]);
     }
     if (++_unfitStreak >= kRANStallAfterUnfitAds && !_stalled) [self ran_stall];
 }
@@ -266,8 +276,11 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
     if (_released) return;
     [self ran_resumeForSizeKey:sizeKey];
     if (_stalled) return;
-    if ((NSInteger)_cachedAds.count >= [self ran_capacity]) {
+    // Returned ads can overfill the cache; free a seat for the next load.
+    while ((NSInteger)_cachedAds.count >= [self ran_capacity]) {
+        NSUInteger before = _cachedAds.count;
         [self ran_dropUnfitAdForSizeKey:sizeKey];
+        if (_cachedAds.count == before) break;
     }
     if ([self ran_startLoad]) return;
     if (!_isAdLoading && !_retryScheduled && [self ran_hasFreeSeat]) {
@@ -379,8 +392,9 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
 
         self->_isAdLoading = NO;
         NSTimeInterval retryDelay = [self ran_scheduleNoFillRetry];
-        [self ran_notifyLoadCompletedWithCode:(int32_t)error.code
-                                      message:error.localizedDescription ?: @""
+        [self ran_notifyLoadCompletedWithCode:error.code == 0 ? RANNativeAdInternalLoadError : (int32_t)error.code
+                                      message:[NSString stringWithFormat:@"AdMob load error %@/%ld: %@",
+                                              error.domain, (long)error.code, error.localizedDescription ?: @""]
                                    retryDelay:retryDelay];
     }];
 }
@@ -509,6 +523,7 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
 }
 
 - (void)ran_forgetAd:(GADNativeAd *)ad {
+    [_checkedOut removeObjectForKey:ad];
     ad.paidEventHandler = nil;
     ad.delegate = nil;
 }

@@ -426,7 +426,7 @@ final class RectAdPresentation extends FrameLayout
                 lastLayoutFailure =
                         "failed to bind " + DescribePlan(plan)
                                 + ": " + exception.getMessage();
-                Log.w(TAG, lastLayoutFailure, exception);
+                Log.d(TAG, lastLayoutFailure, exception);
                 DestroyNativeAdView();
             }
         }
@@ -436,12 +436,12 @@ final class RectAdPresentation extends FrameLayout
     private void RejectActivePlanAndTryNext(String reason) {
         String rejectedPlan = DescribePlan(activePlan);
         lastLayoutFailure = reason + "; rejected=" + rejectedPlan;
-        Log.w(TAG, lastLayoutFailure);
+        Log.d(TAG, lastLayoutFailure);
         layoutReady = false;
         setVisibility(INVISIBLE);
 
         if (ActivateNextLayoutPlan()) {
-            Log.w(
+            Log.d(
                     TAG
                   , "Rect ad trying fallback layout "
                             + DescribePlan(activePlan)
@@ -952,10 +952,8 @@ final class RectAdPresentation extends FrameLayout
         GradientDrawable background = new GradientDrawable();
         background.setShape(GradientDrawable.RECTANGLE);
         background.setColor(backgroundColor);
-        background.setCornerRadius(roundCornerPx);
         setBackground(background);
-        setOutlineProvider(ViewOutlineProvider.BACKGROUND);
-        setClipToOutline(true);
+        RoundedSurface.Apply(this, roundCornerPx, 0f);
     }
 
     private void LogAdjustmentIfNeeded(
@@ -968,7 +966,7 @@ final class RectAdPresentation extends FrameLayout
                 && plan.height == requestedHeight) {
             return;
         }
-        Log.w(
+        Log.d(
                 TAG
               , "Rect ad adjusted: requested=["
                         + requestedX + "," + requestedY + ","

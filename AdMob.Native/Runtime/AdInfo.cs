@@ -6,7 +6,7 @@
         public readonly double Value;
         public readonly string Currency;
 
-        public AdInfo(
+        internal AdInfo(
             string source
           , string unitId
           , string format

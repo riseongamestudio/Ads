@@ -105,6 +105,7 @@ final class NativeAdPool {
     private final ArrayDeque<CachedAd> cachedAds = new ArrayDeque<>();
     // Who holds each ad taken out, for its clicks.
     private final Map<NativeAd, Consumer> holders = new IdentityHashMap<>();
+    private final Map<NativeAd, CachedAd> checkedOut = new IdentityHashMap<>();
     private Activity activity;
     private boolean released;
     private boolean isAdLoading;
@@ -148,7 +149,11 @@ final class NativeAdPool {
         consumers.remove(consumer);
         for (Iterator<Map.Entry<NativeAd, Consumer>> it =
                 holders.entrySet().iterator(); it.hasNext(); ) {
-            if (it.next().getValue() == consumer) it.remove();
+            Map.Entry<NativeAd, Consumer> entry = it.next();
+            if (entry.getValue() == consumer) {
+                checkedOut.remove(entry.getKey());
+                it.remove();
+            }
         }
         if (!consumers.isEmpty() || released) return;
 
@@ -159,6 +164,7 @@ final class NativeAdPool {
         for (CachedAd cached : cachedAds) cached.ad.destroy();
         cachedAds.clear();
         holders.clear();
+        checkedOut.clear();
         activity = null;
         pools.remove(key);
     }
@@ -213,6 +219,7 @@ final class NativeAdPool {
 
             it.remove();
             holders.put(cached.ad, consumer);
+            checkedOut.put(cached.ad, cached);
             ScheduleCacheExpiry();
             StartLoad();
             return cached;
@@ -235,7 +242,8 @@ final class NativeAdPool {
             return;
         }
 
-        CachedAd returned = new CachedAd(ad, loadedAtMs);
+        CachedAd returned = checkedOut.remove(ad);
+        if (returned == null) throw new IllegalStateException("Returned ad was not taken from this pool");
         if (unfitSizeKey != ANY_SIZE) returned.unfitSizes.add(unfitSizeKey);
         ArrayDeque<CachedAd> ordered = new ArrayDeque<>();
         boolean placed = false;
@@ -266,10 +274,8 @@ final class NativeAdPool {
         MediaContent media = cached.ad.getMediaContent();
         if (media != null && media.hasVideoContent() && !videoUnfitReported) {
             videoUnfitReported = true;
-            Log.e(TAG, "Ad unit " + adUnitId + " serves video, but no place"
-                    + " drawing from it holds the 120dp MediaView a video"
-                    + " needs: set the unit's Media type to Image in AdMob,"
-                    + " or give a place that room. " + Describe());
+            Log.d(TAG, "Video creative fits no current consumer at its requested size: "
+                    + Describe());
         }
         if (++unfitStreak >= STALL_AFTER_UNFIT_ADS && !stalled) Stall();
     }
@@ -314,6 +320,7 @@ final class NativeAdPool {
         if (ad == null) return;
 
         holders.remove(ad);
+        checkedOut.remove(ad);
         ad.destroy();
     }
 
@@ -437,8 +444,8 @@ final class NativeAdPool {
                             isAdLoading = false;
                             long retryDelayMs = ScheduleNoFillRetry();
                             NotifyLoadCompleted(
-                                    error.getCode()
-                                  , error.getMessage()
+                                    LoadFailureCode(error.getCode())
+                                  , "AdMob load error " + error.getCode() + ": " + error.getMessage()
                                   , retryDelayMs);
                         }
 
@@ -479,6 +486,11 @@ final class NativeAdPool {
                   , retryDelayMs);
             return false;
         }
+    }
+
+    // SDK error zero must not become the bridge's success code.
+    static int LoadFailureCode(int sdkCode) {
+        return sdkCode == 0 ? BaseAd.INTERNAL_LOAD_ERROR : sdkCode;
     }
 
     private void NotifyLoadCompleted(

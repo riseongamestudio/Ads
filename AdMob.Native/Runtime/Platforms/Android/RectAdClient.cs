@@ -31,7 +31,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Android {
               , new object[] { listener });
         }
 
-        public void SetSize(Vector2Int sizePx, int roundCornerPx) {
+        public void SetSize(Vector2Int sizePx, int roundCornerPx, int generation) {
             javaObject?.Call(
                 JavaConfigureMethod
               , AndroidApplication.currentActivity
@@ -39,7 +39,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Android {
               , positionPx.y
               , sizePx.x
               , sizePx.y
-              , roundCornerPx);
+              , roundCornerPx
+              , generation);
         }
 
         public void SetPosition(Vector2Int newPositionPx) {
@@ -50,14 +51,15 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Android {
               , newPositionPx.y);
         }
 
-        public void Show() {
+        public void Show(int generation) {
             javaObject?.Call(
                 JavaShowMethod
-              , AndroidApplication.currentActivity);
+              , AndroidApplication.currentActivity
+              , generation);
         }
 
-        public void Hide() {
-            javaObject?.Call(JavaHideMethod);
+        public void Hide(int generation) {
+            javaObject?.Call(JavaHideMethod, generation);
         }
 
         public void Release() {

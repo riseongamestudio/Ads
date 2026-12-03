@@ -21,15 +21,15 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
 
             NativeAdBridge.RANRectAdSetListener(
                 handle
-              , NativeAdBridge.OnLoadingStartedCallback
-              , NativeAdBridge.OnLoadingCompletedCallback
+              , NativeAdBridge.onLoadingStartedCallback
+              , NativeAdBridge.onLoadingCompletedCallback
               , NativeAdBridge.onAdPaidCallback
-              , NativeAdBridge.OnRectAdDisplayedCallback
-              , NativeAdBridge.OnRectAdShowNotReadyCallback
-              , NativeAdBridge.OnRectAdPresentationFailedCallback);
+              , NativeAdBridge.onRectAdDisplayedCallback
+              , NativeAdBridge.onRectAdShowNotReadyCallback
+              , NativeAdBridge.onRectAdPresentationFailedCallback);
         }
 
-        public void SetSize(Vector2Int sizePx, int roundCornerPx) {
+        public void SetSize(Vector2Int sizePx, int roundCornerPx, int generation) {
             if (handle == IntPtr.Zero) return;
 
             NativeAdBridge.RANRectAdConfigure(
@@ -38,7 +38,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
               , positionPx.y
               , sizePx.x
               , sizePx.y
-              , roundCornerPx);
+              , roundCornerPx
+              , generation);
         }
 
         public void SetPosition(Vector2Int newPositionPx) {
@@ -51,16 +52,16 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
               , newPositionPx.y);
         }
 
-        public void Show() {
+        public void Show(int generation) {
             if (handle == IntPtr.Zero) return;
 
-            NativeAdBridge.RANRectAdShow(handle);
+            NativeAdBridge.RANRectAdShow(handle, generation);
         }
 
-        public void Hide() {
+        public void Hide(int generation) {
             if (handle == IntPtr.Zero) return;
 
-            NativeAdBridge.RANRectAdHide(handle);
+            NativeAdBridge.RANRectAdHide(handle, generation);
         }
 
         public void Release() {
@@ -97,11 +98,11 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
             // for it, so it stops here rather than riding along unused.
             => callbacks.OnAdPaid(source, adUnitId, value, currencyCode);
 
-        internal void HandleDisplayed() => callbacks.OnDisplayed();
+        internal void HandleDisplayed(int generation) => callbacks.OnDisplayed(generation);
 
-        internal void HandleShowNotReady() => callbacks.OnShowNotReady();
+        internal void HandleShowNotReady(int generation) => callbacks.OnShowNotReady(generation);
 
-        internal void HandlePresentationFailed(int errorCode, string errorMessage)
-            => callbacks.OnDisplayFailed(errorCode, errorMessage);
+        internal void HandlePresentationFailed(int generation, int errorCode, string errorMessage)
+            => callbacks.OnDisplayFailed(generation, errorCode, errorMessage);
     }
 }

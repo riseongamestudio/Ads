@@ -1,5 +1,6 @@
 #import "RANRectAdLayoutValidator.h"
 #import "RANBaseAd.h"
+#import "RANAdTheme.h"
 
 static NSString *const kRANTag = @"RectAd";
 
@@ -36,9 +37,6 @@ static const int64_t kRANGeometryHashPrime = 1099511628211LL;
 
 - (BOOL)ran_failure:(BOOL)logFailure reason:(NSString *)reason {
     _lastFailureReason = reason;
-    if (logFailure) {
-        NSLog(@"%@: Rect ad validation failed: %@", kRANTag, reason);
-    }
     return NO;
 }
 
@@ -152,6 +150,8 @@ static const int64_t kRANGeometryHashPrime = 1099511628211LL;
     UILabel *label = button.titleLabel;
     NSString *title = label.text ?: @"";
     if (label == nil || title.length == 0 || label.font == nil) return YES;
+    if (label.numberOfLines == 1 && label.lineBreakMode == NSLineBreakByTruncatingTail)
+        return YES;
 
     CGFloat width = label.frame.size.width;
     if (width <= 0) {
@@ -185,7 +185,7 @@ static const int64_t kRANGeometryHashPrime = 1099511628211LL;
 - (BOOL)ran_validatePolicyVisibleText:(RANAdTextLabel *)text
                                 name:(NSString *)name
                           logFailure:(BOOL)logFailure {
-    if (text == nil || text.marquee) return YES;
+    if (text == nil || text.marquee || text.ellipsizes) return YES;
 
     CGFloat width = text.frame.size.width;
     if (width <= 0) width = text.ran_measuredSize.width;
@@ -211,8 +211,19 @@ static const int64_t kRANGeometryHashPrime = 1099511628211LL;
         return [self ran_failure:logFailure reason:@"layout has zero size"];
     }
 
+    if (plan.showMedia && RANRectAdTemplateIsMediaSide(plan.layoutTemplate)) {
+        CGFloat width = rootSize.width - 2 * [_viewFactory paddingForTier:plan.tier];
+        if (views.headline.bounds.size.width + 0.1 < RANSideListingMinWidth(width,
+                rootSize.height - 2 * [_viewFactory paddingForTier:plan.tier], plan.iconMedia))
+            return [self ran_failure:logFailure reason:@"side listing below width floor"];
+        CGFloat requiredCTA = RANCTARequiredWidth(_nativeAd.callToAction,
+                [_viewFactory callToActionHeightForPlan:plan], width);
+        if (views.callToAction.bounds.size.width + 0.1 < requiredCTA)
+            return [self ran_failure:logFailure reason:@"CTA needs a stacked arrangement"];
+    }
+
     CGFloat minVisible = [self ran_ptFromPx:kRANMinVisibleAssetSizePx];
-    CGFloat minBadge = [self ran_ptFromPx:kRANMinBadgeSizePx];
+    CGFloat minBadge = MAX(15, [self ran_ptFromPx:kRANMinBadgeSizePx]);
     NSMutableArray<UIView *> *visibleAssets = [NSMutableArray array];
 
     if (_nativeAd.headline.length == 0
@@ -229,7 +240,7 @@ static const int64_t kRANGeometryHashPrime = 1099511628211LL;
         return NO;
     }
 
-    if (plan.showBody && _nativeAd.body.length > 0) {
+    if (plan.showBody && _nativeAd.body.length > 0 && !views.body.hidden && !views.body.ran_gone) {
         if (![self ran_addValidatedAsset:views.body
                                    root:rootView
                                    name:@"body"
@@ -237,9 +248,9 @@ static const int64_t kRANGeometryHashPrime = 1099511628211LL;
                               minHeight:minVisible
                                  assets:visibleAssets
                              logFailure:logFailure]
-                || ![self ran_validatePolicyVisibleText:views.body
+                || (views.scrim == nil && !plan.renderVideo && ![self ran_validatePolicyVisibleText:views.body
                                                   name:@"body"
-                                            logFailure:logFailure]) {
+                                            logFailure:logFailure])) {
             return NO;
         }
     }
@@ -331,9 +342,7 @@ static const int64_t kRANGeometryHashPrime = 1099511628211LL;
             return NO;
         }
     } else if (plan.showMedia) {
-        // Video's floor for a video creative, the image floor otherwise: the
-        // SDK's 120pt warning is conditional on the view showing video, and a
-        // creative with none never will.
+        // Pictures and video share the SDK's 120pt MediaView floor.
         if (![self ran_addValidatedAsset:views.media
                                    root:rootView
                                    name:@"main image"
@@ -345,7 +354,7 @@ static const int64_t kRANGeometryHashPrime = 1099511628211LL;
         }
     }
 
-    if (plan.showAdvertiser && views.advertiser != nil) {
+    if (plan.showAdvertiser && views.advertiser != nil && !views.advertiser.ran_gone) {
         if (![self ran_addValidatedAsset:views.advertiser
                                    root:rootView
                                    name:@"advertiser"
@@ -359,7 +368,7 @@ static const int64_t kRANGeometryHashPrime = 1099511628211LL;
             return NO;
         }
     }
-    if (plan.showRating && views.rating != nil) {
+    if (plan.showRating && views.rating != nil && !views.rating.ran_gone) {
         if (![self ran_addValidatedAsset:views.rating
                                    root:rootView
                                    name:@"star rating"

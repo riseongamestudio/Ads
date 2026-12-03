@@ -92,6 +92,7 @@ final class RectAdLayoutValidator {
         }
 
         if (plan.showBody
+                && views.body != null && views.body.getVisibility() == View.VISIBLE
                 && !TextUtils.isEmpty(nativeAd.getBody())
                 && (!AddValidatedAsset(
                             root
@@ -104,8 +105,15 @@ final class RectAdLayoutValidator {
                     || !ValidatePolicyVisibleText(
                             views.body
                             , "body"
-                            , logFailure))) {
+                            , logFailure, plan.renderVideo || plan.bodyLineLimit > 0))) {
             return false;
+        }
+        // A wrapped Layout may contain all glyphs while its view clips them vertically.
+        if (plan.renderVideo
+                && (!VideoRailTextFits(views.headline, views.videoRail)
+                        || plan.showBody && views.body != null && views.body.getVisibility() == View.VISIBLE
+                                && !VideoRailTextFits(views.body, views.videoRail))) {
+            return ValidationFailure(logFailure, "video rail clips text");
         }
         if (TextUtils.isEmpty(nativeAd.getCallToAction())
                 || !AddValidatedAsset(
@@ -123,6 +131,7 @@ final class RectAdLayoutValidator {
             return false;
         }
         if (plan.showIcon
+                && views.icon != null && views.icon.getVisibility() == View.VISIBLE
                 && viewFactory.HasRenderableIcon()
                 && !AddValidatedAsset(
                         root
@@ -216,6 +225,7 @@ final class RectAdLayoutValidator {
         }
 
         if (plan.showAdvertiser
+                && views.advertiser != null && views.advertiser.getVisibility() == View.VISIBLE
                 && views.advertiser != null
                 && (!AddValidatedAsset(
                             root
@@ -232,6 +242,7 @@ final class RectAdLayoutValidator {
             return false;
         }
         if (plan.showRating
+                && views.rating != null && views.rating.getVisibility() == View.VISIBLE
                 && views.rating != null
                 && !AddValidatedAsset(
                         root
@@ -479,6 +490,7 @@ final class RectAdLayoutValidator {
           , int minHeight
           , ArrayList<View> assets
           , boolean logFailure) {
+        if (asset instanceof TextView) NativeTextLayout.FitWithin((TextView) asset);
         Rect rect = DescendantBounds(root, asset);
         if (rect == null
                 || rect.width() < minWidth
@@ -538,52 +550,31 @@ final class RectAdLayoutValidator {
         return true;
     }
 
-    // Either the value is on screen in full, or it is on a line that scrolls
-    // and will be. A part of it followed by an ellipsis is not an outcome the
-    // layout is allowed to settle for. The exemption is per text - the plan
-    // may scroll its body while its headline is held to showing everything.
-    private boolean ValidatePolicyVisibleText(
-            TextView text
-          , String name
-          , boolean logFailure) {
-        if (text.getEllipsize() == TextUtils.TruncateAt.MARQUEE) return true;
-
+    // Final text boxes share the whole-line contract.
+    private static boolean VideoRailTextFits(TextView text, View rail) {
+        if (text == null || !(rail instanceof ViewGroup)) return false;
         Layout layout = text.getLayout();
-        if (layout == null) {
-            return ValidationFailure(
-                    logFailure
-                  , name + " has no measured text layout");
-        }
+        if (layout == null || layout.getLineCount() == 0) return false;
+        int shownLines = Math.min(layout.getLineCount(), text.getMaxLines());
+        if (layout.getLineBottom(shownLines - 1)
+                > text.getHeight() - text.getCompoundPaddingTop()
+                        - text.getCompoundPaddingBottom()) return false;
+        Rect bounds = new Rect(0, 0, text.getWidth(), text.getHeight());
+        ((ViewGroup) rail).offsetDescendantRectToMyCoords(text, bounds);
+        return bounds.left >= rail.getPaddingLeft()
+                && bounds.top >= rail.getPaddingTop()
+                && bounds.right <= rail.getWidth() - rail.getPaddingRight()
+                && bounds.bottom <= rail.getHeight() - rail.getPaddingBottom();
+    }
 
-        CharSequence sourceText = text.getText();
-        int visibleEndOffset = sourceText.length();
-        for (int line = 0; line < layout.getLineCount(); ++line) {
-            if (layout.getEllipsisCount(line) <= 0) continue;
+    private boolean ValidatePolicyVisibleText(TextView text, String name, boolean logFailure) {
+        return ValidatePolicyVisibleText(text, name, logFailure, false);
+    }
 
-            int ellipsisOffset = layout.getLineStart(line)
-                    + layout.getEllipsisStart(line);
-            visibleEndOffset = Math.min(
-                    visibleEndOffset
-                  , Math.max(0, ellipsisOffset));
-        }
-        if (layout.getLineCount() > 0) {
-            visibleEndOffset = Math.min(
-                    visibleEndOffset
-                  , Math.max(
-                        0
-                      , layout.getLineEnd(layout.getLineCount() - 1)));
-        }
-        if (visibleEndOffset >= sourceText.length()) return true;
-
-        return ValidationFailure(
-                logFailure
-              , name + " shows only "
-                        + CountPolicyTextUnits(sourceText, visibleEndOffset)
-                        + " of "
-                        + CountPolicyTextUnits(
-                            sourceText
-                          , sourceText.length())
-                        + " policy units without scrolling");
+    private boolean ValidatePolicyVisibleText(
+            TextView text, String name, boolean logFailure, boolean wholeLines) {
+        return NativeTextLayout.Fits(text)
+                || ValidationFailure(logFailure, name + " has no whole visible text line");
     }
 
     private static int CountPolicyTextUnits(
@@ -662,7 +653,7 @@ final class RectAdLayoutValidator {
     private boolean ValidationFailure(boolean logFailure, String reason) {
         lastFailureReason = reason;
         if (logFailure) {
-            Log.e(TAG, "Rect ad validation failed: " + reason);
+            Log.d(TAG, "Rect ad validation failed: " + reason);
         }
         return false;
     }

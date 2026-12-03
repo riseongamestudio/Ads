@@ -1,5 +1,5 @@
 ﻿namespace RiseOn.Ads.AdMob.Native {
-    // Callbacks may arrive on any thread; the wrapper marshals and gates.
+    // Callbacks may arrive on any thread; the wrapper gates them without changing threads.
     internal interface IRectAdCallbacks {
         void OnLoadingCompleted(
             int errorCode
@@ -11,8 +11,8 @@
           , string adUnitId
           , double value
           , string currencyCode);
-        void OnDisplayed();
-        void OnShowNotReady();
-        void OnDisplayFailed(int errorCode, string errorMessage);
+        void OnDisplayed(int generation);
+        void OnShowNotReady(int generation);
+        void OnDisplayFailed(int generation, int errorCode, string errorMessage);
     }
 }

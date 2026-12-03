@@ -65,6 +65,13 @@ final class AdTheme {
         return IsDark(context) ? DARK_SURFACE : LIGHT_SURFACE;
     }
 
+    static Drawable ListingSurface(Context context) {
+        android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
+        surface.setColor(IsDark(context) ? 0xCC151517 : 0xD9FFFFFF);
+        surface.setCornerRadius(12 * context.getResources().getDisplayMetrics().density);
+        return surface;
+    }
+
     static int Ink(Context context) {
         return IsDark(context) ? DARK_INK : LIGHT_INK;
     }
@@ -90,19 +97,7 @@ final class AdTheme {
     // the corners rounded, a hairline round it.
     static void ShapeIcon(final ImageView icon) {
         icon.setBackgroundColor(Color.WHITE);
-        icon.setOutlineProvider(new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(
-                        0
-                      , 0
-                      , view.getWidth()
-                      , view.getHeight()
-                      , Math.min(view.getWidth(), view.getHeight())
-                            * ICON_CORNER_RATIO);
-            }
-        });
-        icon.setClipToOutline(true);
+        RoundedSurface.Apply(icon, 0f, ICON_CORNER_RATIO);
         icon.setForeground(new IconEdge(icon));
     }
 
