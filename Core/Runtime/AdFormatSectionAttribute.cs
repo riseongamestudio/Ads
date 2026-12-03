@@ -13,6 +13,9 @@ namespace RiseOn.Ads {
         /// <summary>The section starts folded the first time it shows in a session: for a format seldom used.</summary>
         public bool Closed;
 
+        /// <summary>The named unit member on the group or its settings object.</summary>
+        public readonly string UnitMember;
+
         /// <summary>The mediation's section that holds its formats' sections.</summary>
         public const string Group = "Formats";
 
@@ -20,7 +23,9 @@ namespace RiseOn.Ads {
         public const string GroupTooltip = "Each format's ad unit ids, Android and iOS, on its bar, with the format's own settings under it. "
                                          + "Formats on the same ad unit id share its loaded ads, and keep loaded the most any of them asks for.";
 
-        public AdFormatSectionAttribute(string title, float order = 0) : base(Group + "/" + title, order) { }
+        public AdFormatSectionAttribute(string title, string unitMember, float order = 0) : base(Group + "/" + title, order) {
+            UnitMember = unitMember;
+        }
 
         protected override void CombineValuesWith(PropertyGroupAttribute other) {
             Closed |= ((AdFormatSectionAttribute) other).Closed;

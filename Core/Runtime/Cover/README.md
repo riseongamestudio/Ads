@@ -1,5 +1,7 @@
 # Màn che
 
+Dev tích hợp xem [RiseOn Ads](../../README.md) để cài đặt và cấu hình chung.
+
 Hai lớp màu trơn do nền tảng vẽ, nằm trên mọi thứ Unity vẽ: `FullScreenCover`
 màu đen, như nền sau ad full-screen của các mạng, che cả màn và **dừng game**;
 `HalfScreenCover` làm nền dưới một ad nửa màn hình trong lúc chuỗi ad đổi ad, màu
@@ -29,9 +31,7 @@ lập. Cả hai `internal`, chỉ bộ điều phối quảng cáo dùng. Mọi 
 
 - `panelHeight` là `PanelHeight` của chính ad nửa màn hình, truyền nguyên: pixel
   trên Android, point trên iOS, pixel `Screen` trong Editor. `≤ 0` là cả màn.
-  Đừng tự tính: một màn che từng đo `decorView.getHeight()` trong khi ad đo
-  `displayMetrics.heightPixels` — giống nhau trên giả lập, khác trên máy có
-  cutout/gesture bar, thành dải đen phía trên ad.
+  Dev phải truyền `PanelHeight` của ad; đo lại từ decor view có thể lệch với display metrics khi máy có cutout hoặc gesture bar.
 - Màn che half chỉ nuốt chạm trên vùng panel; dải phía trên thuộc về game.
 - Ad toàn màn hình (của SDK nào cũng vậy) luôn mở **trên** màn che full.
 
@@ -51,12 +51,7 @@ nền — iOS không được miễn).
 - **Mọi** đường kết thúc một lượt show phải gỡ, kể cả hiển thị thất bại.
 - Mọi thứ đứng trước `Hide` trong callback đó phải không ném và không đụng API
   Unity (`PlayerPrefs`, `FindAnyObjectByType`, GameObject…). Điều kiện cần tra
-  thì tính trước trên thread Unity rồi truyền vào dạng bool. Một game từng đọc
-  `PlayerPrefs` ngay trong callback đó: callback ném trước khi tới `Hide`, màn
-  che không bao giờ hạ.
-- Đã trả giá: `Hide` qua callback marshal về main → Activity màn che là
-  `mResumedActivity`, `UnityPlayerActivity` STOPPED, log Unity im — màn đen
-  vĩnh viễn, back bị nuốt có chủ ý, chỉ force-stop thoát.
+  thì dev tính trước trên thread Unity rồi truyền vào dạng bool; exception trước `Hide` giữ màn che và pause.
 - Giữ màn che full tới khi ad phía sau **đi hẳn**: gỡ là game chạy lại.
 
 ## Thứ tự lớp

@@ -1,5 +1,7 @@
 # Mediations
 
+Dev tích hợp xem [RiseOn Ads](../../README.md) để cài đặt và cấu hình chung.
+
 Những điều không thấy ngay khi đọc từng file.
 
 ## Viết một mediation
@@ -23,7 +25,7 @@ assembly của mediation phải sửa asset của từng project.
   sang kiểu của SDK, không khai field riêng cho những thứ đó. `Formats` như nhau
   trên cả hai nền tảng.
 - Nút đóng của ad native đến theo từng lần hiện, qua tham số `close` của
-  `IAdMediationFullScreen.Show` và `IAdMediationNative.ShowCollapsible`: là `close`
+  `IAdMediationFullScreen.Show` và `IAdMediationNativeCollapsible.ShowCollapsible`: là `close`
   game truyền vào lời gọi hiện, không có thì **Close** của format trên trang.
   Mediation đặt nút đóng theo tham số này, không đọc **Close** từ `Formats`. Format
   không phải native bỏ qua nó.

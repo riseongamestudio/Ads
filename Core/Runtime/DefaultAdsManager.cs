@@ -8,8 +8,7 @@ using UnityEngine.SceneManagement;
 
 namespace RiseOn.Ads {
     /// <summary>
-    /// The ad rules most of the studio's games run, on top of AdsSdk: remove-ads and a tester's ads off, each moment's pacing, interstitials from a level, the banner from the start,
-    /// the ad when the player comes back and at launch, the collapsible's plans drawn by weight, and a native end card after some formats.<br/>
+    /// The ad rules most of the studio's games run, on top of AdsSdk: remove-ads and a tester's ads off, each moment's pacing, interstitials from a level, the banner from the start, the ad when the player comes back and at launch, the collapsible's plans drawn by weight, and a native end card after some formats.<br/>
     /// Its fields show on Project Settings > RiseOn > Ads, each number or tick with a Remote Config key there while that pack is installed.<br/>
     /// The pack runs it while the project has no ads manager of its own; Create Own, beside its script on that page, copies it into the game, values and all, to change.
     /// </summary>
@@ -37,7 +36,7 @@ namespace RiseOn.Ads {
           , [AdFormat.NativeMRec]           = true
         };
 
-        // Interstitial: what most of the studio's games run in Remote Config (Get In The Bowl, Bounce Adventure, Fish Sort).
+        // Interstitial: the studio preset for launch delay and spacing.
         // Native Collapsible: what most of them run, the first at once, then 15 seconds apart.
         // No game of the studio paces Rewarded Interstitial or App Open; 0 is no pacing.
         // Native End Card at 0, so it follows the ad it is chained after each time that one shows.
@@ -57,7 +56,7 @@ namespace RiseOn.Ads {
         [Tooltip("Shows the banner as the game starts and keeps it up, held back while remove-ads takes it.")]
         private bool bannerAutoShow = true;
 
-        // Interstitial and Native Interstitial. Most of the studio's games show them from the first level; Get In The Bowl and Triple Pop from the fourth.
+        // Interstitial and Native Interstitial start at the configured level.
         [SerializeField, SectionGroup("Interstitial", Foldable = true), LabelText("From Level")]
         [Tooltip("The interstitials show from this level on, for a show that names its level: 1 from the first.")]
         private AdRemoteSetting<float> interstitialFromLevel = new(1);
@@ -69,7 +68,7 @@ namespace RiseOn.Ads {
                + "None for no ad on return.")]
         private ReturnAd returnAd = ReturnAd.NativeAppOpenElseAppOpen;
 
-        // Every one of the studio's games but OrganiCat shows it from the first launch.
+        // The studio preset permits the first launch.
         [SerializeField, SectionGroup("App Open"), LabelText("From Launch"), MinValue(1)]
         [Tooltip("The ad shows from this launch of the game on the device, on launch and on return alike: 1 from the first launch.")]
         private int returnFromLaunch = 1;
@@ -83,7 +82,7 @@ namespace RiseOn.Ads {
         [Tooltip("Seconds the game has to stay in the background before its return shows the ad; 0 for every return.")]
         private AdRemoteSetting<float> returnAfterAwaySeconds = new(0);
 
-        // Native Collapsible: Get In The Bowl's three plans.
+        // Native Collapsible: the studio preset offers three weighted plans.
         [SerializeField, SectionList(Item = "plan", Foldable = true), LabelText("Collapsible Plans")]
         [Tooltip("The ways ShowCollapsibleAsync may run: each show draws one, each plan's chance its weight over all the weights. With none to draw, one collapsible shows, closing as the Formats section's Native Collapsible says.")]
         private AdCollapsiblePlan[] collapsiblePlans = {
@@ -107,10 +106,9 @@ namespace RiseOn.Ads {
         #endregion
 
         /// <summary>
-        /// Each moment the manager paces. A moment two formats fill, the network's and the native one, paces both, counted from whichever showed last:
-        /// the game shows one or the other there, so two clocks would let both through.
+        /// Each moment the manager paces. A moment two formats fill, the network's and the native one, paces both, counted from whichever showed last: the game shows one or the other there, so two clocks would let both through.
         /// </summary>
-        public enum PacedAd {
+        private enum PacedAd {
             [InspectorName("Interstitial, Native Interstitial")] Interstitial
           , [InspectorName("Rewarded Interstitial")] RewardedInterstitial
           , [InspectorName("App Open, Native App Open")] AppOpen
@@ -119,7 +117,7 @@ namespace RiseOn.Ads {
         }
 
         /// <summary>The formats the ad on return can be, best first.</summary>
-        public enum ReturnAd {
+        private enum ReturnAd {
             [InspectorName("Native App Open, else App Open")] NativeAppOpenElseAppOpen
           , [InspectorName("App Open")] AppOpen
           , [InspectorName("Native App Open")] NativeAppOpen

@@ -12,10 +12,10 @@ namespace RiseOn.Ads {
     [Serializable]
     public sealed class AdRemoteSetting<T> {
         [SerializeField]
-        private T value;
+        internal T value;
 
         [SerializeField]
-        private AdRemoteKey key;
+        internal AdRemoteKey key;
 
         public AdRemoteSetting() { }
 

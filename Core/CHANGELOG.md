@@ -6,6 +6,53 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+### Đổi
+
+- Người bảo trì preview dùng helper static local tại hàm sở hữu và member nội bộ đúng phạm vi; các form, thao tác nút và nội dung preview giữ nguyên.
+
+- Ad giả trong Editor: bản mờ của creative là chính creative giả làm mờ (gradient, đĩa
+  sáng, chữ), cùng độ sáng với creative, thay cho dải gradient kéo dài sẫm dần ra mép.
+- Ad giả rewarded: nút dừng rồi nút loa là dấu trắng trong ô chữ nhật 72×40 point phủ
+  đen 30%, sát góc trái dưới video, như player của ad video; badge Ad và AdChoices sát
+  hai góc trên video. Hai nút bấm được: nút dừng dừng bộ đếm thưởng, bấm lại đếm tiếp;
+  nút loa đổi dấu tắt tiếng. End card làm mờ trang nhẹ hơn, vẫn nhận ra hình trang, và
+  lớp tối đậm hơn, đen 60% (trang còn khoảng 40% độ sáng), như end card của Google;
+  badge Ad nằm ở góc trái trên của thẻ end card thay cho góc màn hình.
+- Ad giả rewarded: trang app và end card bỏ dòng tên cửa hàng.
+- Ad giả: badge Ad và AdChoices vuông góc khi build target là Android, bo góc khi là
+  iOS.
+
+- Dev nâng Utils tối thiểu lên 3.0.0, Serializables lên 2.0.0 và Consent lên 3.0.0 khi dùng Ads Core mới.
+- Dev nhận `AdChainSkip.Busy` khi một chain khác đang giữ lượt full-screen; lời gọi bị từ chối không thay listener hoặc cover của lượt đang chạy.
+- Sau khi dùng Create Own, dev tự sửa caller từ danh sách lỗi RISEONADS006; nút chỉ tạo file được chọn, không đổi script hoặc chuỗi khác.
+- Dev viết manager dùng class thường, partial, không generic/nested và có constructor public không tham số; record bị chặn bằng diagnostic Error. Generator hỗ trợ tên escaped C#.
+- Dev bảo trì adapter đăng ký nguồn lỗi với `AdsSetupIssues` để trang Ads và bước kiểm build dùng cùng contract.
+
+### Sửa
+
+- Ad giả rewarded màn ngang: video không còn đứng trên nền trắng; bản mờ của video chạy
+  từ mép trái màn hình tới mép phải video, cao hết màn hình.
+- MRec giả không còn badge Ad thứ hai cạnh tên nhà quảng cáo.
+- Banner giả bật Adaptive cao theo chiều cao anchored adaptive banner của Google cho
+  chiều rộng vùng an toàn (50 đến 90 point, không quá 15% chiều cao màn hình) thay cho 50
+  point cố định.
+
+- Host giữ ownership duy nhất trước cover/listener; close, SDK failure, exception và dispose trả ownership, completion và pause đúng một lần.
+- Callback collapsible session cũ không gỡ cover của session mới.
+- Generator dùng hint name an toàn độc lập identifier, escape tên emit và DLL được rebuild từ source.
+- Dev thấy đủ bulk action qua drop-down ở trang hẹp; icon priority giữ trong field.
+- Hai assembly cover Android/iOS đều compile trong Editor, chỉ bootstrap ở platform đúng.
+- Preview giải phóng texture bản chụp do holder tạo trước khi thay ảnh và khi đóng hoặc hủy holder; texture mượn giữ ownership của caller. Ảnh chụp tạm được giải phóng cả khi blur lỗi.
+- Dev bảo trì drawer đọc helper static ngay trong owner với context tường minh; `steps` dùng internal và nameof, giữ nguyên key/initializer serialize. Const nội bộ dùng PascalCase.
+
+### Nâng cấp lên 5.0.0
+
+- `AdPacing.FirstSeconds`, `MinIntervalSeconds`, `AfterRewardedSeconds` đổi thành private; dev dùng `Allows(...)` cho quyết định pacing và chỉnh dữ liệu qua settings.
+- `DefaultAdsManager.PacedAd` và `ReturnAd` đổi thành private; dev bỏ lời gọi hai enum này từ tool ngoài class. Tên và giá trị key serialize giữ nguyên.
+- `AdFormatUtils.ToFullScreen` được bỏ; dev kiểm `IsFullScreen()` trước khi chọn `AdFullScreenFormat` cần dùng.
+- Dev thay constructor attribute format section bằng `AdFormatSection(title, nameof(unitMember), order)` để chỉ rõ member unit ID của format.
+- Dev nâng project theo migration của Utils 3.0.0, Serializables 2.0.0 và Consent 3.0.0.
+
 ## [4.1.0] - 2026-11-29
 
 ### Thêm

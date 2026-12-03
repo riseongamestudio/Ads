@@ -5,7 +5,8 @@
         "RiseOn.Ads"
     ],
     "includePlatforms": [
-        "iOS"
+        "iOS",
+        "Editor"
     ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

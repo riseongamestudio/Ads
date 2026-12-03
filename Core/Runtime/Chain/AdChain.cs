@@ -12,6 +12,9 @@ namespace RiseOn.Ads {
 
         /// <summary><see cref="AdsSdk.SetSuppressed"/> holds the format back.</summary>
       , Suppressed
+
+        /// <summary>Another full-screen chain owns the host.</summary>
+      , Busy
     }
 
     public readonly struct AdChainResult {
@@ -41,7 +44,7 @@ namespace RiseOn.Ads {
         AdCloseSettings Close(AdFormat format);
 
         /// <summary>Any thread.</summary>
-        void BeginFullScreen();
+        bool TryBeginFullScreen(Action stop);
 
         /// <summary>Any thread.</summary>
         void EndFullScreen();
@@ -153,27 +156,33 @@ namespace RiseOn.Ads {
             public UniTask<AdChainResult> Start(AdChainSkip skipped) {
                 if (steps.Count == 0) return UniTask.FromResult(new AdChainResult(0, rewardedWithoutAd, skipped is AdChainSkip.None ? AdChainSkip.NoStep : skipped));
 
-                for (var i = 0; i < steps.Count; ++i) candidates[i] = host.FullScreenCandidates(steps[i].Format);
+                if (!host.TryBeginFullScreen(() => Finish())) return UniTask.FromResult(new AdChainResult(0, rewardedWithoutAd, AdChainSkip.Busy));
 
-                var first = FirstReady(0, follower: false);
-                if (first == null) {
-                    Debug.Log($"{nameof(AdChain)}: {steps[0].Format} not ready, nothing shows");
-                    return UniTask.FromResult(new AdChainResult(0, rewardedWithoutAd, AdChainSkip.NotReady));
+                if (Volatile.Read(ref finished) != 0) return completion.Task;
+
+                try {
+                    for (var i = 0; i < steps.Count; ++i) candidates[i] = host.FullScreenCandidates(steps[i].Format);
+                    var first = FirstReady(0, follower: false);
+                    if (first == null) {
+                        Finish(AdChainSkip.NotReady);
+                        return completion.Task;
+                    }
+
+                    alone     = steps.Count == 1 && steps[0].Format is AdFormat.AppOpen;
+                    usesCover = !alone && first.CallsBackOffLoop(steps[0].Format);
+                    if (!usesCover && steps.Count > 1) {
+                        Debug.LogWarning($"{nameof(AdChain)}: {first.Id} {steps[0].Format} does not call back off Unity's thread, the steps after it are dropped");
+                        steps.RemoveRange(1, steps.Count - 1);
+                    }
+
+                    if (alone) host.HideRectAds();
+                    if (usesCover) FullScreenCover.Show();
+                    ShowStep(0, first);
+                } catch (Exception exception) {
+                    Debug.LogException(exception);
+                    Finish();
                 }
 
-                alone     = steps.Count == 1 && steps[0].Format is AdFormat.AppOpen;
-                usesCover = !alone && first.CallsBackOffLoop(steps[0].Format);
-                if (!usesCover && steps.Count > 1) {
-                    // Its close callback would wait for the player loop a cover stops, so nothing may follow it.
-                    Debug.LogWarning($"{nameof(AdChain)}: {first.Id} {steps[0].Format} does not call back off Unity's thread, the steps after it are dropped");
-                    steps.RemoveRange(1, steps.Count - 1);
-                }
-
-                host.BeginFullScreen();
-                if (alone) host.HideRectAds();
-                if (usesCover) FullScreenCover.Show();
-
-                ShowStep(0, first);
                 return completion.Task;
             }
 
@@ -202,6 +211,8 @@ namespace RiseOn.Ads {
 
             // Any thread: a step's end may come while Unity sleeps under the cover.
             private void Next(int index) {
+                if (Volatile.Read(ref finished) != 0) return;
+
                 for (var next = index + 1; next < steps.Count; ++next) {
                     var mediation = FirstReady(next, follower: true);
                     if (mediation != null) {
@@ -215,15 +226,20 @@ namespace RiseOn.Ads {
                 Finish();
             }
 
-            private void Finish() {
+            private void Finish(AdChainSkip skip = AdChainSkip.None) {
                 if (Interlocked.Exchange(ref finished, 1) != 0) return;
 
-                if (usesCover) FullScreenCover.Hide();
-                if (alone) host.ShowRectAds();
-                host.EndFullScreen();
-
-                var result = new AdChainResult(Volatile.Read(ref displayed), rewardedWithoutAd || Volatile.Read(ref rewarded) != 0, AdChainSkip.None);
-                UniTask.Post(() => completion.TrySetResult(result));
+                try {
+                    if (usesCover) FullScreenCover.Hide();
+                } finally {
+                    try {
+                        if (alone) host.ShowRectAds();
+                    } finally {
+                        host.EndFullScreen();
+                        var result = new AdChainResult(Volatile.Read(ref displayed), rewardedWithoutAd || Volatile.Read(ref rewarded) != 0, skip);
+                        UniTask.Post(() => completion.TrySetResult(result));
+                    }
+                }
             }
 
             private sealed class StepListener : IAdShowListener {
@@ -237,6 +253,8 @@ namespace RiseOn.Ads {
                 }
 
                 public void OnDisplayed() {
+                    if (Volatile.Read(ref runner.finished) != 0 || Volatile.Read(ref ended) != 0) return;
+
                     Interlocked.Increment(ref runner.displayed);
 
                     var step = runner.steps[index];
@@ -248,7 +266,7 @@ namespace RiseOn.Ads {
                 }
 
                 public void OnRewarded() {
-                    Volatile.Write(ref runner.rewarded, 1);
+                    if (Volatile.Read(ref runner.finished) == 0 && Volatile.Read(ref ended) == 0) Volatile.Write(ref runner.rewarded, 1);
                 }
 
                 public void OnClosed() {

@@ -9,9 +9,9 @@
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.consent": "2.1.0",
-    "com.riseon.utils": "2.1.0",
-    "com.riseon.serializables": "1.0.6",
+    "com.riseon.consent": "3.0.0",
+    "com.riseon.utils": "3.0.0",
+    "com.riseon.serializables": "2.0.0",
     "com.cysharp.unitask": "2.5.11",
     "com.unity.ugui": "2.0.0"
   }

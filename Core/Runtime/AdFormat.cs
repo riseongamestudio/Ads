@@ -31,9 +31,6 @@ namespace RiseOn.Ads {
         /// <summary>The same format as an <see cref="AdFormat"/>, for the members that take any format.</summary>
         public static AdFormat ToFormat(this AdFullScreenFormat format) => (AdFormat)format;
 
-        /// <summary>The same format as an <see cref="AdFullScreenFormat"/>; none for a format that does not take the whole screen.</summary>
-        public static AdFullScreenFormat? ToFullScreen(this AdFormat format) => format.IsFullScreen() ? (AdFullScreenFormat)format : null;
-
         /// <summary>Whether the format takes the whole screen and runs as a step of an <see cref="AdChain"/>.</summary>
         public static bool IsFullScreen(this AdFormat format) => format switch {
             AdFormat.Interstitial         => true

@@ -1,5 +1,7 @@
 # Chain
 
+Dev tích hợp xem [RiseOn Ads](../../README.md) để cài đặt và cấu hình chung.
+
 Những điều không thấy ngay khi đọc từng file.
 
 ## Vì sao có luật thread

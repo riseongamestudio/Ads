@@ -21,7 +21,7 @@ namespace RiseOn.Ads.Editor {
             EditorGUI.indentLevel = 0;
             var remote = false;
 #if ADS_SUPPORT_REMOTECONFIG
-            var id      = Property.Children["key"].Children["id"];
+            var id      = Property.Children[nameof(AdRemoteSetting<T>.key)].Children[nameof(AdRemoteKey.id)];
             var current = (int) id.ValueEntry.WeakSmartValue;
             var key     = KeyRect(ref field);
             remote     = current != 0;
@@ -36,35 +36,35 @@ namespace RiseOn.Ads.Editor {
 #else
             var key = KeyRect(ref field);
 #endif
-            using (new EditorGUI.DisabledScope(remote)) Value(field);
+            using (new EditorGUI.DisabledScope(remote)) Value(this, field);
 #if !ADS_SUPPORT_REMOTECONFIG
             // After the value: the row's label draws with the control after it, and would dim with a locked one.
             AdRemoteKeyDrawer.DrawNoPack(key);
 #endif
             EditorGUI.indentLevel = indent;
-        }
 
-        // At the row's end, as wide as its names need while the value keeps the room of a few digits; narrower, the two share the row, two parts to the drop-down for one
-        // to the value, so neither goes.
-        private static Rect KeyRect(ref Rect field) {
-            const float value = 48;
-            var room  = Mathf.Max(0, field.width - AdRemoteKeyDrawer.Gap);
-            var width = room >= AdRemoteKeyDrawer.Width + value ? AdRemoteKeyDrawer.Width : room * 2 / 3;
-            var key   = new Rect(field.xMax - width, field.y, width, field.height);
-            field.xMax = Mathf.Max(field.x, key.x - AdRemoteKeyDrawer.Gap);
-            return key;
-        }
+            // At the row's end, as wide as its names need while the value keeps the room of a few digits; narrower, the two share the row, two parts to the drop-down for one
+            // to the value, so neither goes.
+            static Rect KeyRect(ref Rect field) {
+                const float ValueWidth = 48;
+                var room  = Mathf.Max(0, field.width - AdRemoteKeyDrawer.Gap);
+                var width = room >= AdRemoteKeyDrawer.Width + ValueWidth ? AdRemoteKeyDrawer.Width : room * 2 / 3;
+                var key   = new Rect(field.xMax - width, field.y, width, field.height);
+                field.xMax = Mathf.Max(field.x, key.x - AdRemoteKeyDrawer.Gap);
+                return key;
+            }
 
-        // The page's value: a float at 0 or above, every one being seconds or a weight; or a bool.
-        private void Value(Rect rect) {
-            var entry = Property.Children["value"].ValueEntry;
-            EditorGUI.BeginChangeCheck();
-            object next = entry.WeakSmartValue switch {
-                float number => Mathf.Max(EditorGUI.FloatField(rect, number), 0),
-                bool on      => EditorGUI.Toggle(rect, on),
-                var other    => other
-            };
-            if (EditorGUI.EndChangeCheck()) entry.WeakSmartValue = next;
+            // The page's value: a float at 0 or above, every one being seconds or a weight; or a bool.
+            static void Value(AdRemoteSettingDrawer<T> context, Rect rect) {
+                var entry = context.Property.Children[nameof(AdRemoteSetting<T>.value)].ValueEntry;
+                EditorGUI.BeginChangeCheck();
+                object next = entry.WeakSmartValue switch {
+                    float number => Mathf.Max(EditorGUI.FloatField(rect, number), 0),
+                    bool on      => EditorGUI.Toggle(rect, on),
+                    var other    => other
+                };
+                if (EditorGUI.EndChangeCheck()) entry.WeakSmartValue = next;
+            }
         }
     }
 }

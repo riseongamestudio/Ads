@@ -36,19 +36,19 @@ namespace RiseOn.Ads.Editor {
             public bool   IOSTest;
 
             public Ids(InspectorProperty property) {
-                Android     = (string) property.Children["android"].ValueEntry.WeakSmartValue;
-                IOS         = (string) property.Children["ios"].ValueEntry.WeakSmartValue;
-                AndroidTest = (bool) property.Children["androidTest"].ValueEntry.WeakSmartValue;
-                IOSTest     = (bool) property.Children["iosTest"].ValueEntry.WeakSmartValue;
+                Android     = (string) property.Children[nameof(AdUnitId.android)].ValueEntry.WeakSmartValue;
+                IOS         = (string) property.Children[nameof(AdUnitId.ios)].ValueEntry.WeakSmartValue;
+                AndroidTest = (bool) property.Children[nameof(AdUnitId.androidTest)].ValueEntry.WeakSmartValue;
+                IOSTest     = (bool) property.Children[nameof(AdUnitId.iosTest)].ValueEntry.WeakSmartValue;
                 Test        = property.GetAttribute<AdUnitTestAttribute>();
                 StoreTestIds(property);
             }
 
             public void Write(InspectorProperty property) {
-                property.Children["android"].ValueEntry.WeakSmartValue     = Android;
-                property.Children["ios"].ValueEntry.WeakSmartValue         = IOS;
-                property.Children["androidTest"].ValueEntry.WeakSmartValue = AndroidTest;
-                property.Children["iosTest"].ValueEntry.WeakSmartValue     = IOSTest;
+                property.Children[nameof(AdUnitId.android)].ValueEntry.WeakSmartValue     = Android;
+                property.Children[nameof(AdUnitId.ios)].ValueEntry.WeakSmartValue         = IOS;
+                property.Children[nameof(AdUnitId.androidTest)].ValueEntry.WeakSmartValue = AndroidTest;
+                property.Children[nameof(AdUnitId.iosTest)].ValueEntry.WeakSmartValue     = IOSTest;
                 StoreTestIds(property);
             }
 
@@ -57,10 +57,10 @@ namespace RiseOn.Ads.Editor {
             private void StoreTestIds(InspectorProperty property) {
                 if (Test == null) return;
 
-                if (AndroidTest) Store("androidTestId", Test.Android);
-                if (IOSTest) Store("iosTestId", Test.IOS);
+                if (AndroidTest) Store(property, nameof(AdUnitId.androidTestId), Test.Android);
+                if (IOSTest) Store(property, nameof(AdUnitId.iosTestId), Test.IOS);
 
-                void Store(string name, string id) {
+                static void Store(InspectorProperty property, string name, string id) {
                     var entry = property.Children[name].ValueEntry;
                     if ((string) entry.WeakSmartValue != id) entry.WeakSmartValue = id;
                 }

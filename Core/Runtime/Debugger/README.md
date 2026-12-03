@@ -1,5 +1,7 @@
 # Debugger
 
+Dev tích hợp xem [RiseOn Ads](../../README.md) để cài đặt và cấu hình chung.
+
 Cửa sổ debug của pack cho bản build test. Người đọc là dev gắn nó vào menu cheat
 của game và tester dùng nó trên máy.
 

@@ -48,7 +48,6 @@ namespace RiseOn.Ads.Editor {
             GUI.Label(rect, new GUIContent("", noRemoteConfig.tooltip));
         }
 #endif
-
     }
 
     /// <summary>The Remote Config pack's keys by the type of their value: string keys name a format's mediations, float and bool keys a format's rule; none without the pack.</summary>
@@ -59,6 +58,18 @@ namespace RiseOn.Ads.Editor {
         public static IReadOnlyList<(string Name, int Value)> Of(Type type) {
             if (!byType.TryGetValue(type, out var keys)) byType[type] = keys = Find(type);
             return keys;
+
+            static List<(string Name, int Value)> Find(Type type) {
+                var keys = new List<(string Name, int Value)>();
+    #if ADS_SUPPORT_REMOTECONFIG
+                // The pack's source generator gives each key a property of its value's type and an enum member of the same name.
+                var valueType = typeof(RemoteValue<>).MakeGenericType(type);
+                foreach (var property in typeof(RemoteKeys).GetProperties(BindingFlags.Public | BindingFlags.Static)) {
+                    if (property.PropertyType == valueType && Enum.TryParse<RemoteKey>(property.Name, out var key)) keys.Add((property.Name, (int) key));
+                }
+    #endif
+                return keys;
+            }
         }
 
         public static bool Is(int id, Type type) {
@@ -75,18 +86,6 @@ namespace RiseOn.Ads.Editor {
             choices.AddRange(Of(type));
             if (current != 0 && !Is(current, type)) choices.Add(($"Missing ({current})", current));
             return choices;
-        }
-
-        private static List<(string Name, int Value)> Find(Type type) {
-            var keys = new List<(string Name, int Value)>();
-#if ADS_SUPPORT_REMOTECONFIG
-            // The pack's source generator gives each key a property of its value's type and an enum member of the same name.
-            var valueType = typeof(RemoteValue<>).MakeGenericType(type);
-            foreach (var property in typeof(RemoteKeys).GetProperties(BindingFlags.Public | BindingFlags.Static)) {
-                if (property.PropertyType == valueType && Enum.TryParse<RemoteKey>(property.Name, out var key)) keys.Add((property.Name, (int) key));
-            }
-#endif
-            return keys;
         }
     }
 }

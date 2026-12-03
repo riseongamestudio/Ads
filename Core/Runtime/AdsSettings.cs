@@ -13,20 +13,20 @@ namespace RiseOn.Ads {
 
         [SerializeField, LabelText("Editor Sorting Order"), AdsEditorLayersTable]
         [Tooltip("The lowest sorting order of the Editor's ad layers, each layer 100 above the one under it; unfold for each layer's. Keep the game's canvases below it, or between two layers.")]
-        private int editorSortingOrder = 1000;
+        internal int editorSortingOrder = 1000;
 
         // The Editor keeps it an instance of the game's one manager class, so the page offers no type to pick; a game
         // without one has none.
         [SerializeReference, SectionReference, ShowIf("@manager != null"), LabelText("Manager")]
         [Tooltip("The project's one partial IAdsManager class, taken by the pack, with its fields.")]
-        private IAdsManager manager;
+        internal IAdsManager manager;
 
         [SerializeField, MediationList, LabelText("Mediations")]
-        private List<SerRef<IAdMediation>> mediations = new();
+        internal List<SerRef<IAdMediation>> mediations = new();
 
         // The Formats section.
         [SerializeField, HideLabel]
-        private AdFormatSetup formats = new();
+        internal AdFormatSetup formats = new();
 
         /// <summary>The game's manager with the fields the page edited; the pack runs it.</summary>
         public IAdsManager Manager => manager;
@@ -73,6 +73,11 @@ namespace RiseOn.Ads {
 
         /// <summary>Each format's Remote Config key, the same on every platform; one other than none replaces the format's list at launch while the Remote Config pack is installed.</summary>
         public EnumMap<AdFormat, AdRemoteKey> RemoteKeys => formats.RemoteKeys;
+
+        /// <summary>The selected platform's lists for setup validation.</summary>
+        internal IEnumerable<(AdFormat Format, AdPriorityList List)> PrioritiesFor(bool isIOS) {
+            foreach (var (format, value) in formats.Priorities) yield return (format, value?.ForPlatform(isIOS));
+        }
 
         /// <summary>Whether any format has a Remote Config key.</summary>
         public bool HasRemoteKeys {

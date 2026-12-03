@@ -33,6 +33,9 @@ namespace RiseOn.Ads {
         // Unity's thread.
         private bool isPausedInEditor;
 
+        private readonly object fullScreenLock = new();
+        private Action stopFullScreen;
+        private bool disposed;
         private int  fullScreenCount;
         private long fullScreenEndTimestamp;
 
@@ -77,6 +80,15 @@ namespace RiseOn.Ads {
         public IReadOnlyList<IAdMediation> Running => running;
 
         public void Dispose() {
+            Action stop;
+            lock (fullScreenLock) {
+                if (disposed) return;
+                disposed = true;
+                stop = stopFullScreen;
+            }
+
+            stop?.Invoke();
+            HideCollapsible();
             ConsentFlow.StateChanged -= ApplyConsent;
             lifetime.Cancel();
             lifetime.Dispose();
@@ -156,11 +168,20 @@ namespace RiseOn.Ads {
             isStarting = true;
             var starts = new List<UniTask>();
             foreach (var mediation in settings.Mediations) {
-                var formats = FormatsOf(mediation.Id);
+                var formats = FormatsOf(priorities, mediation.Id);
                 if (formats.Count > 0) starts.Add(StartAsync(mediation, formats, consent, cancellationToken));
             }
 
             return UniTask.WhenAll(starts);
+
+            static HashSet<AdFormat> FormatsOf(Dictionary<AdFormat, string[]> priorities, string mediationId) {
+                var formats = new HashSet<AdFormat>();
+                foreach (var (format, ids) in priorities) {
+                    if (Array.IndexOf(ids, mediationId) >= 0) formats.Add(format);
+                }
+
+                return formats;
+            }
         }
 
         private async UniTask StartAsync(IAdMediation mediation, HashSet<AdFormat> formats, ConsentState consent, CancellationToken cancellationToken) {
@@ -213,15 +234,6 @@ namespace RiseOn.Ads {
             if (!isStarting && consent.CanRequestAds) StartAllAsync(consent, lifetime.Token).Forget();
         }
 
-        private HashSet<AdFormat> FormatsOf(string mediationId) {
-            var formats = new HashSet<AdFormat>();
-            foreach (var (format, ids) in priorities) {
-                if (Array.IndexOf(ids, mediationId) >= 0) formats.Add(format);
-            }
-
-            return formats;
-        }
-
         #endregion
 
         #region Priorities
@@ -236,40 +248,41 @@ namespace RiseOn.Ads {
                 if (key.Id == 0) continue;
 
                 // The page reports a key removed from Remote Config, and stops the build.
-                if (Parse(format, ((RemoteKey) key.Id).Get<string>().Value) is { } ids) priorities[format] = ids;
+                if (Parse(settings, format, ((RemoteKey) key.Id).Get<string>().Value) is { } ids) priorities[format] = ids;
             }
 #else
             await UniTask.CompletedTask;
 #endif
+
+#if ADS_SUPPORT_REMOTECONFIG
+            static string[] Parse(AdsSettings settings, AdFormat format, string text) {
+                text = text?.Trim();
+                if (string.IsNullOrEmpty(text)) return null;
+                if (text == "off") return Array.Empty<string>();
+
+                var ids = new List<string>();
+                foreach (var part in text.Split(',')) {
+                    var id = part.Trim();
+                    if (id.Length == 0 || ids.Contains(id)) continue;
+
+                    if (IsListed(settings, id)) ids.Add(id);
+                    else Debug.LogWarning($"{nameof(AdsSdk)}: Remote Config names {id} for {format}, which the mediations list does not have; it is left out");
+                }
+
+                return ids.ToArray();
+
+                static bool IsListed(AdsSettings settings, string id) {
+                    foreach (var mediation in settings.Mediations) {
+                        if (mediation.Id == id) return true;
+                    }
+
+                    return false;
+                }
+            }
+#endif
         }
 
         public bool Serves(AdFormat format) => priorities.TryGetValue(format, out var ids) && ids.Length > 0;
-
-        /// <summary>A remote value's mediations: null for an empty value, which keeps the page's list; none for <c>off</c>; else the ids split by commas, those the page lacks left out.</summary>
-        private string[] Parse(AdFormat format, string text) {
-            text = text?.Trim();
-            if (string.IsNullOrEmpty(text)) return null;
-            if (text == "off") return Array.Empty<string>();
-
-            var ids = new List<string>();
-            foreach (var part in text.Split(',')) {
-                var id = part.Trim();
-                if (id.Length == 0 || ids.Contains(id)) continue;
-
-                if (IsListed(id)) ids.Add(id);
-                else Debug.LogWarning($"{nameof(AdsSdk)}: Remote Config names {id} for {format}, which the mediations list does not have; it is left out");
-            }
-
-            return ids.ToArray();
-
-            bool IsListed(string id) {
-                foreach (var mediation in settings.Mediations) {
-                    if (mediation.Id == id) return true;
-                }
-
-                return false;
-            }
-        }
 
         private List<TMediation> Candidates<TMediation>(AdFormat format) where TMediation : class, IAdMediation {
             var result = new List<TMediation>();
@@ -326,22 +339,35 @@ namespace RiseOn.Ads {
             return NextCandidate<IAdMediation>(format, ref index) != null;
         }
 
-        IReadOnlyList<IAdMediationFullScreen> IAdChainHost.FullScreenCandidates(AdFormat format) => Candidates<IAdMediationFullScreen>(format);
+        IReadOnlyList<IAdMediationFullScreen> IAdChainHost.FullScreenCandidates(AdFormat format) {
+            return Candidates<IAdMediationFullScreen>(format);
+        }
 
         // Unity's thread: a chain begins from its Run.
-        void IAdChainHost.BeginFullScreen() {
-            Interlocked.Increment(ref fullScreenCount);
-            if (!Application.isEditor || isPausedInEditor) return;
+        bool IAdChainHost.TryBeginFullScreen(Action stop) {
+            lock (fullScreenLock) {
+                if (disposed || fullScreenCount != 0) return false;
+                fullScreenCount = 1;
+                stopFullScreen = stop;
+            }
+
+            if (!Application.isEditor || isPausedInEditor) return true;
 
             isPausedInEditor = true;
             PauseInEditor(true);
+            return true;
         }
 
         // Any thread: on a device the last step's close may come while Unity sleeps. The Editor's loop runs on, so its pause ends
         // through it, unless another chain began in between.
         void IAdChainHost.EndFullScreen() {
             Volatile.Write(ref fullScreenEndTimestamp, Stopwatch.GetTimestamp());
-            if (Interlocked.Decrement(ref fullScreenCount) != 0 || !Application.isEditor) return;
+            lock (fullScreenLock) {
+                fullScreenCount = 0;
+                stopFullScreen = null;
+            }
+
+            if (!Application.isEditor) return;
 
             UniTask.Post(() => {
                 if (Volatile.Read(ref fullScreenCount) != 0 || !isPausedInEditor) return;
@@ -372,7 +398,7 @@ namespace RiseOn.Ads {
         // The close may come on the ad's thread; the views come back on Unity's, once the game runs again.
         void IAdChainHost.ShowRectAds() {
             UniTask.Post(() => {
-                if (--rectAdsHidden > 0) return;
+                if (--rectAdsHidden > 0 || disposed) return;
 
                 if (bannerWanted) ShowBanner();
                 if (mRecWanted) ShowMRec();
@@ -384,7 +410,6 @@ namespace RiseOn.Ads {
         private void RefreshHandles() {
             foreach (var handle in handles.ToArray()) handle.Refresh();
         }
-
 
         AdCloseSettings IAdChainHost.Close(AdFormat format) => format switch {
             AdFormat.NativeInterstitial => settings.Formats.NativeInterstitial.Close

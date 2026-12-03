@@ -23,18 +23,18 @@ namespace RiseOn.Ads.Editor {
 
         // Each format's settings, by the field of AdFormatSettings that holds them; the formats with nothing to set are not here.
         private static readonly Dictionary<AdFormat, string> settingsFields = new() {
-            { AdFormat.Banner, "banner" }
-          , { AdFormat.MRec, "mRec" }
-          , { AdFormat.NativeInterstitial, "nativeInterstitial" }
-          , { AdFormat.NativeAppOpen, "nativeAppOpen" }
-          , { AdFormat.NativeEndCard, "nativeEndCard" }
-          , { AdFormat.NativeCollapsible, "nativeCollapsible" }
+            { AdFormat.Banner, nameof(AdFormatSettings.banner) }
+          , { AdFormat.MRec, nameof(AdFormatSettings.mRec) }
+          , { AdFormat.NativeInterstitial, nameof(AdFormatSettings.nativeInterstitial) }
+          , { AdFormat.NativeAppOpen, nameof(AdFormatSettings.nativeAppOpen) }
+          , { AdFormat.NativeEndCard, nameof(AdFormatSettings.nativeEndCard) }
+          , { AdFormat.NativeCollapsible, nameof(AdFormatSettings.nativeCollapsible) }
         };
 
         // Each format's section keeps its fold on its entry of the map, so an Alt+click on Formats folds them all; the natives start folded.
         protected override void Initialize() {
             Section.Restore(Property);
-            foreach (var entry in Property.Children["priorities"].Children["entries"].Children) {
+            foreach (var entry in Property.Children[nameof(AdFormatSetup.priorities)].Children["entries"].Children) {
                 if (entry.Children["key"].ValueEntry.WeakSmartValue is AdFormat format) Section.Restore(entry, !format.IsNative());
             }
         }
@@ -43,7 +43,7 @@ namespace RiseOn.Ads.Editor {
             using var section = Section.Foldout(Property, "Formats", Tip);
             if (!section.Open) return;
 
-            var priorities = Property.Children["priorities"];
+            var priorities = Property.Children[nameof(AdFormatSetup.priorities)];
             var entries    = priorities.Children["entries"].Children.ToDictionary(entry => entry.Children["key"].ValueEntry.WeakSmartValue as AdFormat? ?? (AdFormat) (-1));
             var formats    = Enum.GetValues(typeof(AdFormat)).Cast<AdFormat>().ToList();
             if (formats.Any(format => !entries.ContainsKey(format))) {
@@ -52,7 +52,7 @@ namespace RiseOn.Ads.Editor {
             }
 
             var settings = Property.Tree.WeakTargets.OfType<AdsSettings>().FirstOrDefault();
-            var looks = Property.Children["settings"];
+            var looks = Property.Children[nameof(AdFormatSetup.settings)];
             // The bars' title column, the same on every bar so they line up: as wide as the longest format's name, its arrow included.
             var page   = EditorGUIUtility.labelWidth;
             var titles = Section.Inset + formats.Max(format => Mathf.Ceil(EditorStyles.foldout.CalcSize(new GUIContent(ChoiceFieldUtils.NameOf(format))).x));

@@ -47,6 +47,8 @@ namespace RiseOn.Ads.Editor {
         internal static void Draw(AdsSettings settings) {
             Adopt(settings);
             SettingsIssue.Draw(Issues(settings));
+            var created = SessionState.GetString("RiseOn.Ads.CreatedManager", "");
+            if (created.Length > 0) SettingsIssue.Draw(new[] { SettingsIssue.Info($"Created {created}. Update callers named by RISEONADS006 compiler errors to this manager; Create Own changes no caller or string.\n" + SessionState.GetString("RiseOn.Ads.ManagerCallers", ""), "Dismiss", () => SessionState.EraseString("RiseOn.Ads.CreatedManager")) });
 
             tree.Draw(settings);
         }
@@ -56,6 +58,8 @@ namespace RiseOn.Ads.Editor {
             if (SettingsAssetUtils.OutsideResources<AdsSettings>(AdsSettings.ResourceName) is { } path) {
                 yield return new SettingsIssue(BuildTarget.NoTarget, true, $"{path} is outside a Resources folder, so the game cannot load it and shows no ad.", "Move it", () => SettingsAssetUtils.MoveToResources<AdsSettings>(AdsSettings.ResourceName));
             }
+
+            foreach (var issue in AdsSetupIssues.Collect(settings)) yield return issue;
 
             var candidates = Candidates();
             if (candidates.Count > 1) {
@@ -102,57 +106,61 @@ namespace RiseOn.Ads.Editor {
             if (SerializationUtility.HasManagedReferencesWithMissingTypes(settings)) {
                 yield return new SettingsIssue(BuildTarget.NoTarget, true, "A class the settings hold (a mediation, or a manager since replaced) was renamed or deleted.", "Clear it", () => SerializationUtility.ClearAllManagedReferencesWithMissingTypes(settings));
             }
-        }
 
-        // Every AdRemoteSetting the asset holds, the manager's fields included, with its key and the type its value needs.
-        private static IEnumerable<(string Setting, int KeyId, Type Type)> RemoteKeyUses(AdsSettings settings) {
-            var property = new SerializedObject(settings).GetIterator();
-            while (property.Next(true)) {
-                if (!property.type.StartsWith("AdRemoteSetting") || property.FindPropertyRelative("key.id") is not { } key || property.FindPropertyRelative("value") is not { } value) continue;
+            // Each ad unit id whose Test is on, as "admob Banner (Android)".
+            static List<string> TestUnits(AdsSettings settings) {
+                var found      = new List<string>();
+                var mediations = settings.Mediations.ToList();
+                var property   = new SerializedObject(settings).GetIterator();
+                while (property.Next(true)) {
+                    if (property.type != nameof(AdUnitId)) continue;
 
-                var type = value.propertyType switch {
-                    SerializedPropertyType.Float   => typeof(float)
-                  , SerializedPropertyType.Boolean => typeof(bool)
-                  , SerializedPropertyType.Integer => typeof(int)
-                  , SerializedPropertyType.String  => typeof(string)
-                  , _                              => null
-                };
-                if (type != null) yield return (Nice(property.propertyPath), key.intValue, type);
-            }
+                    foreach (var (flag, platform) in new[] { (nameof(AdUnitId.androidTest), "Android"), (nameof(AdUnitId.iosTest), "iOS") }) {
+                        if (property.FindPropertyRelative(flag) is { boolValue: true }) found.Add($"{Name(property.propertyPath, mediations)} ({platform})");
+                    }
+                }
 
-            // "manager.interstitialPacing.firstSeconds" as "Manager Interstitial Pacing First Seconds".
-            static string Nice(string path) => string.Join(" ", path.Replace(".Array.data[", "[").Split('.').Select(ObjectNames.NicifyVariableName));
-        }
+                return found;
 
-        // Each ad unit id whose Test is on, as "admob Banner (Android)".
-        private static List<string> TestUnits(AdsSettings settings) {
-            var found      = new List<string>();
-            var mediations = settings.Mediations.ToList();
-            var property   = new SerializedObject(settings).GetIterator();
-            while (property.Next(true)) {
-                if (property.type != nameof(AdUnitId)) continue;
+                // "mediations.Array.data[0].value.nativeInterstitial.UnitId" as "admob Native Interstitial Unit Id"; value is the SerRef's own field.
+                static string Name(string path, List<IAdMediation> mediations) {
+                    var match = Regex.Match(path, @"^mediations\.Array\.data\[(\d+)\]\.(?:value\.)?(.+)$");
+                    if (!match.Success) return ObjectNames.NicifyVariableName(path);
 
-                foreach (var (flag, platform) in new[] { ("androidTest", "Android"), ("iosTest", "iOS") }) {
-                    if (property.FindPropertyRelative(flag) is { boolValue: true }) found.Add($"{Name(property.propertyPath)} ({platform})");
+                    var index = int.Parse(match.Groups[1].Value);
+                    var owner = index < mediations.Count ? mediations[index].Id : "?";
+                    return owner + " " + string.Join(" ", match.Groups[2].Value.Split('.').Select(ObjectNames.NicifyVariableName));
                 }
             }
 
-            return found;
+#if ADS_SUPPORT_REMOTECONFIG
+            // Every AdRemoteSetting the asset holds, the manager's fields included, with its key and the type its value needs.
+            static IEnumerable<(string Setting, int KeyId, Type Type)> RemoteKeyUses(AdsSettings settings) {
+                var property = new SerializedObject(settings).GetIterator();
+                while (property.Next(true)) {
+                    if (!property.type.StartsWith("AdRemoteSetting") || property.FindPropertyRelative(nameof(AdRemoteSetting<object>.key) + "." + nameof(AdRemoteKey.id)) is not { } key || property.FindPropertyRelative(nameof(AdRemoteSetting<object>.value)) is not { } value) continue;
 
-            // "mediations.Array.data[0].value.nativeInterstitial.UnitId" as "admob Native Interstitial Unit Id"; value is the SerRef's own field.
-            string Name(string path) {
-                var match = Regex.Match(path, @"^mediations\.Array\.data\[(\d+)\]\.(?:value\.)?(.+)$");
-                if (!match.Success) return ObjectNames.NicifyVariableName(path);
+                    var type = value.propertyType switch {
+                        SerializedPropertyType.Float   => typeof(float)
+                      , SerializedPropertyType.Boolean => typeof(bool)
+                      , SerializedPropertyType.Integer => typeof(int)
+                      , SerializedPropertyType.String  => typeof(string)
+                      , _                              => null
+                    };
+                    if (type != null) yield return (Nice(property.propertyPath), key.intValue, type);
+                }
 
-                var index = int.Parse(match.Groups[1].Value);
-                var owner = index < mediations.Count ? mediations[index].Id : "?";
-                return owner + " " + string.Join(" ", match.Groups[2].Value.Split('.').Select(ObjectNames.NicifyVariableName));
+                // "manager.interstitialPacing.firstSeconds" as "Manager Interstitial Pacing First Seconds".
+                static string Nice(string path) => string.Join(" ", path.Replace(".Array.data[", "[").Split('.').Select(ObjectNames.NicifyVariableName));
             }
+#endif
         }
+
+
 
         /// <summary>Every class of the game's the pack could run, DefaultAdsManager aside; the source generator lets only one compile in an assembly.</summary>
         internal static List<Type> Candidates() {
-            return TypeCache.GetTypesDerivedFrom<IAdsManager>().Where(type => type.IsClass && !type.IsAbstract && type != typeof(DefaultAdsManager)).ToList();
+            return TypeCache.GetTypesDerivedFrom<IAdsManager>().Where(type => type.IsClass && !type.IsAbstract && !type.IsGenericType && !type.IsNested && type.GetMethod("<Clone>$") == null && type != typeof(DefaultAdsManager)).ToList();
         }
 
         private static string Problem(Type type) {
@@ -191,31 +199,33 @@ namespace RiseOn.Ads.Editor {
                 if (settings.Manager is DefaultAdsManager taken) JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(taken), manager);
 
                 var asset = new SerializedObject(settings);
-                asset.FindProperty("manager").managedReferenceValue = manager;
+                asset.FindProperty(nameof(AdsSettings.manager)).managedReferenceValue = manager;
                 asset.ApplyModifiedPropertiesWithoutUndo();
             }
 
             DeferredSave.Request(settings);
-        }
 
-        // An adapter being uninstalled keeps its class until the domain reloads; taking it back would save it into the settings with no class.
-        private static bool Leaving(Type type) => UnityEditor.PackageManager.PackageInfo.FindForAssembly(type.Assembly) is { } package && PackageJobs.Removes(package.name);
+            // An adapter being uninstalled keeps its class until the domain reloads; taking it back would save it into the settings with no class.
+            static bool Leaving(Type type) {
+                return UnityEditor.PackageManager.PackageInfo.FindForAssembly(type.Assembly) is { } package && PackageJobs.Removes(package.name);
+            }
+        }
 
         internal static AdsSettings Find() => SettingsAssetUtils.Find<AdsSettings>(AdsSettings.ResourceName);
 
         internal static AdsSettings LoadOrCreate() => SettingsAssetUtils.LoadOrCreate<AdsSettings>(AdsSettings.ResourceName);
 
         // DefaultAdsManager.cs as the game's own class: its name, in the project's root namespace or none, a header saying whose it is.
-        // The game's scripts that called DefaultAdsManager call it instead; the settings' values follow in Adopt once it compiles.
+        // The developer updates callers; the settings' values follow in Adopt once it compiles.
         // Writes nothing when the pack's file is not as expected, or when the copy would miss the build or clash with a type of its name: see Unreachable.
         internal static void CreateOwnManager() {
-            var path = EditorUtility.SaveFilePanelInProject("Own ads manager", "AdsManager", "cs", "A copy of the pack's DefaultAdsManager, the class taking the file's name; the Manager section's values go with it, and the game's calls to DefaultAdsManager turn to it.");
+            var path = EditorUtility.SaveFilePanelInProject("Own ads manager", "AdsManager", "cs", "A copy of the pack's DefaultAdsManager, the class taking the file's name; the Manager section's values go with it. Update callers separately.");
             if (!string.IsNullOrEmpty(path)) CreateOwnManager(path);
         }
 
         internal static void CreateOwnManager(string path) {
             var name = Path.GetFileNameWithoutExtension(path);
-            if (!Regex.IsMatch(name, "^[A-Za-z_][A-Za-z0-9_]*$")) {
+            if (!IsIdentifier(name)) {
                 Debug.LogError($"{nameof(AdsSettingsProvider)}: {name} cannot be a class name");
                 return;
             }
@@ -228,70 +238,66 @@ namespace RiseOn.Ads.Editor {
             }
 
             var space = EditorSettings.projectGenerationRootNamespace;
+            if (!string.IsNullOrEmpty(space) && space.Split('.').Any(part => !IsIdentifier(part))) {
+                Debug.LogError($"{nameof(AdsSettingsProvider)}: {space} cannot be a namespace");
+                return;
+            }
+
             var own   = OwnManagerSource(File.ReadAllText(source), name, space);
             if (own == null) {
                 Debug.LogError($"{nameof(AdsSettingsProvider)}: the pack's {nameof(DefaultAdsManager)}.cs is not in the shape Create Own copies, so it wrote nothing");
                 return;
             }
 
-            // The copy has DefaultAdsManager's members, so a call turned to it compiles as it did.
-            var turned = new List<(string file, string text, bool bom)>();
-            foreach (var file in Directory.GetFiles("Assets", "*.cs", SearchOption.AllDirectories)) {
-                var bytes = File.ReadAllBytes(file);
-                var bom   = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
-                var calls = CallsTurned(Encoding.UTF8.GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0)), name, space);
-                if (calls != null) turned.Add((file.Replace('\\', '/'), calls, bom));
-            }
-
-            if (Unreachable(path, name, turned.Select(call => call.file)) is { } reason) {
+            // The copy retains the manager's members and serialized field keys.
+            if (Unreachable(path, name) is { } reason) {
                 Debug.LogError($"Ads: Create Own wrote nothing: {reason}");
                 return;
             }
 
-            File.WriteAllText(path, own, new UTF8Encoding(true));
-            foreach (var (file, text, bom) in turned) File.WriteAllText(file, text, new UTF8Encoding(bom));
+            File.WriteAllBytes(path, new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(own.TrimEnd('\r', '\n'))).ToArray());
+            SessionState.SetString("RiseOn.Ads.CreatedManager", name);
+            SessionState.EraseString("RiseOn.Ads.ManagerCallers");
             AssetDatabase.Refresh();
-            if (turned.Count > 0) Debug.Log($"Ads: these scripts called {nameof(DefaultAdsManager)} and now call {name}:\n{string.Join("\n", turned.Select(call => call.file))}");
-        }
+            Debug.Log($"Ads: created {path}. Update references to DefaultAdsManager in the project's scripts to {name}; Create Own changes no caller.");
 
-        // Why the copy at path would miss the build, or clash with a type of its name; null when nothing stands in the way.
-        // An assembly lacking a reference the copy or a turned call needs, the compiler names well enough.
-        private static string Unreachable(string path, string name, IEnumerable<string> callers) {
-            var player = CompilationPipeline.GetAssemblies(AssembliesType.PlayerWithoutTestAssemblies).Select(assembly => assembly.name).ToHashSet();
-            var target = Path.GetFileNameWithoutExtension(CompilationPipeline.GetAssemblyNameFromScriptPath(path));
-            if (target == null || !player.Contains(target)) {
-                return $"{path} would compile in {target ?? "no assembly"}, which the build leaves out, such as an Editor folder's; save it where the game's runtime scripts are.";
+            // Why the copy at path would miss the build, or clash with a type of its name; null when nothing stands in the way.
+            // The compiler reports a missing reference in the copy's assembly.
+            static string Unreachable(string path, string name) {
+                var player = CompilationPipeline.GetAssemblies(AssembliesType.PlayerWithoutTestAssemblies).Select(assembly => assembly.name).ToHashSet();
+                var target = Path.GetFileNameWithoutExtension(CompilationPipeline.GetAssemblyNameFromScriptPath(path));
+                if (target == null || !player.Contains(target)) {
+                    return $"{path} would compile in {target ?? "no assembly"}, which the build leaves out, such as an Editor folder's; save it where the game's runtime scripts are.";
+                }
+
+                // A visible type of the same name would clash with the generated class.
+                var all      = CompilationPipeline.GetAssemblies().ToDictionary(assembly => assembly.name);
+                var visible  = new[] { target }.Where(origin => origin != null && all.ContainsKey(origin)).SelectMany(origin => References(all[origin]).Append(origin)).ToHashSet();
+                var taken    = AppDomain.CurrentDomain.GetAssemblies().Where(assembly => visible.Contains(assembly.GetName().Name)).SelectMany(Types)
+                                        .Where(type => type.Name == name && !type.IsNested && (type.IsPublic || all.ContainsKey(type.Assembly.GetName().Name)))
+                                        .Select(type => type.FullName).Distinct().ToList();
+                if (taken.Count > 0) return $"the project already has a type named {name} ({string.Join(", ", taken)}); save the file under another name.";
+
+                return null;
+
+                static HashSet<string> References(UnityEditor.Compilation.Assembly assembly) {
+                    return assembly.allReferences.Select(Path.GetFileNameWithoutExtension).ToHashSet();
+                }
+
+                static IEnumerable<Type> Types(System.Reflection.Assembly assembly) {
+                    try {
+                        return assembly.GetTypes();
+                    } catch (System.Reflection.ReflectionTypeLoadException e) {
+                        return e.Types.Where(type => type != null);
+                    }
+                }
             }
-
-            // A type of that name the copy's assembly or a caller's sees would make the copy a second declaration, or take a call that names the copy in the global namespace.
-            var all      = CompilationPipeline.GetAssemblies().ToDictionary(assembly => assembly.name);
-            var origins  = callers.Select(file => Path.GetFileNameWithoutExtension(CompilationPipeline.GetAssemblyNameFromScriptPath(file)));
-            var visible  = origins.Append(target).Where(origin => origin != null && all.ContainsKey(origin)).SelectMany(origin => References(all[origin]).Append(origin)).ToHashSet();
-            var taken    = AppDomain.CurrentDomain.GetAssemblies().Where(assembly => visible.Contains(assembly.GetName().Name)).SelectMany(Types)
-                                    .Where(type => type.Name == name && !type.IsNested && (type.IsPublic || all.ContainsKey(type.Assembly.GetName().Name)))
-                                    .Select(type => type.FullName).Distinct().ToList();
-            if (taken.Count > 0) return $"the project already has a type named {name} ({string.Join(", ", taken)}); save the file under another name.";
-
-            return null;
         }
 
-        private static HashSet<string> References(UnityEditor.Compilation.Assembly assembly) {
-            return assembly.allReferences.Select(Path.GetFileNameWithoutExtension).ToHashSet();
-        }
-
-        private static IEnumerable<Type> Types(System.Reflection.Assembly assembly) {
-            try {
-                return assembly.GetTypes();
-            } catch (System.Reflection.ReflectionTypeLoadException e) {
-                return e.Types.Where(type => type != null);
-            }
-        }
-
-        private static readonly Regex defaultName = new(@"(?<![\w.])(?:global::)?(?:RiseOn\.Ads\.)?DefaultAdsManager\b");
-
-        /// <summary>A script's text with its every DefaultAdsManager turned to the game's class by its full name, so nothing else of the script changes; null when it names none.</summary>
-        internal static string CallsTurned(string text, string name, string space) {
-            return defaultName.IsMatch(text) ? defaultName.Replace(text, string.IsNullOrEmpty(space) ? name : $"{space}.{name}") : null;
+        // Contextual keywords are also excluded so the declaration is unambiguous in every supported compiler.
+        internal static bool IsIdentifier(string name) {
+            const string Keywords = " __arglist __makeref __reftype __refvalue abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while add alias and ascending async await by descending dynamic equals file from get global group init into join let managed nameof nint not notnull nuint on or orderby partial record remove required scoped select set unmanaged value var when where with yield ";
+            return name != null && Regex.IsMatch(name, @"^[_\p{L}\p{Nl}][_\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}]*$") && !Keywords.Contains(" " + name + " ");
         }
 
         private const string PackNamespace = "namespace RiseOn.Ads {";
@@ -299,6 +305,8 @@ namespace RiseOn.Ads.Editor {
 
         /// <summary>The game's copy of DefaultAdsManager's source, or null when the source lacks what the copy rewrites.</summary>
         internal static string OwnManagerSource(string source, string name, string space) {
+            if (!IsIdentifier(name) || !string.IsNullOrEmpty(space) && space.Split('.').Any(part => !IsIdentifier(part))) return null;
+
             var lines = source.Replace("\r\n", "\n").Split('\n').ToList();
             var open  = lines.FindIndex(line => line == PackNamespace);
             var close = lines.FindLastIndex(line => line == "}");
@@ -324,10 +332,18 @@ namespace RiseOn.Ads.Editor {
         // After every script reload: a manager class was written, renamed or replaced.
         [InitializeOnLoadMethod]
         private static void AdoptAfterReload() {
+            CompilationPipeline.assemblyCompilationFinished += RecordCallers;
             EditorApplication.delayCall += () => {
                 var settings = Find();
                 if (settings) Adopt(settings);
             };
+
+            static void RecordCallers(string assembly, CompilerMessage[] messages) {
+                if (SessionState.GetString("RiseOn.Ads.CreatedManager", "").Length == 0) return;
+                var previous = SessionState.GetString("RiseOn.Ads.ManagerCallers", "").Split('\n').Where(line => line.Length > 0);
+                var current = messages.Where(message => message.message.Contains("RISEONADS006")).Select(message => $"{message.file}:{message.line}");
+                SessionState.SetString("RiseOn.Ads.ManagerCallers", string.Join("\n", previous.Union(current)));
+            }
         }
     }
 
@@ -341,11 +357,12 @@ namespace RiseOn.Ads.Editor {
         public int callbackOrder => int.MinValue;
 
         public void OnPreprocessBuild(BuildReport report) {
-            var settings = AdsSettingsProvider.Find();
-            if (!settings) return;
+            Check(AdsSettingsProvider.Find(), report.summary.platform);
+        }
 
-            AdsSettingsProvider.Adopt(settings);
-            var issues   = AdsSettingsProvider.Issues(settings).ToList();
+        internal static void Check(AdsSettings settings, BuildTarget target) {
+            if (settings) AdsSettingsProvider.Adopt(settings);
+            var issues   = (settings ? AdsSettingsProvider.Issues(settings) : AdsSetupIssues.Collect(null)).Where(issue => issue.Concerns(target)).ToList();
             var blocking = issues.Where(issue => issue.Blocking).Select(issue => issue.Message).ToList();
             if (blocking.Count > 0) throw new BuildFailedException("Ads: fix these before building, Project Settings > RiseOn > Ads has a button for some:\n- " + string.Join("\n- ", blocking));
 

@@ -9,12 +9,12 @@ namespace RiseOn.Ads {
     /// </summary>
     [Serializable]
     public struct AdUnitId {
-        [SerializeField] private string android;
-        [SerializeField] private string ios;
-        [SerializeField] private bool   androidTest;
-        [SerializeField] private bool   iosTest;
-        [SerializeField] private string androidTestId;
-        [SerializeField] private string iosTestId;
+        [SerializeField] internal string android;
+        [SerializeField] internal string ios;
+        [SerializeField] internal bool   androidTest;
+        [SerializeField] internal bool   iosTest;
+        [SerializeField] internal string androidTestId;
+        [SerializeField] internal string iosTestId;
 
         public AdUnitId(string android, string ios) {
             this.android  = android;
@@ -31,8 +31,15 @@ namespace RiseOn.Ads {
           , _                            => string.IsNullOrEmpty(Android) ? IOS : Android
         };
 
-        private string Android => androidTest ? androidTestId : android;
-        private string IOS => iosTest ? iosTestId : ios;
+        internal string Android => androidTest ? androidTestId : android;
+        internal string IOS => iosTest ? iosTestId : ios;
+
+#if UNITY_EDITOR
+        /// <summary>The selected platform's effective ID, including its test unit.</summary>
+        public string ForBuildTarget(UnityEditor.BuildTarget target) {
+            return target is UnityEditor.BuildTarget.iOS ? IOS : Android;
+        }
+#endif
 
         public bool IsEmpty => string.IsNullOrEmpty(Value);
     }

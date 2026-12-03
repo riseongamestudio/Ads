@@ -10,14 +10,14 @@ namespace RiseOn.Ads {
     [Serializable]
     internal sealed class AdPlatformValue<T> {
         [SerializeField]
-        private bool split;
+        internal bool split;
 
         // Every platform's while not split; Android's once split.
         [SerializeField]
-        private T value;
+        internal T value;
 
         [SerializeField]
-        private T ios;
+        internal T ios;
 
         public AdPlatformValue() { }
 
@@ -26,7 +26,11 @@ namespace RiseOn.Ads {
         }
 
         /// <summary>The running platform's value; in the Editor, the active build target's while split, Android's for a target other than iOS.</summary>
-        public T Current => split && IsIOS ? ios : value;
+        public T Current => ForPlatform(IsIOS);
+
+        internal T ForPlatform(bool isIOS) {
+            return split && isIOS ? ios : value;
+        }
 
         // Every value it holds, by the platforms it serves, for the Editor.
         internal IEnumerable<(string Platforms, T Value)> All {

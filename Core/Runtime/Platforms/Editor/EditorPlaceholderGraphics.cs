@@ -9,23 +9,41 @@ namespace RiseOn.Ads.Platforms.Editor {
     internal sealed class EditorMediaGraphic : MaskableGraphic {
         private static readonly Color glow = new(1, 1, 1, .09f);
 
+        // Each disc as its center's share of the box and its radius's share of the box's shorter side.
+        private static readonly Vector3[] glows = { new(.86f, .82f, .42f), new(.1f, .12f, .3f), new(.7f, .05f, .16f) };
+
+        // The copy's longer side in pixels before its blur, the samples a pixel takes along each side, and the blur's passes and radius: the device's.
+        private const int CopyLongSide = 48;
+        private const int Samples      = 4;
+        private const int BlurPasses   = 3;
+        private const int BlurRadius   = 2;
+        // The share of a line of text its glyphs cover: what is left of a word once a blur has melted it.
+        private const float Ink = .35f;
 
         public Color From = new(.2f, .22f, .3f, 1);
         public Color To   = new(.35f, .38f, .5f, 1);
 
-        // The device's blurred copy of the creative that a picture stands on where it meets a rounded edge: the same blues, without the discs a blur
-        // would melt.
+        // The device's blurred copy of the creative that a picture stands on where it meets a rounded edge: the creative as drawn - its blues, its
+        // discs, its words - shrunk to a few dozen pixels and box-blurred, as the device blurs its copy.
         public bool BlurredCopy;
 
-        // The creative a copy is of, which it is centred on as the device's: the creative's gradient run on past its edges.
+        // The creative a copy is of, which it is centered on as the device's.
         public RectTransform Creative;
 
         private Rect creativeSeen;
+        private Texture2D copy;
         private readonly Vector3[] corners = new Vector3[4];
+
+        public override Texture mainTexture => BlurredCopy && copy ? copy : s_WhiteTexture;
 
         // The creative moves with the layout, the copy's own rect not always.
         private void LateUpdate() {
             if (BlurredCopy && Creative && CreativeRect() != creativeSeen) SetVerticesDirty();
+        }
+
+        protected override void OnDestroy() {
+            base.OnDestroy();
+            if (copy) DestroyImmediate(copy);
         }
 
         // The creative in this graphic's own space.
@@ -44,14 +62,125 @@ namespace RiseOn.Ads.Platforms.Editor {
 
             if (BlurredCopy) {
                 creativeSeen = Creative ? CreativeRect() : default;
-                EditorShapes.Diagonal(mesh, rect, From, To, creativeSeen.width > 0 && creativeSeen.height > 0 ? EditorShapes.CopyAround(creativeSeen, rect) : rect);
+                var seen  = creativeSeen.width > 0 && creativeSeen.height > 0;
+                var field = seen ? EditorShapes.CopyAround(creativeSeen, rect) : rect;
+                Copy(this, seen ? creativeSeen.size : rect.size);
+                var start = mesh.currentVertCount;
+                foreach (var (x, y) in new[] { (rect.xMin, rect.yMin), (rect.xMin, rect.yMax), (rect.xMax, rect.yMax), (rect.xMax, rect.yMin) }) {
+                    mesh.AddVert(new Vector3(x, y), color, Uv(field, x, y));
+                }
+
+                mesh.AddTriangle(start, start + 1, start + 2);
+                mesh.AddTriangle(start + 2, start + 3, start);
                 return;
             }
 
             EditorShapes.Diagonal(mesh, rect, From, To);
-            EditorShapes.Circle(mesh, At(.86f, .82f), side * .42f, glow, 48);
-            EditorShapes.Circle(mesh, At(.1f, .12f), side * .3f, glow, 48);
-            EditorShapes.Circle(mesh, At(.7f, .05f), side * .16f, glow, 48);
+            foreach (var disc in glows) EditorShapes.Circle(mesh, At(disc.x, disc.y), side * disc.z, glow, 48);
+
+            // The copy laid over its field, the band cutting it.
+            static Vector2 Uv(Rect field, float x, float y) => new((x - field.xMin) / field.width, (y - field.yMin) / field.height);
+
+            // The creative of the given size drawn small - the gradient, the discs, each line of its text as the light its glyphs shed - then blurred.
+            static void Copy(EditorMediaGraphic context, Vector2 size) {
+                var scale  = CopyLongSide / Mathf.Max(size.x, size.y);
+                var width  = Mathf.Max(1, Mathf.RoundToInt(size.x * scale));
+                var height = Mathf.Max(1, Mathf.RoundToInt(size.y * scale));
+                var lines  = Lines(context);
+                var pixels = new Color[width * height];
+                for (var y = 0; y < height; ++y) {
+                    for (var x = 0; x < width; ++x) {
+                        var sum = Color.clear;
+                        for (var sy = 0; sy < Samples; ++sy) {
+                            for (var sx = 0; sx < Samples; ++sx) {
+                                sum += Drawn(context, new Vector2((x + (sx + .5f) / Samples) / width, (y + (sy + .5f) / Samples) / height), size, lines);
+                            }
+                        }
+
+                        pixels[y * width + x] = sum / (Samples * Samples);
+                    }
+                }
+
+                var scratch = new Color[pixels.Length];
+                for (var pass = 0; pass < BlurPasses; ++pass) {
+                    BoxBlur(pixels, scratch, width, height, 1, width);
+                    BoxBlur(scratch, pixels, height, width, width, 1);
+                }
+
+                if (!context.copy || context.copy.width != width || context.copy.height != height) {
+                    if (context.copy) DestroyImmediate(context.copy);
+                    context.copy = new Texture2D(width, height, TextureFormat.RGBA32, false, QualitySettings.activeColorSpace is ColorSpace.Linear) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+                }
+
+                context.copy.SetPixels(pixels);
+                context.copy.Apply();
+                // Geometry can replace the texture without a material rebuild.
+                context.canvasRenderer.SetTexture(context.copy);
+
+                // The creative's color at a point given as its share of the creative.
+                static Color Drawn(EditorMediaGraphic context, Vector2 at, Vector2 size, List<(Rect Box, Color Color)> lines) {
+                    var linear = QualitySettings.activeColorSpace is ColorSpace.Linear;
+                    var color = Color.Lerp(linear ? context.From.linear : context.From, linear ? context.To.linear : context.To, (at.x + at.y) / 2);
+                    var side  = Mathf.Min(size.x, size.y);
+                    foreach (var disc in glows) {
+                        if (((at - new Vector2(disc.x, disc.y)) * size).magnitude <= side * disc.z) color = Over(color, glow);
+                    }
+
+                    foreach (var (box, ink) in lines) {
+                        if (box.Contains(at)) color = Over(color, ink);
+                    }
+
+                    return color;
+
+                    static Color Over(Color under, Color over) {
+                        var mixed = Color.Lerp(under, QualitySettings.activeColorSpace is ColorSpace.Linear ? over.linear : over, over.a);
+                        mixed.a = 1;
+                        return mixed;
+                    }
+                }
+
+                // Each line of text on the creative: the box its glyphs take, as a share of the creative, and their color at the share of it they cover.
+                static List<(Rect Box, Color Color)> Lines(EditorMediaGraphic context) {
+                    var lines = new List<(Rect, Color)>();
+                    if (!context.Creative) return lines;
+
+                    var creative = context.Creative.rect;
+                    foreach (var text in context.Creative.GetComponentsInChildren<Text>()) {
+                        if (!text.enabled || string.IsNullOrEmpty(text.text)) continue;
+
+                        var box    = text.rectTransform.rect;
+                        var width  = Mathf.Min(box.width, text.preferredWidth);
+                        var height = Mathf.Min(box.height, text.preferredHeight);
+                        var anchor = (int) text.alignment;
+                        var x      = Mathf.Lerp(box.xMin, box.xMax - width, anchor % 3 / 2f);
+                        var y      = Mathf.Lerp(box.yMax - height, box.yMin, anchor / 3 / 2f);
+                        var min = Share(context, text, creative, x, y);
+                        var max = Share(context, text, creative, x + width, y + height);
+                        lines.Add((Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y)),
+                                   new Color(text.color.r, text.color.g, text.color.b, text.color.a * Ink)));
+                    }
+
+                    return lines;
+
+                    static Vector2 Share(EditorMediaGraphic context, Text text, Rect creative, float px, float py) {
+                        Vector2 local = context.Creative.InverseTransformPoint(text.rectTransform.TransformPoint(new Vector3(px, py)));
+                        return new Vector2((local.x - creative.xMin) / creative.width, (local.y - creative.yMin) / creative.height);
+                    }
+                }
+
+                // One pass along each line: the mean of the pixels within the radius, the edge pixel standing in past the ends.
+                static void BoxBlur(Color[] from, Color[] to, int length, int lines, int step, int lineStep) {
+                    for (var line = 0; line < lines; ++line) {
+                        var start = line * lineStep;
+                        for (var i = 0; i < length; ++i) {
+                            var sum = Color.clear;
+                            for (var k = -BlurRadius; k <= BlurRadius; ++k) sum += from[start + Mathf.Clamp(i + k, 0, length - 1) * step];
+                            to[start + i * step] = sum / (2 * BlurRadius + 1);
+                        }
+                    }
+                }
+            }
+
         }
 
     }
@@ -60,17 +189,52 @@ namespace RiseOn.Ads.Platforms.Editor {
     /// The AdChoices mark's glyph as the pack's native ads show it on a device: a cyan i in a ring, the same in either appearance, over its chip.
     /// </summary>
     internal sealed class EditorAdChoicesGraphic : MaskableGraphic {
-        private static readonly Color cyan = new(0, .68f, .8f, 1);
+        private Texture2D glyph;
+        private int seenWidth, seenHeight;
+        public override Texture mainTexture => glyph != null ? glyph : s_WhiteTexture;
 
         protected override void OnPopulateMesh(VertexHelper mesh) {
+            var rect = GetPixelAdjustedRect();
+            var scale = canvas != null ? canvas.scaleFactor : 1f;
+            var width = Mathf.Clamp(Mathf.CeilToInt(rect.width * scale), 2, 256);
+            var height = Mathf.Clamp(Mathf.CeilToInt(rect.height * scale), 2, 256);
+            if (glyph == null || width != seenWidth || height != seenHeight) {
+                if (glyph != null) DestroyImmediate(glyph);
+                seenWidth = width; seenHeight = height;
+                glyph = new Texture2D(width, height, TextureFormat.RGBA32, false) {
+                    filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+                var pixels = new Color[width * height];
+                var side = Mathf.Min(width, height);
+                // Sample edge coverage at the rendered size, as in the native preview.
+                for (var y = 0; y < height; ++y) for (var x = 0; x < width; ++x) {
+                    var coverage = 0f;
+                    for (var sy = 0; sy < 4; ++sy) for (var sx = 0; sx < 4; ++sx) {
+                        var at = new Vector2(x + (sx + .5f) / 4f, y + (sy + .5f) / 4f);
+                        var p = (at - new Vector2(width, height) / 2f) / side;
+                        var ring = Mathf.Abs(p.magnitude - .32f) <= .056f;
+                        var dot = Vector2.Distance(p, new(0f, .144f)) <= .06f;
+                        var stem = Vector2.Distance(p, new(0f, Mathf.Clamp(p.y, -.16f, .032f))) <= .048f;
+                        if (ring || dot || stem) coverage += 1f / 16f;
+                    }
+                    pixels[y * width + x] = new Color(0f, .68f, .8f, coverage);
+                }
+                glyph.SetPixels(pixels);
+                glyph.Apply();
+            }
             mesh.Clear();
-            var rect   = GetPixelAdjustedRect();
-            var cell   = Mathf.Min(rect.width, rect.height);
-            var middle = rect.center;
-            var radius = cell * .32f;
-            EditorShapes.Ring(mesh, middle, radius, cell * .056f, cyan);
-            EditorShapes.Circle(mesh, middle + new Vector2(0, radius * .45f), cell * .06f, cyan, 10);
-            EditorShapes.Line(mesh, middle + new Vector2(0, radius * .1f), middle - new Vector2(0, radius * .5f), cell * .048f, cyan);
+            mesh.AddVert(new Vector3(rect.xMin, rect.yMin), color, Vector2.zero);
+            mesh.AddVert(new Vector3(rect.xMin, rect.yMax), color, Vector2.up);
+            mesh.AddVert(new Vector3(rect.xMax, rect.yMax), color, Vector2.one);
+            mesh.AddVert(new Vector3(rect.xMax, rect.yMin), color, Vector2.right);
+            mesh.AddTriangle(0, 1, 2); mesh.AddTriangle(2, 3, 0);
+            canvasRenderer.SetTexture(glyph);
+        }
+
+        protected override void OnDestroy() {
+            if (glyph != null) DestroyImmediate(glyph);
+            base.OnDestroy();
         }
     }
 
@@ -79,7 +243,7 @@ namespace RiseOn.Ads.Platforms.Editor {
     /// One mark for every close of every format, AdMob.Native's and the device's included: Google's own, measured on a device, ink across 44% of its disc in strokes a tenth of it.
     /// </summary>
     internal sealed class EditorCrossGraphic : MaskableGraphic {
-        // Shares of the disc's side: a stroke's centre line from the middle to its end, and half its width; the round ends add the half width to the ink.
+        // Shares of the disc's side: a stroke's center line from the middle to its end, and half its width; the round ends add the half width to the ink.
         private const float Reach      = .17f;
         private const float HalfStroke = .05f;
 
@@ -106,9 +270,11 @@ namespace RiseOn.Ads.Platforms.Editor {
         }
     }
 
-    /// <summary>A video's controls as a player draws them over the picture: a speaker, or the pause bars.</summary>
+    /// <summary>A video's controls: pause or play, and a speaker with waves or a muted cross.</summary>
     internal sealed class EditorVideoGlyphGraphic : MaskableGraphic {
         public bool Pause;
+        internal bool paused;
+        internal bool muted;
 
         protected override void OnPopulateMesh(VertexHelper mesh) {
             mesh.Clear();
@@ -116,6 +282,11 @@ namespace RiseOn.Ads.Platforms.Editor {
             var side = Mathf.Min(rect.width, rect.height);
             Vector2 At(float x, float y) => rect.center + new Vector2(x, y) * side;
             if (Pause) {
+                if (paused) {
+                    EditorShapes.Triangle(mesh, At(-.2f, .32f), At(.3f, 0), At(-.2f, -.32f), color);
+                    return;
+                }
+
                 EditorShapes.Quad(mesh, Rect.MinMaxRect(At(-.22f, -.3f).x, At(-.22f, -.3f).y, At(-.07f, .3f).x, At(-.07f, .3f).y), color, color);
                 EditorShapes.Quad(mesh, Rect.MinMaxRect(At(.07f, -.3f).x, At(.07f, -.3f).y, At(.22f, .3f).x, At(.22f, .3f).y), color, color);
                 return;
@@ -124,43 +295,14 @@ namespace RiseOn.Ads.Platforms.Editor {
             EditorShapes.Quad(mesh, Rect.MinMaxRect(At(-.36f, -.12f).x, At(-.36f, -.12f).y, At(-.2f, .12f).x, At(-.2f, .12f).y), color, color);
             EditorShapes.Triangle(mesh, At(-.2f, .12f), At(.04f, .32f), At(.04f, -.32f), color);
             EditorShapes.Triangle(mesh, At(-.2f, .12f), At(.04f, -.32f), At(-.2f, -.12f), color);
-            EditorShapes.Arc(mesh, At(.04f, 0), side * .18f, -50, 50, side * .035f, color);
-            EditorShapes.Arc(mesh, At(.04f, 0), side * .32f, -50, 50, side * .035f, color);
-        }
-    }
-
-    /// <summary>The store's mark beside its name: Google Play's four-colored triangle, or the App Store's blue disc with its A.</summary>
-    internal sealed class EditorStoreGraphic : MaskableGraphic {
-        private static readonly Color green  = new(0, .63f, .45f, 1);
-        private static readonly Color blue   = new(.26f, .52f, .96f, 1);
-        private static readonly Color red    = new(.92f, .26f, .21f, 1);
-        private static readonly Color yellow = new(.98f, .74f, .02f, 1);
-        private static readonly Color sky    = new(.05f, .59f, .96f, 1);
-
-        public bool AppStore;
-
-        protected override void OnPopulateMesh(VertexHelper mesh) {
-            mesh.Clear();
-            var rect = GetPixelAdjustedRect();
-            var side = Mathf.Min(rect.width, rect.height);
-            Vector2 At(float x, float y) => rect.center + new Vector2(x, y) * side;
-            if (AppStore) {
-                EditorShapes.Circle(mesh, rect.center, side * .5f, sky, 32);
-                var stroke = side * .055f;
-                EditorShapes.Line(mesh, At(-.2f, -.24f), At(.06f, .24f), stroke, Color.white);
-                EditorShapes.Line(mesh, At(.2f, -.24f), At(-.06f, .24f), stroke, Color.white);
-                EditorShapes.Line(mesh, At(-.27f, -.08f), At(.27f, -.08f), stroke, Color.white);
+            if (muted) {
+                EditorShapes.Line(mesh, At(.14f, .12f), At(.36f, -.12f), side * .05f, color);
+                EditorShapes.Line(mesh, At(.14f, -.12f), At(.36f, .12f), side * .05f, color);
                 return;
             }
 
-            var top    = At(-.36f, .46f);
-            var bottom = At(-.36f, -.46f);
-            var tip    = At(.44f, 0);
-            var middle = At(-.02f, 0);
-            EditorShapes.Triangle(mesh, top, bottom, middle, blue);
-            EditorShapes.Triangle(mesh, top, middle, tip, green);
-            EditorShapes.Triangle(mesh, bottom, tip, middle, red);
-            EditorShapes.Triangle(mesh, tip, At(.18f, .15f), At(.18f, -.15f), yellow);
+            EditorShapes.Arc(mesh, At(.04f, 0), side * .18f, -50, 50, side * .035f, color);
+            EditorShapes.Arc(mesh, At(.04f, 0), side * .32f, -50, 50, side * .035f, color);
         }
     }
 
@@ -184,7 +326,9 @@ namespace RiseOn.Ads.Platforms.Editor {
 
         private Vector2 laidOut;
 
-        private void LateUpdate() => Check();
+        private void LateUpdate() {
+            Check();
+        }
 
         public void Check() {
             var size = ((RectTransform) transform).rect.size;
@@ -230,13 +374,13 @@ namespace RiseOn.Ads.Platforms.Editor {
         }
 
         // From the bottom left corner to the top right one.
-        // A creative's copy as the device places it: centred on the creative, its shape, no smaller than it, and over the whole band.
+        // A creative's copy as the device places it: centered on the creative, its shape, no smaller than it, and over the whole band.
         public static Rect CopyAround(Rect creative, Rect band) {
-            var centre = creative.center;
-            var scale = Mathf.Max(1, 2 * Mathf.Max(Mathf.Max(centre.x - band.xMin, band.xMax - centre.x) / creative.width,
-                                                    Mathf.Max(centre.y - band.yMin, band.yMax - centre.y) / creative.height));
+            var center = creative.center;
+            var scale = Mathf.Max(1, 2 * Mathf.Max(Mathf.Max(center.x - band.xMin, band.xMax - center.x) / creative.width,
+                                                    Mathf.Max(center.y - band.yMin, band.yMax - center.y) / creative.height));
             var size = creative.size * scale;
-            return new Rect(centre - size / 2, size);
+            return new Rect(center - size / 2, size);
         }
 
         // The rect's part of the diagonal gradient laid over the field: from at the field's bottom left corner to to at its top right.
@@ -378,6 +522,54 @@ namespace RiseOn.Ads.Platforms.Editor {
             vertex.position = position;
             vertex.color    = color;
             mesh.AddVert(vertex);
+        }
+    }
+
+    // Keep UV0, vertex colors and the graphic's own texture intact.
+    internal sealed class EditorCardCoverage : BaseMeshEffect, IMaterialModifier {
+        private RectTransform panel;
+        private float radius, inset;
+        private Vector4 occluder;
+        private Material coverage;
+
+        internal void Configure(RectTransform value, float cornerRadius, float edgeInset, Vector4 coveredRect) {
+            panel = value;
+            radius = Mathf.Min(cornerRadius, Mathf.Min(value.rect.width, value.rect.height) / 2f);
+            inset = edgeInset;
+            occluder = coveredRect;
+            graphic.SetVerticesDirty();
+            graphic.SetMaterialDirty();
+        }
+
+        public Material GetModifiedMaterial(Material baseMaterial) {
+            if (!IsActive() || panel == null) return baseMaterial;
+            if (coverage == null) {
+                coverage = new Material(baseMaterial) {
+                    shader = Shader.Find("Hidden/RiseOn/PlaceholderRounded"),
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+            }
+            coverage.SetVector("_PanelHalfSize", new Vector4(panel.rect.width / 2f - inset, panel.rect.height / 2f - inset, 0f, 0f));
+            coverage.SetFloat("_PanelRadius", Mathf.Max(0f, radius - inset));
+            coverage.SetVector("_BaseOccluder", occluder);
+            return coverage;
+        }
+
+        public override void ModifyMesh(VertexHelper mesh) {
+            if (!IsActive() || panel == null) return;
+            var vertex = new UIVertex();
+            for (var i = 0; i < mesh.currentVertCount; ++i) {
+                mesh.PopulateUIVertex(ref vertex, i);
+                Vector2 local = panel.InverseTransformPoint(transform.TransformPoint(vertex.position));
+                local -= panel.rect.center;
+                vertex.uv1 = new Vector4(local.x, local.y, 0f, 0f);
+                mesh.SetUIVertex(vertex, i);
+            }
+        }
+
+        protected override void OnDestroy() {
+            if (coverage != null) DestroyImmediate(coverage);
+            base.OnDestroy();
         }
     }
 }

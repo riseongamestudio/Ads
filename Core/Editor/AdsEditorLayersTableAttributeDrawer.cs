@@ -5,8 +5,7 @@ using UnityEngine;
 
 namespace RiseOn.Ads.Editor {
     /// <summary>
-    /// The Editor Sorting Order section: the field's value on the bar, and under it each layer of the Editor's ads with the sorting order it takes from that value,
-    /// lowest first, as <see cref="AdsEditorLayers"/> stacks them.
+    /// The Editor Sorting Order section: the field's value on the bar, and under it each layer of the Editor's ads with the sorting order it takes from that value, lowest first, as <see cref="AdsEditorLayers"/> stacks them.
     /// </summary>
     internal sealed class AdsEditorLayersTableAttributeDrawer : OdinAttributeDrawer<AdsEditorLayersTableAttribute, int> {
         private static readonly (GUIContent Layer, int Offset)[] layers = {

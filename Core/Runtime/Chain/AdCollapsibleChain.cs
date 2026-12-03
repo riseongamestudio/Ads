@@ -143,7 +143,7 @@ namespace RiseOn.Ads {
                 if (finished) return;
 
                 finished = true;
-                if (usesCover) {
+                if (usesCover && host.IsCurrentCollapsible(session)) {
                     HalfScreenCover.Conceal();
                     HalfScreenCover.Remove();
                 }

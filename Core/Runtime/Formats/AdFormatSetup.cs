@@ -8,14 +8,14 @@ namespace RiseOn.Ads {
     [Serializable]
     internal sealed class AdFormatSetup {
         [SerializeField]
-        private EnumMap<AdFormat, AdPlatformValue<AdPriorityList>> priorities = NewPriorities();
+        internal EnumMap<AdFormat, AdPlatformValue<AdPriorityList>> priorities = NewPriorities();
 
         // One key for every platform: a Remote Config condition tells the platforms apart.
         [SerializeField]
-        private EnumMap<AdFormat, AdRemoteKey> remoteKeys = new();
+        internal EnumMap<AdFormat, AdRemoteKey> remoteKeys = new();
 
         [SerializeField]
-        private AdFormatSettings settings = new();
+        internal AdFormatSettings settings = new();
 
         public EnumMap<AdFormat, AdPlatformValue<AdPriorityList>> Priorities => priorities;
         public EnumMap<AdFormat, AdRemoteKey> RemoteKeys => remoteKeys;

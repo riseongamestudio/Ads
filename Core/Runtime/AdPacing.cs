@@ -27,9 +27,9 @@ namespace RiseOn.Ads {
             this.afterRewardedSeconds = new AdRemoteSetting<float>(afterRewardedSeconds);
         }
 
-        public float FirstSeconds => firstSeconds.Value;
-        public float MinIntervalSeconds => minIntervalSeconds.Value;
-        public float AfterRewardedSeconds => afterRewardedSeconds.Value;
+        private float FirstSeconds => firstSeconds.Value;
+        private float MinIntervalSeconds => minIntervalSeconds.Value;
+        private float AfterRewardedSeconds => afterRewardedSeconds.Value;
 
         /// <summary>The format may show now: past First After from launch before its first display, past Min Interval after one, and past After Rewarded after a rewarded ad's.</summary>
         public bool Allows(AdFormat format) {

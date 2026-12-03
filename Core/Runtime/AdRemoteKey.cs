@@ -9,7 +9,7 @@ namespace RiseOn.Ads {
     [Serializable]
     internal struct AdRemoteKey {
         [SerializeField]
-        private int id;
+        internal int id;
 
         /// <summary>The key's number in <c>RemoteKey</c>; 0 for none, which keeps the page's value.</summary>
         public int Id { get => id; set => id = value; }

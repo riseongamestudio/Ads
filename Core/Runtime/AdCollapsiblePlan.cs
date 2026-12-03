@@ -17,7 +17,7 @@ namespace RiseOn.Ads {
         private AdRemoteSetting<float> weight = new(1);
 
         [SerializeField, SectionList(Item = "step", TitleField = nameof(name), BarField = nameof(weight)), Tooltip("The collapsibles of one show, one after the other: how each one's close button behaves.")]
-        private AdCloseSettings[] steps = { new() { Cooldown = 3, CloseSide = AdCloseSide.Random, TimerSide = AdTimerSide.OppositeOfClose } };
+        internal AdCloseSettings[] steps = { new() { Cooldown = 3, CloseSide = AdCloseSide.Random, TimerSide = AdTimerSide.OppositeOfClose } };
 
         public AdCollapsiblePlan() { }
 

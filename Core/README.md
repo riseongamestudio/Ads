@@ -117,8 +117,8 @@ https://github.com/riseongamestudio/Ads.git?path=/Core
   chỉ phục vụ ad full-screen (`AdChain.Then`, `AdsSdk.Show`, `AdsSdk.IsReady`, sự kiện
   `Displayed`) nhận kiểu này, nên không truyền nhầm banner được; collapsible có hàm
   riêng (`AdsSdk.IsCollapsibleReady`...). `ToFormat()` đổi sang `AdFormat`; với một
-  `AdFormat`, `IsFullScreen()` kiểm tra nó có full-screen không, còn `ToFullScreen()`
-  đổi sang `AdFullScreenFormat?`, `null` khi không full-screen.
+  `AdFormat`, `IsFullScreen()` kiểm tra nó có full-screen không trước khi dev chọn
+  `AdFullScreenFormat` cần dùng.
 - **Danh sách ưu tiên**: mỗi định dạng có một danh sách id mediation, tốt nhất
   trước, chung cho Android và iOS, hoặc tách riêng từng nền tảng khi mỗi nền tảng
   dùng mediation khác. Danh sách trống là tắt định dạng đó. Thứ tự chốt trước khi
@@ -355,18 +355,18 @@ lại game; Collapsible Plans; End Card):
 | Field | Mặc định | Nguồn |
 |---|---|---|
 | Remove Ads | Mỗi định dạng một ô tick; tick mọi định dạng trừ Rewarded, Rewarded Interstitial | Gói remove-ads thường chỉ bỏ quảng cáo người chơi không tự chọn xem; format có thưởng bị chặn thì người chơi nhận thưởng không cần ad |
-| Pacing | Một mục cho mỗi lúc hiện ad: Interstitial và Native Interstitial chung một mục, Rewarded Interstitial, App Open và Native App Open chung một mục, Native Collapsible, Native End Card. Hai format chung một mục thì đếm từ lần một trong hai hiện gần nhất | Hai format cùng lấp một lúc (interstitial của mạng hay native ở cùng chỗ nghỉ giữa màn, app open của mạng hay native khi quay lại), game hiện cái này hoặc cái kia, nên hai đồng hồ riêng sẽ cho cả hai hiện; Get In The Bowl, Bounce Adventure giãn cách hai interstitial chung một đồng hồ. Rewarded do người chơi tự chọn xem nên không giãn cách |
-| Pacing: Interstitial, Native Interstitial | First After 45, Min Interval 25 | Giá trị trên Remote Config của phần lớn game studio (Get In The Bowl, Bounce Adventure, Fish Sort) |
+| Pacing | Một mục cho mỗi lúc hiện ad: Interstitial và Native Interstitial chung một mục, Rewarded Interstitial, App Open và Native App Open chung một mục, Native Collapsible, Native End Card. Hai format chung một mục thì đếm từ lần một trong hai hiện gần nhất | Hai format cùng lấp một lúc (interstitial của mạng hay native ở cùng chỗ nghỉ giữa màn, app open của mạng hay native khi quay lại), game hiện cái này hoặc cái kia, nên hai đồng hồ riêng sẽ cho cả hai hiện; preset studio giãn cách hai interstitial chung một đồng hồ. Rewarded do người chơi tự chọn xem nên không giãn cách |
+| Pacing: Interstitial, Native Interstitial | First After 45, Min Interval 25 | Preset Remote Config phổ biến của studio |
 | Pacing: Native Collapsible | 0, 15 | Như trên |
 | Pacing: Rewarded Interstitial; App Open, Native App Open; Native End Card | 0, 0 | Không game nào của studio giãn cách các format này; 0 là không giãn cách |
-| Pacing: After Rewarded | 0 | Phần lớn game của studio không chờ thêm sau rewarded; Shikaku Cat chờ 45, OrganiCat 90 |
+| Pacing: After Rewarded | 0 | Preset studio không chờ thêm sau rewarded; dev đặt khoảng chờ phù hợp nhịp game |
 | Banner: Auto Show | Bật | Banner của các game studio hiện từ đầu game; game cần ẩn banner ở vài màn thì tắt ô này và tự gọi `ShowBanner`, `HideBanner` |
-| Interstitial: From Level | 1 | Phần lớn game của studio hiện interstitial từ level đầu; Get In The Bowl, Triple Pop từ level 4. Chỉ áp cho lời gọi có truyền `level` |
-| App Open: Format | Native App Open, else App Open | Get In The Bowl, Bounce Adventure, Fish Sort, Shikaku Cat bật native app open ad trên Remote Config |
-| App Open: From Launch | 1 | Mọi game của studio trừ OrganiCat hiện app open ad từ lần mở đầu |
+| Interstitial: From Level | 1 | Preset studio hiện interstitial từ level đầu; dev tăng ngưỡng nếu cần bảo vệ phần hướng dẫn. Chỉ áp cho lời gọi có truyền `level` |
+| App Open: Format | Native App Open, else App Open | Preset studio ưu tiên native app open ad trên Remote Config |
+| App Open: From Launch | 1 | Preset studio hiện app open ad từ lần mở đầu; dev tăng ngưỡng nếu cần |
 | App Open: On Launch | Bật | Phần lớn game của studio hiện app open ad trên scene chờ lúc mở game; Google [hướng dẫn](https://developers.google.com/admob/android/app-open#cold_starts_and_loading_screens) như vậy cho cold start |
 | App Open: After Away (s) | 0 | Mọi game của studio hiện app open ad mỗi lần người chơi quay lại |
-| Collapsible Plans | **Plain** (weight 0.6: một ad, nút đóng sau 3 giây ở cạnh ngẫu nhiên), **Chained** (weight 0.3: hai ad, đóng bên phải rồi bên trái), **Redirect** (weight 0.1: một ad, bấm đóng thì mở quảng cáo) | Ba plan và tỉ lệ trên Remote Config của Get In The Bowl, Bounce Adventure, Fish Sort, Shikaku Cat |
+| Collapsible Plans | **Plain** (weight 0.6: một ad, nút đóng sau 3 giây ở cạnh ngẫu nhiên), **Chained** (weight 0.3: hai ad, đóng bên phải rồi bên trái), **Redirect** (weight 0.1: một ad, bấm đóng thì mở quảng cáo) | Ba plan và tỉ lệ trong preset Remote Config của studio |
 | End Card: After Interstitial, After Rewarded | Bật | Phần lớn game của studio hiện end card sau interstitial và rewarded |
 | End Card: After Native Interstitial | Tắt | Như trên |
 
@@ -393,13 +393,15 @@ card cũng không hiện.
 | `CanShowRewarded`, `CanShowRewardedInterstitial` | Có ad sẵn (Rewarded Interstitial thì giãn cách cũng phải cho phép), hoặc format bị chặn, khi đó thưởng không cần ad. Dùng để bật nút xem quảng cáo |
 | `ShowAsync(format, placement, level)`, `Allows(format, level)` | Đường chung của các hàm trên, cho format chỉ biết lúc chạy; `Allows` là giãn cách của format, và From Level với interstitial |
 | `Opportunity` | Sự kiện `(format, placement)` khi luật cho một lần hiện đi qua (không bị chặn, giãn cách và From Level cho phép), kể cả khi chưa có ad sẵn: lúc analytics tính là một cơ hội hiện ad, như sự kiện "interstitial triggered" của các game |
-| `SetAdsRemoved(removed)`, `AdsRemoved` | Chặn hay thả các format của mục Remove Ads. Gọi theo quyền sở hữu gói remove-ads (`IapSdk.Owns` lúc bắt đầu, rồi `IapSdk.OwnershipChanged` của `com.riseon.iap`), và khi no-ads tạm thời của game hết hạn. `Owns` là `false` tới khi cửa hàng trả lời, nên trong lúc đó banner tự hiện và ad lúc mở game vẫn hiện với người đã mua. Game muốn tránh thì tắt **Banner: Auto Show** và **App Open: On Launch** trong mục Manager, chờ `IapSdk.WaitUntilReadyAsync()` (kèm giới hạn thời gian), rồi tự gọi `ShowBanner`; ad lúc mở game thì chờ thêm `AdsSdk.WaitUntilInitializedAsync()` và tới khi `ReturnFormat` khác `null` (ad đã nạp), rồi mới gọi `ShowReturnAdAsync("launch")`, vì lúc chưa có ad sẵn nó trả `false` mà không hiện gì |
+| `SetAdsRemoved(removed)`, `AdsRemoved` | Chặn hay thả các format của mục Remove Ads. Gọi theo quyền sở hữu gói remove-ads (`IapSdk.Owns` lúc bắt đầu, rồi `IapSdk.OwnershipChanged` của `com.riseon.iap`), và khi no-ads tạm thời của game hết hạn. `Owns` là `false` tới khi cửa hàng trả lời, nên trong lúc đó banner tự hiện và ad lúc mở game vẫn hiện với người đã mua. Game muốn tránh thì tắt **Banner: Auto Show** và **App Open: On Launch** trong mục Manager, chờ `IapSdk.WaitUntilReadyAsync()` rồi đọc quyền sở hữu remove-ads qua `IapSdk.Owns`, rồi tự gọi `ShowBanner`; ad lúc mở game thì chờ thêm `AdsSdk.WaitUntilInitializedAsync()` và tới khi `ReturnFormat` khác `null` (ad đã nạp), rồi mới gọi `ShowReturnAdAsync("launch")`, vì lúc chưa có ad sẵn nó trả `false` mà không hiện gì |
 | `AdsOff` | Switch của tester: bật thì không format nào hiện, format có thưởng thì thưởng luôn; tắt thì Remove Ads giữ như đã đặt. Hai cái cùng quyết định việc chặn ở một chỗ, nên không cái nào gỡ chặn của cái kia |
 | `ReturnAdBlocked` | Đặt `true` khi game tự đưa người chơi ra ngoài (bảng mua hàng, share, trang store), vì lần quay lại đó không phải lượt mở mới |
 | `ReturnFormat`, `ShowReturnAdAsync(placement)` | Format ad khi quay lại sẽ hiện lúc này, và hiện nó, cho game tự hiện ad đó, ví dụ trên màn loading của mình. `ReturnFormat` là `null` khi Format là **None**, chưa tới From Launch, format bị chặn (Remove Ads, `AdsOff`), giãn cách App Open chưa cho phép, hoặc chưa có ad sẵn |
 | `ShowCollapsibleAsync(onDisplayed)` | Không hiện khi collapsible bị chặn hay giãn cách của Native Collapsible chưa cho phép; không thì bốc một plan theo weight và hiện các bước của nó nối nhau. Không plan nào bốc được (danh sách rỗng, hay không plan nào vừa có bước vừa có weight trên 0) thì hiện một collapsible đóng theo **Close** của Native Collapsible trong mục Formats. Trả số ad đã hiện |
 | `CanShowCollapsible` | Giãn cách cho phép và có ad sẵn |
 | `ShowBanner()`, `HideBanner()` | Như của `AdsSdk` |
+
+Nếu khởi tạo IAP lỗi hoặc chưa hoàn tất, dev điều tra nguyên nhân theo contract IAP và giữ bước chờ readiness; chỉ bật quảng cáo sau khi đã có kết quả quyền sở hữu.
 
 ## Trong Editor
 
@@ -416,15 +418,33 @@ tên mediation đang phục vụ, cùng bố cục với ad native của pack Ad
   thuốc ở đáy, badge Ad và AdChoices trên góc ảnh), nút đóng tròn ở góc
   phải trên.
 - Rewarded và rewarded interstitial: trang app (icon, tên, điểm, thể loại, video,
-  nút Install ở đáy) với nhãn "Reward in N seconds" ở góc phải trên; màn dọc thì dải
-  video cao hết phần trang còn trống, chỗ video không phủ là bản mờ của video, đồng tâm với video,
-  không tối đi; hết 5 giây nhãn thành
-  "Reward granted", end card hiện lên và ad đóng được; đóng là nhận thưởng.
+  nút Install ở đáy) với nhãn "Reward in N seconds" ở góc phải trên. Video có nút dừng
+  rồi nút loa (dấu trắng) trong ô chữ nhật 72×40 point phủ đen 30%, sát góc trái dưới,
+  như player của ad video. Hai nút bấm được: nút dừng dừng bộ đếm thưởng và đổi thành
+  dấu chạy, bấm lại thì đếm tiếp; nút loa đổi giữa dấu loa và dấu tắt tiếng (ad giả
+  không có tiếng). Badge Ad và AdChoices sát hai góc trên. Màn dọc thì dải
+  video cao hết phần trang còn trống, chỗ video không phủ là bản mờ của video, đồng
+  tâm với video, không tối đi; màn ngang thì bản mờ chạy từ mép trái màn hình tới mép
+  phải video, cao hết màn hình. Hết 5 giây nhãn thành "Reward granted", end card hiện
+  lên và ad đóng được; đóng là nhận thưởng. End card đứng trên trang làm mờ nhẹ (vẫn
+  nhận ra hình trang) và phủ đen 60% (trang còn khoảng 40% độ sáng), như end card của
+  Google; badge Ad ở góc trái trên của thẻ end card, lùi vừa đủ khỏi góc bo.
 - App open: thanh trên cùng có icon và tên game, spinner trong 2 giây đầu rồi
   "Continue to app"; bấm thanh để đóng. Dưới thanh là một thẻ bo góc (cùng nội dung
   như interstitial) giữa màn hình, game tối đi phía sau.
-- Banner 320×50 point (Adaptive thì rộng hết vùng an toàn) và MRec 300×250 point, mỗi
+- Banner 320×50 point (Adaptive thì rộng hết vùng an toàn, cao theo bảng chiều cao
+  anchored adaptive banner của Google Mobile Ads SDK cho chiều rộng đó, trong khoảng 50
+  đến 90 point và không quá 15% chiều cao màn hình) và MRec 300×250 point, mỗi
   cái ở chỗ chọn trong mục Formats; hai cái cùng chỗ thì đè lên nhau, như trên máy.
+  MRec có badge Ad và AdChoices trên hai góc trên của ảnh, dòng nhà quảng cáo thẳng
+  hàng với headline; banner không có ảnh nên badge Ad đứng trước dòng nhà quảng cáo.
+
+Bản mờ của creative trong ad giả làm như trên máy: creative giả (gradient, đĩa sáng,
+chữ) vẽ nhỏ còn 48px cạnh dài rồi box-blur 3 lượt bán kính 2px, nên thấy được màu và
+hình nhòe của creative, cùng độ sáng với creative.
+
+Badge Ad và AdChoices của mọi ad giả theo build target đang chọn: Android thì vuông
+góc, iOS thì bo góc, như ad thật trên từng nền tảng.
 
 Theme của Editor (sáng/tối) chọn màu cho mọi ad giả. Kích thước tính như trên điện
 thoại rộng 360 point. Game view nằm ngang thì interstitial và thẻ app open để ảnh bên
@@ -451,6 +471,13 @@ Mỗi lớp cách lớp dưới 100 (`AdsEditorLayers.Step`), nên canvas của 
 giữa hai lớp, ví dụ trên banner mà dưới collapsible.
 
 Mediation tự vẽ bản xem trước lấy các số này từ `AdsEditorLayers`.
+
+Dev dùng ad giả để kiểm luồng game; native AdMob có preview riêng của
+`com.riseon.ads.admob.native`. Người chơi trên bản build Android/iOS nhận giao diện
+SDK hoặc native, nên ảnh giả không chứng nhận creative mạng sẽ gửi. Trong preview,
+creative và thông tin nằm trong safe area, nền/blur phủ phần ngoài; chữ, nút đóng,
+đồng hồ và AdChoices giữ chỗ theo form đang hiện. Banner adaptive dùng chiều rộng
+safe area, cao 50–90pt và không quá 15% chiều cao; MRec chỉ có một badge Ad.
 
 ## Nền tảng khác
 

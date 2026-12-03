@@ -22,9 +22,9 @@ namespace RiseOn.Ads.Editor {
         /// <param name="key">Draws the value's Remote Config key at the end of its first row, the label's row once split, as one key serves both platforms; null for a value with none.</param>
         public static void Draw(InspectorProperty property, GUIContent label, Action<Rect> key = null) {
             label ??= GUIContent.none;
-            var split  = property.Children["split"];
-            var shared = property.Children["value"];
-            var iosRow = property.Children["ios"];
+            var split  = property.Children[nameof(AdPlatformValue<object>.split)];
+            var shared = property.Children[nameof(AdPlatformValue<object>.value)];
+            var iosRow = property.Children[nameof(AdPlatformValue<object>.ios)];
 
             if (!(bool) split.ValueEntry.WeakSmartValue) {
                 AdButtonRow.Draw(() => shared.Draw(label), rect => {
@@ -51,14 +51,13 @@ namespace RiseOn.Ads.Editor {
         private static GUIStyle barLine;
 
         /// <summary>
-        /// The mediations on the one line of the bar of the section just begun, in its value column down to the bar's right end: the split button, the row, then the key;
-        /// once split, the link button, then Android's row and iOS's side by side, each after its platform's mark, then the key.<br/>
+        /// The mediations on the one line of the bar of the section just begun, in its value column down to the bar's right end: the split button, the row, then the key; once split, the link button, then Android's row and iOS's side by side, each after its platform's mark, then the key.<br/>
         /// Laid out over the bar rather than in an area of its rect: an area takes the rect of the Layout event, before the bar has one.
         /// </summary>
         public static void DrawOnBar(InspectorProperty property, Action<Rect, InspectorProperty> value, Action<Rect> key) {
-            var split      = property.Children["split"];
-            var shared     = property.Children["value"];
-            var iosRow     = property.Children["ios"];
+            var split      = property.Children[nameof(AdPlatformValue<object>.split)];
+            var shared     = property.Children[nameof(AdPlatformValue<object>.value)];
+            var iosRow     = property.Children[nameof(AdPlatformValue<object>.ios)];
             var splitNow   = (bool) split.ValueEntry.WeakSmartValue;
             var labelWidth = EditorGUIUtility.labelWidth;
             barLine ??= new GUIStyle();
@@ -87,17 +86,9 @@ namespace RiseOn.Ads.Editor {
                 value(Rect.MinMaxRect(line.x, line.y, end, line.yMax), shared);
             } else {
                 var each = Mathf.Max(0, end - line.x - marks - AdRemoteKeyDrawer.Gap) / 2;
-                var x    = Half(line.x, PlatformMarks.Android, shared);
-                Half(x + AdRemoteKeyDrawer.Gap, PlatformMarks.IOS, iosRow);
+                var x    = Half(line.x, PlatformMarks.Android, shared, line, each, value);
+                Half(x + AdRemoteKeyDrawer.Gap, PlatformMarks.IOS, iosRow, line, each, value);
 
-                // A platform's mark, then its value; where the value ends.
-                float Half(float from, GUIContent mark, InspectorProperty row) {
-                    var markWidth = PlatformMarks.Width(mark);
-                    PlatformMarks.Draw(new Rect(from, line.y, markWidth, line.height), mark);
-                    var field = new Rect(from + markWidth + MarkGap, line.y, each, line.height);
-                    value(field, row);
-                    return field.xMax;
-                }
             }
 
             if (key != null) key(Rect.MinMaxRect(key0, line.y, line.xMax, line.yMax));
@@ -108,6 +99,15 @@ namespace RiseOn.Ads.Editor {
                 }
             } else if (Section.IconButton(button, SdfIconType.Link, "Link the platforms back to one value for both: Android's")) {
                 split.ValueEntry.WeakSmartValue = false;
+            }
+
+            // A platform's mark, then its value; where the value ends.
+            static float Half(float from, GUIContent mark, InspectorProperty row, Rect line, float each, Action<Rect, InspectorProperty> value) {
+                var markWidth = PlatformMarks.Width(mark);
+                PlatformMarks.Draw(new Rect(from, line.y, markWidth, line.height), mark);
+                var field = new Rect(from + markWidth + MarkGap, line.y, each, line.height);
+                value(field, row);
+                return field.xMax;
             }
         }
 

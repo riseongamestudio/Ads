@@ -10,22 +10,22 @@ namespace RiseOn.Ads {
     [Serializable]
     public sealed class AdFormatSettings {
         [SerializeField]
-        private AdBannerSettings banner = new();
+        internal AdBannerSettings banner = new();
 
         [SerializeField]
-        private AdMRecSettings mRec = new();
+        internal AdMRecSettings mRec = new();
 
         [SerializeField]
-        private AdNativeFullScreenSettings nativeInterstitial = new(new AdCloseSettings { Cooldown = 5, CloseSide = AdCloseSide.Random, TimerSide = AdTimerSide.OppositeOfClose });
+        internal AdNativeFullScreenSettings nativeInterstitial = new(new AdCloseSettings { Cooldown = 5, CloseSide = AdCloseSide.Random, TimerSide = AdTimerSide.OppositeOfClose });
 
         [SerializeField]
-        private AdNativeFullScreenSettings nativeAppOpen = new(new AdCloseSettings { Cooldown = 3, CloseSide = AdCloseSide.Random, TimerSide = AdTimerSide.OppositeOfClose });
+        internal AdNativeFullScreenSettings nativeAppOpen = new(new AdCloseSettings { Cooldown = 3, CloseSide = AdCloseSide.Random, TimerSide = AdTimerSide.OppositeOfClose });
 
         [SerializeField]
-        private AdNativeFullScreenSettings nativeEndCard = new(new AdCloseSettings { Cooldown = 0, CloseSide = AdCloseSide.Random, TimerSide = AdTimerSide.OppositeOfClose });
+        internal AdNativeFullScreenSettings nativeEndCard = new(new AdCloseSettings { Cooldown = 0, CloseSide = AdCloseSide.Random, TimerSide = AdTimerSide.OppositeOfClose });
 
         [SerializeField]
-        private AdCollapsibleSettings nativeCollapsible = new();
+        internal AdCollapsibleSettings nativeCollapsible = new();
 
         public AdBannerSettings Banner => banner;
         public AdMRecSettings MRec => mRec;
