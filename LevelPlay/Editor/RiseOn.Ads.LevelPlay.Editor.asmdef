@@ -8,7 +8,8 @@
         "RiseOn.Utils.Editor",
         "RiseOn.Ads.LevelPlay",
         "Unity.LevelPlay",
-        "Unity.LevelPlay.Editor"
+        "Unity.LevelPlay.Editor",
+        "RiseOn.Consent"
     ],
     "includePlatforms": [
         "Editor"

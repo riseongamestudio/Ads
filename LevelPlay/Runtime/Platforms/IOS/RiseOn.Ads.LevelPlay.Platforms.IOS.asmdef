@@ -1,0 +1,21 @@
+{
+    "name": "RiseOn.Ads.LevelPlay.Platforms.IOS",
+    "rootNamespace": "RiseOn.Ads.LevelPlay",
+    "references": [
+        "RiseOn.Ads.LevelPlay"
+    ],
+    "includePlatforms": [
+        "iOS",
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ODIN_INSPECTOR"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

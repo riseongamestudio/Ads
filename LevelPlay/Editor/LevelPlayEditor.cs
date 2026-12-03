@@ -1,4 +1,5 @@
-﻿using RiseOn.Ads.Editor;
+﻿using System.Collections.Generic;
+using RiseOn.Ads.Editor;
 using RiseOn.Consent.Editor;
 using RiseOn.Utils.Editor;
 using Sirenix.OdinInspector;
@@ -16,21 +17,48 @@ namespace RiseOn.Ads.LevelPlay.Editor {
         private const string NetworkManagerTip  = "The networks LevelPlay mediates: their adapters are installed and updated in LevelPlay's Network Manager (Ads Mediation > Network Manager).";
 
         static LevelPlayEditor() {
+            AdsSetupIssues.Register(typeof(LevelPlayMediation), Checks, InstalledIssues);
             AdsEditorHooks.RegisterMediationDrawer(typeof(LevelPlayMediation), _ => {
                 // LevelPlay's own getters, which make each file the first time, as its menu does.
                 AdsSdkSettingsGui.Draw(LevelPlayMediationSettingsInspector.LevelPlayMediationSettings, DrawMediation);
                 AdsSdkSettingsGui.Draw(LevelPlayMediationNetworkSettingsInspector.LevelPlayMediationNetworkSettings, DrawNetworks);
                 DrawNetworkManager();
             });
+
+            static void DrawNetworkManager() {
+                using var section = Section.Foldout("RiseOn.Ads.LevelPlay.Networks", "Networks", NetworkManagerTip, open: false, buttons: 1);
+                if (section.Button(0, SdfIconType.BoxArrowUpRight, "Open LevelPlay's Network Manager")) EditorApplication.ExecuteMenuItem(NetworkManagerMenu);
+                if (!section.Open) return;
+
+                EditorGUILayout.LabelField("LevelPlay installs and updates its networks' adapters in its Network Manager, opened by the button on the bar.", EditorStyles.wordWrappedMiniLabel);
+            }
         }
 
-        // LevelPlay keeps its adapters' installs to its Network Manager, whose code is internal to its package: the section opens that window.
-        private static void DrawNetworkManager() {
-            using var section = Section.Foldout("RiseOn.Ads.LevelPlay.Networks", "Networks", NetworkManagerTip, open: false, buttons: 1);
-            if (section.Button(0, SdfIconType.BoxArrowUpRight, "Open LevelPlay's Network Manager")) EditorApplication.ExecuteMenuItem(NetworkManagerMenu);
-            if (!section.Open) return;
+        private static IEnumerable<SettingsIssue> Checks(object value, IReadOnlyCollection<AdFormat> formats, BuildTarget target) {
+            var mediation = (LevelPlayMediation) value;
+            if (string.IsNullOrWhiteSpace(mediation.appKey.ForBuildTarget(target))) yield return AdsSetupIssues.Field(mediation, nameof(LevelPlayMediation.appKey), target, "LevelPlay needs an app key for this platform.");
+            foreach (var format in formats) {
+                var (id, member) = format switch {
+                    AdFormat.Banner => (mediation.banner, nameof(LevelPlayMediation.banner)),
+                    AdFormat.MRec => (mediation.mRec, nameof(LevelPlayMediation.mRec)),
+                    AdFormat.Interstitial => (mediation.interstitial, nameof(LevelPlayMediation.interstitial)),
+                    AdFormat.Rewarded => (mediation.rewarded, nameof(LevelPlayMediation.rewarded)),
+                    _ => (default(AdUnitId), (string) null)
+                };
+                if (member == null) yield return new SettingsIssue(target, true, $"{mediation.Id} does not serve {format}.", "Edit formats", AdsSetupIssues.Open);
+                else if (string.IsNullOrWhiteSpace(id.ForBuildTarget(target))) yield return AdsSetupIssues.Field(mediation, member, target, $"{mediation.Id}: {format} needs a unit ID.");
+            }
+        }
 
-            EditorGUILayout.LabelField("LevelPlay installs and updates its networks' adapters in its Network Manager, opened by the button on the bar.", EditorStyles.wordWrappedMiniLabel);
+        private static IEnumerable<SettingsIssue> InstalledIssues() {
+            var settings = LevelPlayMediationSettingsInspector.LevelPlayMediationSettings;
+            if (!settings.EnableIronsourceSDKInitAPI) yield break;
+            yield return new SettingsIssue(BuildTarget.NoTarget, true, "LevelPlay automatic initialization can run before consent; turn it off so RiseOn Ads owns initialization.", "Disable auto-init", () => {
+                Undo.RecordObject(settings, "Disable LevelPlay auto-init");
+                settings.EnableIronsourceSDKInitAPI = false;
+                EditorUtility.SetDirty(settings);
+                DeferredSave.Request(settings);
+            });
         }
 
         private static void DrawMediation(SerializedObject settings) {
@@ -50,7 +78,10 @@ namespace RiseOn.Ads.LevelPlay.Editor {
                 settings.Update();
             }
 
-            if (admob.boolValue) ConsentAppIdField.Draw();
+            if (admob.boolValue) {
+                using var indent = new EditorGUI.IndentLevelScope();
+                ConsentAppIdField.Draw();
+            }
         }
     }
 }

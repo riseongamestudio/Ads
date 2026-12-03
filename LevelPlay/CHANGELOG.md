@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads.levelplay` được ghi ở 
 
 ## [Unreleased]
 
+### Đổi
+
+- Dev phải tắt auto-init SDK để RiseOn khởi tạo sau consent; trang Ads có nút tắt với Undo. Build kiểm app key và ID theo target/format được bật. Bridge Android/iOS nằm trong assembly riêng cùng compile ở Editor; lỗi init giữ cả code và message.
+- Dev nâng dependency Ads Core lên bản major 5.0.0 và Utils lên 3.0.0; xem hướng dẫn nâng cấp của hai package đó.
+- Dev dùng format section riêng đổi attribute thành `AdFormatSection(title, nameof(unitMember), order)`; không đổi key dữ liệu đã serialize.
+
 ## [1.2.0] - 2026-11-27
 
 Cần `com.riseon.ads` 4.0.0: adapter bản này không chạy với Core 3.0.0.

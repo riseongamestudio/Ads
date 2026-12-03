@@ -14,9 +14,7 @@ namespace RiseOn.Ads.LevelPlay {
     /// LevelPlay has no consent form of its own; it reads what UMP stored and what <see cref="ApplyConsent"/> tells it.
     /// </summary>
     /// <remarks>
-    /// Unity's LevelPlay API raises its ad events through Unity's player loop, which the cover under a full-screen ad stops; the interstitial and the
-    /// rewarded go through the pack's own bridge to LevelPlay's native API on Android and iOS instead, whose events need no player loop, so they take
-    /// the cover and join chains.
+    /// Unity's LevelPlay API raises its ad events through Unity's player loop, which the cover under a full-screen ad stops; the interstitial and the rewarded go through the pack's own bridge to LevelPlay's native API on Android and iOS instead, whose events need no player loop, so they take the cover and join chains.
     /// </remarks>
     [Serializable, TypeRegistryItem("LevelPlay")]
     internal sealed class LevelPlayMediation
@@ -32,26 +30,28 @@ namespace RiseOn.Ads.LevelPlay {
         private const string TestSuiteKey = "RiseOn.Ads.LevelPlay.TestSuite";
 
         [SerializeField, PropertyOrder(-2), LabelText("App Key")]
-        private AdUnitId appKey;
+        internal AdUnitId appKey;
 
 #if UNITY_EDITOR
         // LevelPlay's own settings files, after the app key.
         [OnInspectorGUI, PropertyOrder(-1.5f)]
-        private void DrawSdkSettings() => AdsEditorHooks.DrawMediation(this);
+        private void DrawSdkSettings() {
+            AdsEditorHooks.DrawMediation(this);
+        }
 #endif
 
-        [SerializeField, AdFormatSection("Banner")]
+        [SerializeField, AdFormatSection("Banner", nameof(banner))]
         [SectionGroup(AdFormatSectionAttribute.Group, Foldable = true, Tooltip = AdFormatSectionAttribute.GroupTooltip)]
-        private AdUnitId banner;
+        internal AdUnitId banner;
 
-        [SerializeField, AdFormatSection("MRec")]
-        private AdUnitId mRec;
+        [SerializeField, AdFormatSection("MRec", nameof(mRec))]
+        internal AdUnitId mRec;
 
-        [SerializeField, AdFormatSection("Interstitial", -1)]
-        private AdUnitId interstitial;
+        [SerializeField, AdFormatSection("Interstitial", nameof(interstitial), -1)]
+        internal AdUnitId interstitial;
 
-        [SerializeField, AdFormatSection("Rewarded", -1)]
-        private AdUnitId rewarded;
+        [SerializeField, AdFormatSection("Rewarded", nameof(rewarded), -1)]
+        internal AdUnitId rewarded;
 
         public string Id => MediationId;
         public bool IsInitialized { get; private set; }
@@ -87,7 +87,7 @@ namespace RiseOn.Ads.LevelPlay {
             void HandleSuccess(LevelPlayConfiguration _) => initialized.TrySetResult(true);
 
             void HandleFailure(LevelPlayInitError error) {
-                Debug.LogError($"{LogTag}: init failed ({error.ErrorMessage})");
+                Debug.LogError($"{LogTag}: init failed ({error.ErrorCode}: {error.ErrorMessage})");
                 initialized.TrySetResult(false);
             }
 
