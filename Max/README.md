@@ -8,10 +8,13 @@ Package `com.riseon.ads.max`, namespace `RiseOn.Ads.Max`, mediation id `max`.
 
 - [Yêu cầu](#yêu-cầu)
 - [Cài đặt](#cài-đặt)
+- [Tổng quan](#tổng-quan)
+- [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
 - [Định dạng](#định-dạng)
 - [Những điều cần biết](#những-điều-cần-biết)
 - [Setting của SDK](#setting-của-sdk)
 - [Network](#network)
+- [Thành phần](#thành-phần)
 - [Lịch sử thay đổi](#lịch-sử-thay-đổi)
 - [Giấy phép](#giấy-phép)
 
@@ -21,8 +24,9 @@ Package `com.riseon.ads.max`, namespace `RiseOn.Ads.Max`, mediation id `max`.
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của MAX trên trang Ads |
-| `com.riseon.ads` 3.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.utils` 2.0.0 | Tự cài theo `package.json` | Các mục của MAX trên trang Ads |
+| `com.riseon.ads` 5.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
+| `com.riseon.consent` 3.1.0 | Tự cài theo `package.json` | Editor đọc cấu hình Child Directed để kiểm trước build |
+| `com.riseon.utils` 3.0.0 | Tự cài theo `package.json` | Các mục của MAX trên trang Ads |
 | `com.applovin.mediation.ads` 8.6.5 | Tự cài theo `package.json`, từ registry AppLovin | AppLovin MAX SDK |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
@@ -72,6 +76,14 @@ https://github.com/riseongamestudio/Ads.git?path=/Max
 
 **Thư mục local**: `"com.riseon.ads.max": "file:D:/path/to/Ads/Max"`.
 
+## Tổng quan
+
+Dev tích hợp dùng adapter này qua Ads Core: Core chờ consent, chọn mediation theo thứ tự của từng format và chạy manager của project. Dev bảo trì adapter sửa phần chuyển đổi cấu hình và callback SDK trong Runtime.
+
+## Hướng dẫn nhanh
+
+Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](../Core/README.md).
+
 ## Định dạng
 
 `Banner`, `MRec`, `Interstitial`, `Rewarded`, `AppOpen`. Mỗi định dạng có ad unit id
@@ -83,7 +95,7 @@ riêng cho Android và iOS.
   nên ad MAX đứng đầu một `AdChain` được. MAX chỉ cho gọi API trên thread Unity, nên
   không đứng sau bước khác.
 - Consent: `SetHasUserConsent` và `SetDoNotSell` theo trạng thái chung.
-- Game cho trẻ em (Child Directed ở RiseOn > Consent): mediation không khởi động và
+- Game cho trẻ em (Child Directed ở RiseOn > Consent): trang Ads báo lỗi có nút mở Consent và chặn build khi target dùng MAX; runtime cũng không khởi động và
   log lỗi, vì điều khoản của AppLovin cấm khởi tạo SDK cho trẻ em. Bỏ MAX khỏi danh
   sách ưu tiên của game đó.
 - Doanh thu MAX báo bằng USD.
@@ -152,6 +164,14 @@ trang mở hoặc khi thanh Networks hiện trên trang. Nút ↻ trên thanh đ
   như `Installing Pangle failed: …`.
 - Không chọn được phiên bản: Integration Manager chỉ đưa bản mới nhất của mỗi adapter.
 - Không đọc được danh sách thì mục báo kiểm tra kết nối mạng.
+
+## Thành phần
+
+| Thành phần | Dành cho |
+|---|---|
+| [Runtime](Runtime) | Dev bảo trì adapter và callback SDK |
+| [Editor](Editor) | Dev cấu hình SDK, network và lỗi trước build |
+| [Core](../Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
 
 ## Lịch sử thay đổi
 

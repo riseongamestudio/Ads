@@ -6,6 +6,22 @@ Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây.
 
 ## [Unreleased]
 
+### Sửa
+
+- Dev dùng MAX với Child Directed bật thấy lỗi ở đầu trang Ads, có nút mở Consent; prebuild chặn đúng target đang dùng MAX. Target hoặc mediation đang tắt không bị chặn bởi kiểm này.
+
+### Nâng cấp
+
+- Dev nâng Consent tối thiểu lên **3.1.0** để Editor MAX đọc `ConsentBuildSettings.ChildDirected` trước build. Core vẫn cần Consent tối thiểu 3.0.0.
+
+### Đổi
+
+- Dev bảo trì đọc helper của Networks ngay trong thao tác sử dụng; helper local là static và nhận context tường minh.
+
+- Báo Loaded/LoadFailed cho Banner và MRec, giữ mã lỗi gốc. Dev thấy lỗi SPM, SDK key và ID của format được bật ở đầu trang Ads; build chỉ chặn lỗi của target đang build.
+- Dev nâng dependency Ads Core lên bản major 5.0.0 và Utils lên 3.0.0; xem hướng dẫn nâng cấp của hai package đó.
+- Dev dùng format section riêng đổi attribute thành `AdFormatSection(title, nameof(unitMember), order)`; không đổi key dữ liệu đã serialize.
+
 ## [1.3.0] - 2026-11-29
 
 ### Thêm

@@ -8,7 +8,8 @@
         "RiseOn.Consent.Editor",
         "RiseOn.Ads.Max",
         "MaxSdk.Scripts",
-        "MaxSdk.Scripts.IntegrationManager.Editor"
+        "MaxSdk.Scripts.IntegrationManager.Editor",
+        "RiseOn.Consent"
     ],
     "includePlatforms": [
         "Editor"
@@ -25,7 +26,7 @@
         {
             "name": "com.google.external-dependency-manager",
             "expression": "1.2.187",
-            "define": "RISEON_EDM_SPM"
+            "define": "ADS_MAX_SUPPORT_EDM_SPM"
         }
     ],
     "noEngineReferences": false

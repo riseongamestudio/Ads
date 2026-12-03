@@ -23,7 +23,7 @@ namespace RiseOn.Ads.Max.Editor {
         }
 
         internal static IEnumerable<SettingsIssue> Issues() {
-#if RISEON_EDM_SPM
+#if ADS_MAX_SUPPORT_EDM_SPM
             if (!Google.IOSResolver.SwiftPackageManagerEnabled) yield break;
 
             unreadable ??= Unreadable();
@@ -34,41 +34,40 @@ namespace RiseOn.Ads.Max.Editor {
 #else
             yield break;
 #endif
-        }
 
-        // The folders of the Dependencies.xml files naming a Swift package by a version System.Version rejects: EDM parses it with that.
-        private static List<string> Unreadable() {
-            var found = new List<string>();
-            foreach (var guid in AssetDatabase.FindAssets("Dependencies t:TextAsset")) {
-                var path = AssetDatabase.GUIDToAssetPath(guid);
-                if (!path.EndsWith("Dependencies.xml", StringComparison.Ordinal)) continue;
+#if ADS_MAX_SUPPORT_EDM_SPM
+            static List<string> Unreadable() {
+                var found = new List<string>();
+                foreach (var guid in AssetDatabase.FindAssets("Dependencies t:TextAsset")) {
+                    var path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (!path.EndsWith("Dependencies.xml", StringComparison.Ordinal)) continue;
 
-                try {
-                    var versions = XDocument.Load(Path.GetFullPath(path)).Descendants("remoteSwiftPackage").Select(package => (string)package.Attribute("version"));
-                    if (versions.Any(version => version != null && !Version.TryParse(version, out _))) found.Add(Owner(path));
-                } catch (Exception e) when (e is IOException or System.Xml.XmlException) {
-                    Debug.LogWarning($"Ads MAX: {path} could not be read: {e.Message}");
+                    try {
+                        var versions = XDocument.Load(Path.GetFullPath(path)).Descendants("remoteSwiftPackage").Select(package => (string)package.Attribute("version"));
+                        if (versions.Any(version => version != null && !Version.TryParse(version, out _))) found.Add(Owner(path));
+                    } catch (Exception e) when (e is IOException or System.Xml.XmlException) {
+                        Debug.LogWarning($"Ads MAX: {path} could not be read: {e.Message}");
+                    }
+                }
+
+                return found.Distinct().OrderBy(name => name, StringComparer.Ordinal).ToList();
+
+                static string Owner(string path) {
+                    var parts = path.Split('/');
+                    if (parts[0] == "Packages" && parts.Length > 1) return parts[1];
+
+                    var editor = Array.LastIndexOf(parts, "Editor");
+                    return editor > 0 ? parts[editor - 1] : Path.GetDirectoryName(path);
                 }
             }
 
-            return found.Distinct().OrderBy(name => name, StringComparer.Ordinal).ToList();
-        }
-
-        // AppLovin's adapters by the network and platform their package names end in.
-        private static string Names(List<string> owners) {
-            const string adapter = "com.applovin.mediation.adapters.";
-            var adapters = owners.Where(owner => owner.StartsWith(adapter, StringComparison.Ordinal)).Select(owner => owner[adapter.Length..]).ToList();
-            var others   = owners.Where(owner => !owner.StartsWith(adapter, StringComparison.Ordinal));
-            return string.Join("; ", others.Append(adapters.Count > 0 ? $"AppLovin's {string.Join(", ", adapters)} adapters" : null).Where(name => name != null));
-        }
-
-        // The package a file belongs to, or the folder above its Editor folder.
-        private static string Owner(string path) {
-            var parts = path.Split('/');
-            if (parts[0] == "Packages" && parts.Length > 1) return parts[1];
-
-            var editor = Array.LastIndexOf(parts, "Editor");
-            return editor > 0 ? parts[editor - 1] : Path.GetDirectoryName(path);
+            static string Names(List<string> owners) {
+                const string Adapter = "com.applovin.mediation.adapters.";
+                var adapters = owners.Where(owner => owner.StartsWith(Adapter, StringComparison.Ordinal)).Select(owner => owner[Adapter.Length..]).ToList();
+                var others   = owners.Where(owner => !owner.StartsWith(Adapter, StringComparison.Ordinal));
+                return string.Join("; ", others.Append(adapters.Count > 0 ? $"AppLovin's {string.Join(", ", adapters)} adapters" : null).Where(name => name != null));
+            }
+#endif
         }
     }
 

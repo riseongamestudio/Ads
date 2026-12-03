@@ -29,31 +29,31 @@ namespace RiseOn.Ads.Max.Editor {
                     return;
                 }
 
-                done(data.MediatedNetworks.Select(Row).ToList(), null);
+                done(data.MediatedNetworks.Select(network => Row(this, network)).ToList(), null);
             }));
-        }
 
-        private PackageRow Row(Network network) {
-            var installed = string.IsNullOrEmpty(network.CurrentVersions?.Unity) ? null : Text(network.CurrentVersions);
-            var tooltip   = network.RequiresUpdate ? "AppLovin says this adapter does not work with the MAX plugin in the project: update it." : null;
-            var row       = new PackageRow(
-                network.DisplayName, installed, Text(network.LatestVersions)
-              , () => Add(new[] { network }, $"{(installed == null ? "Installing" : "Updating")} {network.DisplayName}")
-              , !AppLovinIntegrationManager.IsPluginInPackageManager || Listed(network).Length > 0 ? () => Remove(new[] { network }, $"Uninstalling {network.DisplayName}") : null
-              , tooltip
-              , network.CurrentToLatestVersionComparisonResult is MaxSdkUtils.VersionComparisonResult.Lesser);
-            sources[row] = network;
-            return row;
-        }
+            static PackageRow Row(MaxNetworks context, Network network) {
+                var installed = string.IsNullOrEmpty(network.CurrentVersions?.Unity) ? null : Text(network.CurrentVersions);
+                var tooltip   = network.RequiresUpdate ? "AppLovin says this adapter does not work with the MAX plugin in the project: update it." : null;
+                var row       = new PackageRow(
+                    network.DisplayName, installed, Text(network.LatestVersions)
+                  , () => context.Add(new[] { network }, $"{(installed == null ? "Installing" : "Updating")} {network.DisplayName}")
+                  , !AppLovinIntegrationManager.IsPluginInPackageManager || Listed(network).Length > 0 ? () => context.Remove(new[] { network }, $"Uninstalling {network.DisplayName}") : null
+                  , tooltip
+                  , network.CurrentToLatestVersionComparisonResult is MaxSdkUtils.VersionComparisonResult.Lesser);
+                context.sources[row] = network;
+                return row;
 
-        // An adapter has a version per platform; the Integration Manager shows them run together, as "android_25.5.0.0_ios_13.13.0.0".
-        private static string Text(Versions versions) {
-            if (versions == null) return null;
+                // An adapter has a version per platform; the Integration Manager shows them run together, as "android_25.5.0.0_ios_13.13.0.0".
+                static string Text(Versions versions) {
+                    if (versions == null) return null;
 
-            var platforms = new List<string>();
-            if (!string.IsNullOrEmpty(versions.Android)) platforms.Add($"Android {versions.Android}");
-            if (!string.IsNullOrEmpty(versions.Ios)) platforms.Add($"iOS {versions.Ios}");
-            return platforms.Count == 0 ? versions.Unity : string.Join(", ", platforms);
+                    var platforms = new List<string>();
+                    if (!string.IsNullOrEmpty(versions.Android)) platforms.Add($"Android {versions.Android}");
+                    if (!string.IsNullOrEmpty(versions.Ios)) platforms.Add($"iOS {versions.Ios}");
+                    return platforms.Count == 0 ? versions.Unity : string.Join(", ", platforms);
+                }
+            }
         }
 
         // One after another, as the Integration Manager's Upgrade All adds them.
@@ -70,9 +70,9 @@ namespace RiseOn.Ads.Max.Editor {
         // As a package, the pack's own request for the same packages ends the job; in Assets, the import does.
         private void Add(Network[] networks, string what) {
             PackageJobs.Begin(what);
-            AppLovinEditorCoroutine.StartCoroutine(Run());
+            AppLovinEditorCoroutine.StartCoroutine(Run(networks, what));
 
-            IEnumerator Run() {
+            static IEnumerator Run(Network[] networks, string what) {
                 // The coroutine's first step comes an update later, after the spinner is drawn: AppLovin's resolve then holds the main thread
                 // until the packages change.
                 if (AppLovinIntegrationManager.IsPluginInPackageManager) {

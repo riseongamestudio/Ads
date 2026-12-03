@@ -22,21 +22,21 @@ namespace RiseOn.Ads.Max {
 
         private const string LogTag = nameof(MaxMediation);
 
-        [SerializeField, AdFormatSection("Banner")]
+        [SerializeField, AdFormatSection("Banner", nameof(banner))]
         [SectionGroup(AdFormatSectionAttribute.Group, Foldable = true, Tooltip = AdFormatSectionAttribute.GroupTooltip)]
-        private AdUnitId banner;
+        internal AdUnitId banner;
 
-        [SerializeField, AdFormatSection("MRec")]
-        private AdUnitId mRec;
+        [SerializeField, AdFormatSection("MRec", nameof(mRec))]
+        internal AdUnitId mRec;
 
-        [SerializeField, AdFormatSection("Interstitial", -1)]
-        private AdUnitId interstitial;
+        [SerializeField, AdFormatSection("Interstitial", nameof(interstitial), -1)]
+        internal AdUnitId interstitial;
 
-        [SerializeField, AdFormatSection("Rewarded", -1)]
-        private AdUnitId rewarded;
+        [SerializeField, AdFormatSection("Rewarded", nameof(rewarded), -1)]
+        internal AdUnitId rewarded;
 
-        [SerializeField, AdFormatSection("App Open", -1)]
-        private AdUnitId appOpen;
+        [SerializeField, AdFormatSection("App Open", nameof(appOpen), -1)]
+        internal AdUnitId appOpen;
 
         public string Id => MediationId;
         public bool IsInitialized { get; private set; }
@@ -50,7 +50,9 @@ namespace RiseOn.Ads.Max {
 
 #if UNITY_EDITOR
         [OnInspectorGUI, PropertyOrder(-10)]
-        private void DrawSdkSettings() => AdsEditorHooks.DrawMediation(this);
+        private void DrawSdkSettings() {
+            AdsEditorHooks.DrawMediation(this);
+        }
 #endif
 
         public void ApplyConsent(in ConsentState consent) {
@@ -308,7 +310,11 @@ namespace RiseOn.Ads.Max {
         // ---- Events, on the SDK's thread
 
         private void Subscribe() {
+            MaxSdkCallbacks.Banner.OnAdLoadedEvent += HandleBannerLoaded;
+            MaxSdkCallbacks.Banner.OnAdLoadFailedEvent += HandleBannerLoadFailed;
             MaxSdkCallbacks.Banner.OnAdRevenuePaidEvent += HandleBannerPaid;
+            MaxSdkCallbacks.MRec.OnAdLoadedEvent += HandleMRecLoaded;
+            MaxSdkCallbacks.MRec.OnAdLoadFailedEvent += HandleMRecLoadFailed;
             MaxSdkCallbacks.MRec.OnAdRevenuePaidEvent   += HandleMRecPaid;
 
             MaxSdkCallbacks.Interstitial.OnAdLoadedEvent        += HandleLoaded;
@@ -335,7 +341,11 @@ namespace RiseOn.Ads.Max {
         }
 
         private void Unsubscribe() {
+            MaxSdkCallbacks.Banner.OnAdLoadedEvent -= HandleBannerLoaded;
+            MaxSdkCallbacks.Banner.OnAdLoadFailedEvent -= HandleBannerLoadFailed;
             MaxSdkCallbacks.Banner.OnAdRevenuePaidEvent -= HandleBannerPaid;
+            MaxSdkCallbacks.MRec.OnAdLoadedEvent -= HandleMRecLoaded;
+            MaxSdkCallbacks.MRec.OnAdLoadFailedEvent -= HandleMRecLoadFailed;
             MaxSdkCallbacks.MRec.OnAdRevenuePaidEvent   -= HandleMRecPaid;
 
             MaxSdkCallbacks.Interstitial.OnAdLoadedEvent        -= HandleLoaded;
@@ -360,6 +370,11 @@ namespace RiseOn.Ads.Max {
             MaxSdkCallbacks.AppOpen.OnAdHiddenEvent        -= HandleHidden;
             MaxSdkCallbacks.AppOpen.OnAdRevenuePaidEvent   -= HandleFullScreenPaid;
         }
+
+        private void HandleBannerLoaded(string unitId, MaxSdkBase.AdInfo info) => context?.ReportLoaded(AdFormat.Banner);
+        private void HandleMRecLoaded(string unitId, MaxSdkBase.AdInfo info) => context?.ReportLoaded(AdFormat.MRec);
+        private void HandleBannerLoadFailed(string unitId, MaxSdkBase.ErrorInfo error) => context?.ReportLoadFailed(AdFormat.Banner, new AdError((int) error.Code, error.Message));
+        private void HandleMRecLoadFailed(string unitId, MaxSdkBase.ErrorInfo error) => context?.ReportLoadFailed(AdFormat.MRec, new AdError((int) error.Code, error.Message));
 
         private void HandleBannerPaid(string unitId, MaxSdkBase.AdInfo info) => ReportPaid(AdFormat.Banner, info);
         private void HandleMRecPaid(string unitId, MaxSdkBase.AdInfo info)   => ReportPaid(AdFormat.MRec, info);
