@@ -18,33 +18,33 @@ namespace RiseOn.Ads.AdMob {
     }
 
     internal sealed partial class AdMobMediation {
-        [SerializeField, AdFormatSection("Native Interstitial", 3, Closed = true), HideLabel]
+        [SerializeField, AdFormatSection("Native Interstitial", nameof(AdMobNativeFullScreenSettings.UnitId), 3, Closed = true), HideLabel]
         private AdMobNativeFullScreenSettings nativeInterstitial = new();
 
-        [SerializeField, AdFormatSection("Native App Open", 4, Closed = true), HideLabel]
+        [SerializeField, AdFormatSection("Native App Open", nameof(AdMobNativeFullScreenSettings.UnitId), 4, Closed = true), HideLabel]
         private AdMobNativeFullScreenSettings nativeAppOpen = new();
 
-        [SerializeField, AdFormatSection("Native End Card", 5, Closed = true), HideLabel]
+        [SerializeField, AdFormatSection("Native End Card", nameof(AdMobNativeFullScreenSettings.UnitId), 5, Closed = true), HideLabel]
         private AdMobNativeFullScreenSettings nativeEndCard = new();
 
-        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/2247696110", "ca-app-pub-3940256099942544/3986624511"), AdFormatSection("Native Collapsible", 2, Closed = true)]
+        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/2247696110", "ca-app-pub-3940256099942544/3986624511"), AdFormatSection("Native Collapsible", nameof(nativeCollapsible), 2, Closed = true)]
         private AdUnitId nativeCollapsible;
 
-        [SerializeField, AdFormatSection("Native Collapsible", 2), LabelText("Cache Size"), MinValue(1)]
+        [SerializeField, AdFormatSection("Native Collapsible", nameof(nativeCollapsible), 2), LabelText("Cache Size"), MinValue(1)]
         [Tooltip("Ads this format asks its ad unit's pool to keep loaded. Formats on the same ad unit id share the pool, which keeps the most any of them asks for; a chain of collapsibles needs one per ad")]
         private int collapsibleCacheSize = 2;
 
-        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/2247696110", "ca-app-pub-3940256099942544/3986624511"), AdFormatSection("Native MRec", 6, Closed = true)]
+        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/2247696110", "ca-app-pub-3940256099942544/3986624511"), AdFormatSection("Native MRec", nameof(nativeMRec), 6, Closed = true)]
         private AdUnitId nativeMRec;
 
-        [SerializeField, AdFormatSection("Native MRec", 6), LabelText("Cache Size"), MinValue(1)]
+        [SerializeField, AdFormatSection("Native MRec", nameof(nativeMRec), 6), LabelText("Cache Size"), MinValue(1)]
         [Tooltip("Ads this format asks its ad unit's pool to keep loaded. Formats on the same ad unit id share the pool, which keeps the most any of them asks for")]
         private int mRecCacheSize = 1;
 
-        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/2247696110", "ca-app-pub-3940256099942544/3986624511"), AdFormatSection("Native In-Feed", 1, Closed = true)]
+        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/2247696110", "ca-app-pub-3940256099942544/3986624511"), AdFormatSection("Native In-Feed", nameof(nativeInFeed), 1, Closed = true)]
         private AdUnitId nativeInFeed;
 
-        [SerializeField, AdFormatSection("Native In-Feed", 1), LabelText("Cache Size"), MinValue(1)]
+        [SerializeField, AdFormatSection("Native In-Feed", nameof(nativeInFeed), 1), LabelText("Cache Size"), MinValue(1)]
         [Tooltip("Ads this format asks its ad unit's pool to keep loaded. Formats on the same ad unit id share the pool, which keeps the most any of them asks for; raise it where a screen shows more cells at once")]
         private int inFeedCacheSize = 1;
 

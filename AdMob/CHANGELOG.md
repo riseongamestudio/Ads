@@ -6,6 +6,16 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob` được ghi ở đâ
 
 ## [Unreleased]
 
+### Đổi
+
+- Dev cài AdMob.Native tối thiểu 4.0.0; trang Ads và bước kiểm build native dùng chung checker Standard/Next-Gen trên Android. Dev dùng nút Use Standard để sửa cấu hình.
+
+- Dev bảo trì đọc helper tạo network row ngay trong thao tác poll Package Manager; helper static nhận catalog tường minh và giữ đúng delegate unsubscribe.
+
+- Dev thấy nhóm tùy chọn Android rõ ràng. Build Android bị chặn khi native bridge cài cùng GMA Next-Gen; nút Use Standard sửa lựa chọn SDK với Undo. Poll network giữ đúng delegate để gỡ đăng ký.
+- Dev nâng dependency Ads Core lên bản major 5.0.0 và Utils lên 3.0.0; xem hướng dẫn nâng cấp của hai package đó.
+- Dev dùng format section riêng đổi attribute thành `AdFormatSection(title, nameof(unitMember), order)`; không đổi key dữ liệu đã serialize.
+
 ## [1.2.1] - 2026-11-29
 
 ### Đổi

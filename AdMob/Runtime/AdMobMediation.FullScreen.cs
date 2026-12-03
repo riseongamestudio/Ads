@@ -11,17 +11,17 @@ using GmaError = GoogleMobileAds.Api.AdError;
 
 namespace RiseOn.Ads.AdMob {
     internal sealed partial class AdMobMediation {
-        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/1033173712", "ca-app-pub-3940256099942544/4411468910"), AdFormatSection("Interstitial", -1)]
+        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/1033173712", "ca-app-pub-3940256099942544/4411468910"), AdFormatSection("Interstitial", nameof(interstitial), -1)]
         [SectionGroup(AdFormatSectionAttribute.Group, Foldable = true, Tooltip = AdFormatSectionAttribute.GroupTooltip)]
         private AdUnitId interstitial;
 
-        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/5224354917", "ca-app-pub-3940256099942544/1712485313"), AdFormatSection("Rewarded", -1)]
+        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/5224354917", "ca-app-pub-3940256099942544/1712485313"), AdFormatSection("Rewarded", nameof(rewarded), -1)]
         private AdUnitId rewarded;
 
-        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/5354046379", "ca-app-pub-3940256099942544/6978759866"), AdFormatSection("Rewarded Interstitial", -1)]
+        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/5354046379", "ca-app-pub-3940256099942544/6978759866"), AdFormatSection("Rewarded Interstitial", nameof(rewardedInterstitial), -1)]
         private AdUnitId rewardedInterstitial;
 
-        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/9257395921", "ca-app-pub-3940256099942544/5575463023"), AdFormatSection("App Open", -1)]
+        [SerializeField, AdUnitTest("ca-app-pub-3940256099942544/9257395921", "ca-app-pub-3940256099942544/5575463023"), AdFormatSection("App Open", nameof(appOpen), -1)]
         private AdUnitId appOpen;
 
         // Written only while starting and disposing, so a chain may read it from any thread.

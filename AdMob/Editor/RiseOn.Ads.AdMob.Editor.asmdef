@@ -6,7 +6,8 @@
         "RiseOn.Ads.Editor",
         "RiseOn.Utils.Editor",
         "RiseOn.Consent.Editor",
-        "RiseOn.Ads.AdMob"
+        "RiseOn.Ads.AdMob",
+        "RiseOn.Ads.AdMob.Native.Editor"
     ],
     "includePlatforms": [
         "Editor"

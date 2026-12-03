@@ -8,10 +8,13 @@ Package `com.riseon.ads.admob`, namespace `RiseOn.Ads.AdMob`, mediation id `admo
 
 - [Yêu cầu](#yêu-cầu)
 - [Cài đặt](#cài-đặt)
+- [Tổng quan](#tổng-quan)
+- [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
 - [Định dạng](#định-dạng)
 - [Những điều cần biết](#những-điều-cần-biết)
 - [Setting của SDK](#setting-của-sdk)
 - [Network](#network)
+- [Thành phần](#thành-phần)
 - [Lịch sử thay đổi](#lịch-sử-thay-đổi)
 - [Giấy phép](#giấy-phép)
 
@@ -21,9 +24,9 @@ Package `com.riseon.ads.admob`, namespace `RiseOn.Ads.AdMob`, mediation id `admo
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của AdMob trên trang Ads |
-| `com.riseon.ads` 3.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.ads.admob.native` 2.1.0 | Tự cài theo `package.json` | Các format native |
-| `com.riseon.utils` 2.0.0 | Tự cài theo `package.json` | Các mục của AdMob trên trang Ads |
+| `com.riseon.ads` 5.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
+| `com.riseon.ads.admob.native` 4.0.0 | Tự cài theo `package.json` | Các format native |
+| `com.riseon.utils` 3.0.0 | Tự cài theo `package.json` | Các mục của AdMob trên trang Ads |
 | `com.google.ads.mobile` 11.5.0 | Tự cài theo `package.json`, từ OpenUPM | Google Mobile Ads SDK |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
@@ -66,6 +69,14 @@ https://github.com/riseongamestudio/Ads.git?path=/AdMob
 ```
 
 **Thư mục local**: `"com.riseon.ads.admob": "file:D:/path/to/Ads/AdMob"`.
+
+## Tổng quan
+
+Dev tích hợp dùng adapter này qua Ads Core: Core chờ consent, chọn mediation theo thứ tự của từng format và chạy manager của project. Dev bảo trì adapter sửa phần chuyển đổi cấu hình và callback SDK trong Runtime.
+
+## Hướng dẫn nhanh
+
+Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](../Core/README.md).
 
 ## Định dạng
 
@@ -168,6 +179,14 @@ Google. Mỗi network là một package `com.google.ads.mobile.mediation.*` trê
   **Missing Signature**. Đó là hộp của Unity, không phải của pack.
 - Không tìm được registry (ví dụ offline) thì mục ghi lỗi và chỉ còn các adapter
   đã cài, không kèm bản mới.
+
+## Thành phần
+
+| Thành phần | Dành cho |
+|---|---|
+| [Runtime](Runtime) | Dev bảo trì adapter và callback SDK |
+| [Editor](Editor) | Dev cấu hình SDK, network và lỗi trước build |
+| [Core](../Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
 
 ## Lịch sử thay đổi
 
