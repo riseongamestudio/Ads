@@ -5,6 +5,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
     // single-threaded, so this client needs no locking of its own.
     internal sealed class RectAdClient : IRectAdClient {
         private const int EditorAdSuccessCode = 0;
+        private const int EditorPresentationErrorCode = -2;
 
         private readonly IRectAdCallbacks callbacks;
         private readonly string adUnitId;
@@ -48,6 +49,12 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             if (snapshot == null) return;
 
             preview = EditorAd.Show(snapshot, () => preview = null);
+            if (preview.IsLayoutUnrenderable) {
+                var reason = preview.LayoutFailure;
+                ReleasePreview();
+                callbacks.OnDisplayFailed(generation, EditorPresentationErrorCode, reason);
+                return;
+            }
             // The preview holds no cache: it builds an ad the moment one is
             // asked for, so "one warm ad, room for one" is the honest
             // reading of a state that never had a queue.

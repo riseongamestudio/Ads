@@ -111,20 +111,13 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
               , Layout);
         }
 
-        private static float ResolveAlpha(float value, float defaultValue) {
-            if (!float.IsFinite(value) || value < 0f) return defaultValue;
-            return Mathf.Clamp01(value);
-        }
+
 
         private static float ResolveRatio(float value, float defaultValue) {
             if (!float.IsFinite(value)) return defaultValue;
             return Mathf.Clamp01(value);
         }
 
-        private static float ResolveNonNegative(float value) {
-            return !float.IsFinite(value) || value < 0f
-                    ? 0f
-                    : value;
-        }
+
     }
 }

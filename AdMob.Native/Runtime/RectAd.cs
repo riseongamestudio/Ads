@@ -39,9 +39,8 @@ namespace RiseOn.Ads.AdMob.Native {
         }
 
         /// <summary>
-        /// Sizes the rect, with its corner radius; 0 keeps the corners square.<br/>
-        /// Required before it can be placed or shown, and calling it again resizes it.<br/>
-        /// Every asset keeps clear of the curve - inset by just enough that its own corner touches the arc - except the background picture of the scrim layout, which fills the rect and is clipped by the curve instead.
+        /// Sizes the rect in pixels. The shared native layout recipe controls its 12 dp/pt frame radius.<br/>
+        /// The <paramref name="roundCornerPx"/> argument does not override the native recipe.
         /// </summary>
         public void SetSize(Vector2Int sizePx, int roundCornerPx = 0) {
             lock (nativeAdStateLock) {

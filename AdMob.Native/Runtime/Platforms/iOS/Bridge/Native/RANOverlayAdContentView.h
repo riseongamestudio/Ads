@@ -1,13 +1,8 @@
-// Counterpart of com.riseon.ads.admobnative.OverlayAdContentView: the full-screen and
-// collapsible ad face - media, identity row, body, call to action, the Ad
-// badge with an AdChoices reserve, countdown and close controls, the
-// responsive collapsible ladder, and the whole-or-scrolling text rule.
-// Sizes are points; the requested panel height arrives already converted.
 
 #import <UIKit/UIKit.h>
 #import <GoogleMobileAds/GoogleMobileAds.h>
 
-#import "RANMeasureLayout.h"
+
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -24,9 +19,6 @@ NS_ASSUME_NONNULL_BEGIN
                           layout:(int32_t)layout
                          onClose:(dispatch_block_t)onClose;
 
-// The counterpart of ResolveInitialPanelHeight: fullScreen takes the screen,
-// otherwise the height ratio bounded below by the control strip plus the
-// media minimum.
 + (CGFloat)resolveHalfScreenPanelHeightForRatio:(float)heightRatio;
 
 + (CGFloat)resolveInitialPanelHeightForFullScreen:(BOOL)fullScreen
@@ -35,14 +27,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, readonly) CGFloat resolvedPanelHeight;
 
-// YES when every layout the ladder knows was tried and none can show this
-// creative in this panel - the stacked pipeline failed and the scrim was
-// refused or overrun, or the creative is a video, which has no scrim.
-// Read after the view is built; the owner drops the ad instead of showing
-// it badly.
 @property (nonatomic, readonly) BOOL layoutUnrenderable;
 
-// GADNativeAdView needs to outlive nothing: releasing detaches and drops it.
 - (void)releaseContent;
 
 - (void)onPresented;
@@ -50,14 +36,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)onPaused;
 - (int64_t)countDownRemainingMs;
 
-// The click latch: every further touch is swallowed until the ad's overlay
-// goes away or the app comes back to the foreground.
 - (void)commitAdClick;
 
-// The SDK's own click-time signals. They carry what resigning active cannot:
-// a landing page the SDK opens INSIDE the app never resigns it, so neither
-// the redirect's arrival nor the latch's release can be read off the app
-// lifecycle alone.
 - (void)adWillPresentScreen;
 - (void)adDidDismissScreen;
 

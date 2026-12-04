@@ -1,0 +1,269 @@
+package com.riseon.ads.admobnative;
+
+import android.content.Context;
+import android.graphics.*;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.*;
+import com.google.android.gms.ads.MediaContent;
+import com.google.android.gms.ads.nativead.*;
+import static com.riseon.ads.admobnative.NativeLayout.*;
+
+// All ad forms use this view. Geometry is exclusively NativeLayout's output.
+final class NativeAdSurface extends FrameLayout {
+    final NativeLayoutInput input;
+    NativeLayoutResult result;
+    final NativeAdView adView;
+    private final NativeAd ad;
+    private final float density;
+    private final FrameLayout frame;
+    private final View blur, veil, card, tab;
+    private final ImageView picture, icon;
+    private final MediaView video;
+    private final TextView headline, advertiser, body, action, badge, control, returnPill;
+    private final AdChoicesView choices;
+    private CreativeBackdrop backdrop;
+    private Drawable backdropSource;
+    private final Drawable mediaImage, iconImage;
+    private boolean clicked;
+    private double top;
+
+    NativeAdSurface(Context context, NativeAd ad, NativeLayoutInput input) {
+        super(context);
+        this.ad = ad;
+        this.input = input;
+        density = getResources().getDisplayMetrics().density;
+        mediaImage = FindImage(ad);
+        iconImage = ad.getIcon() == null ? null : ad.getIcon().getDrawable();
+        setClipChildren(false);
+        adView = new NativeAdView(context);
+        adView.setClipChildren(false);
+        addView(adView, new LayoutParams(-1, -1));
+        frame = new FrameLayout(context);
+        adView.addView(frame);
+        blur = new View(context);
+        backdrop = new CreativeBackdrop(context, mediaImage);
+        blur.setBackground(backdrop);
+        frame.addView(blur);
+        picture = new ImageView(context);
+        picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        frame.addView(picture);
+        video = new MediaView(context);
+        video.setImageScaleType(ImageView.ScaleType.FIT_CENTER);
+        frame.addView(video);
+        veil = new View(context);
+        veil.setBackgroundColor(0x99000000);
+        frame.addView(veil);
+        card = new View(context);
+        card.setBackground(Shape(AdTheme.Surface(context), 16));
+        frame.addView(card);
+        icon = new ImageView(context);
+        icon.setImageDrawable(iconImage);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        AdTheme.ShapeIcon(icon);
+        frame.addView(icon);
+        headline = Text(input.Headline); advertiser = Text(input.Advertiser);
+        body = Text(input.Body); action = Text(input.Action);
+        action.setGravity(Gravity.CENTER);
+        action.setBackground(Shape(AdTheme.Primary(context), 24));
+        action.setTextColor(Color.WHITE);
+        badge = Text("Ad"); badge.setGravity(Gravity.CENTER);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        badge.setTextColor(Color.WHITE); badge.setBackgroundColor(AdTheme.ATTRIBUTION);
+        choices = new AdChoicesView(context); frame.addView(choices);
+        adView.setAdChoicesView(choices);
+        tab = new View(context); tab.setBackground(Shape(AdTheme.Surface(context), 6)); addView(tab);
+        control = new TextView(context); control.setGravity(Gravity.CENTER);
+        control.setIncludeFontPadding(false); control.setTextSize(15); addView(control);
+        returnPill = new TextView(context); returnPill.setGravity(Gravity.CENTER);
+        returnPill.setText(getContext().getApplicationInfo().loadLabel(getContext().getPackageManager())+"   Continue to app");
+        returnPill.setTypeface(NativeTextMeasure.Font(NativeTextRole.Advertiser));
+        android.graphics.drawable.Drawable appIcon=getContext().getApplicationInfo().loadIcon(getContext().getPackageManager());
+        int side=Math.round(26*density);appIcon.setBounds(0,0,side,side);
+        returnPill.setCompoundDrawables(appIcon,null,null,null);returnPill.setCompoundDrawablePadding(Math.round(8*density));
+        returnPill.setPadding(Math.round(12*density),0,(int)Math.round((input.InsetRight+12)*density),0);
+        returnPill.setTextColor(AdTheme.Ink(context)); returnPill.setTextSize(14);
+        GradientDrawable pill = Shape(AdTheme.Surface(context), 0);
+        float r = 24 * density;
+        pill.setCornerRadii(new float[] {r,r,0,0,0,0,r,r}); returnPill.setBackground(pill);
+        addView(returnPill);
+        adView.setHeadlineView(headline); adView.setAdvertiserView(advertiser);
+        adView.setBodyView(body); adView.setCallToActionView(action); adView.setIconView(icon);
+        input.ReturnWidth=new NativeTextMeasure(context).Width(NativeTextRole.Advertiser,14,returnPill.getText().toString())+92;
+        Apply();
+        adView.setNativeAd(ad);
+    }
+
+    static NativeLayoutInput Input(NativeAd ad, int form, double width, double height) {
+        NativeLayoutInput i = new NativeLayoutInput();
+        i.Form = form; i.Width = width; i.Height = height;
+        i.Headline = ad.getHeadline(); i.Advertiser = ad.getAdvertiser();
+        i.Body = ad.getBody(); i.Action = ad.getCallToAction();
+        MediaContent media = ad.getMediaContent();
+        i.Video = media != null && media.hasVideoContent();
+        i.MediaAspect = i.Video ? media.getAspectRatio() : Aspect(FindImage(ad));
+        i.IconAspect = Aspect(ad.getIcon() == null ? null : ad.getIcon().getDrawable());
+        return i;
+    }
+
+    static Drawable FindImage(NativeAd ad) {
+        if (ad.getImages() != null) for (NativeAd.Image image : ad.getImages())
+            if (image != null && image.getDrawable() != null) return image.getDrawable();
+        return ad.getMediaContent() == null ? null : ad.getMediaContent().getMainImage();
+    }
+
+    private static double Aspect(Drawable image) {
+        return image != null && image.getIntrinsicWidth() > 0 && image.getIntrinsicHeight() > 0
+                ? image.getIntrinsicWidth() / (double) image.getIntrinsicHeight() : 0;
+    }
+
+    private TextView Text(String value) {
+        TextView view = new TextView(getContext()); view.setText(value);
+        view.setPadding(0,0,0,0); view.setIncludeFontPadding(false);
+        view.setEllipsize(TextUtils.TruncateAt.END); frame.addView(view); return view;
+    }
+
+    private GradientDrawable Shape(int color, double radius) {
+        GradientDrawable shape = new GradientDrawable(); shape.setColor(color);
+        shape.setCornerRadius((float) radius * density); return shape;
+    }
+
+    void Apply() {
+        result = NativeLayout.Layout(input, new NativeTextMeasure(getContext()));
+        setVisibility(result.Renderable ? VISIBLE : INVISIBLE);
+        top = result.HasTab ? Math.min(0, result.Tab.Y) : 0;
+        // GMA draws its mark in its own top-right overlay, even with a registered Choices view.
+        // Move that overlay to Choices; cancel the padding on our frame so every asset keeps its rect.
+        int markTop = Math.max(0, (int) Math.round((result.Choices.Y - top) * density));
+        int markRight = Math.max(0, (int) Math.round((input.Width - result.Choices.Right()) * density));
+        adView.setPadding(0, markTop, markRight, 0); adView.setClipToPadding(false);
+        Place(frame, result.Frame, true, 0, top + markTop / (double) density);
+        frame.setBackground(Shape(AdTheme.Surface(getContext()), result.Radius));
+        RoundedSurface.Apply(frame, (float) result.Radius * density, 0);
+        Place(blur, result.Media, result.HasMedia, result.Frame.X, result.Frame.Y);
+        Drawable selected = result.CreativeKind == NativeCreative.Icon ? iconImage : mediaImage;
+        picture.setImageDrawable(selected);
+        // The blurred band uses the same selected creative, including an icon stand-in.
+        if(backdropSource!=selected) { backdropSource=selected;backdrop=new CreativeBackdrop(getContext(),selected);blur.setBackground(backdrop); }
+        backdrop.SetBand(0,0,(int)Math.round(result.Media.W*density),(int)Math.round(result.Media.H*density));
+        boolean movie = input.Video && result.CreativeKind == NativeCreative.Media && result.HasMedia;
+        adView.setImageView(result.CreativeKind == NativeCreative.Media && !movie ? picture : null);
+        Place(picture, result.Creative, result.HasMedia && !movie, result.Frame.X, result.Frame.Y);
+        Place(video, result.Creative, movie, result.Frame.X, result.Frame.Y);
+        if (movie) { video.setMediaContent(ad.getMediaContent()); adView.setMediaView(video); }
+        else adView.setMediaView(null);
+        Place(veil, result.Frame, result.Veil, result.Frame.X, result.Frame.Y);
+        Place(card, result.Card, result.HasCard, result.Frame.X, result.Frame.Y);
+        Place(icon, result.Icon, result.HasIcon, result.Frame.X, result.Frame.Y);
+        Label(headline, NativeTextRole.Headline, result.Headline, result.HasHeadline, result.HeadlineSize, result.HeadlineLines);
+        Label(advertiser, NativeTextRole.Advertiser, result.Advertiser, result.HasAdvertiser, result.AdvertiserSize, 1);
+        Label(body, NativeTextRole.Body, result.Body, result.HasBody, result.BodySize, result.BodyLines);
+        Label(action, NativeTextRole.Action, result.Action, result.HasAction, result.ActionSize, 1);
+        Place(badge, result.Badge, true, result.Frame.X, result.Frame.Y);
+        Place(choices, result.Choices, true, result.Frame.X, result.Frame.Y);
+        Place(tab, result.Tab, result.HasTab, 0, top);
+        Place(control, result.Control, result.HasControl, 0, top);
+        boolean timer = input.Control == NativeControl.Timer;
+        control.setText(timer ? "1" : "");
+        control.setTextColor(AdTheme.Ink(getContext()));
+        control.setBackground(new VectorControl(getContext(), timer, result.Veil));
+        Place(returnPill, result.ReturnPill, result.HasReturnPill, 0, top);
+        Drawable chevron=new VectorChevron(getContext(),timer);
+        int edge=Math.round(20*density);chevron.setBounds(0,0,edge,edge);
+        returnPill.setCompoundDrawables(returnPill.getCompoundDrawables()[0],null,chevron,null);
+        requestLayout();
+    }
+
+    private void Label(TextView view, int role, NativeRect rect, boolean visible, double size, int lines) {
+        NativeTextMeasure.Configure(view, role, size);
+        view.setMaxLines(Math.max(1, lines));
+        if (role != NativeTextRole.Action) {
+            view.setTextColor(result.Veil ? Color.WHITE : role == NativeTextRole.Headline ? AdTheme.Ink(getContext()) : AdTheme.Grey(getContext()));
+            view.setGravity(Gravity.TOP | (result.ListingStyle == NativeListingStyle.Column ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT));
+        }
+        Place(view, rect, visible, result.Frame.X, result.Frame.Y);
+    }
+
+    private void Place(View view, NativeRect rect, boolean visible, double ox, double oy) {
+        view.setVisibility(visible ? VISIBLE : GONE);
+        int left = (int) Math.round((rect.X - ox) * density), y = (int) Math.round((rect.Y - oy) * density);
+        LayoutParams p = new LayoutParams(Math.max(0, (int) Math.round((rect.Right() - ox) * density) - left),
+                Math.max(0, (int) Math.round((rect.Bottom() - oy) * density) - y));
+        p.leftMargin = left; p.topMargin = y; view.setLayoutParams(p);
+    }
+
+    int HeightPx() { return (int) Math.ceil((input.Height - top) * density); }
+    double TabOverhang() { return -Math.min(0, top); }
+    void Countdown(long remaining) { control.setText(String.valueOf((int) Math.ceil(remaining / 1000.0))); }
+    TextView ControlView() { return control; }
+    void RedirectClose(Runnable arm) {
+        control.setOnClickListener(null);control.setClickable(false);
+        control.setOnTouchListener((view,event)->{ if(input.Control==NativeControl.Close && event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN) arm.run();return false; });
+        returnPill.setOnClickListener(null);returnPill.setClickable(false);
+        returnPill.setOnTouchListener((view,event)->{ if(input.Control==NativeControl.Close && event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN) arm.run();return false; });
+    }
+    void OnClose(Runnable callback) {
+        control.setOnClickListener(v -> { if (input.Control == NativeControl.Close) callback.run(); });
+        returnPill.setOnClickListener(v -> { if (input.Control == NativeControl.Close) callback.run(); });
+    }
+    void CommitAdClick() { clicked = true; }
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if(clicked) {
+            for(View chrome:new View[]{control,returnPill}) {
+                if(chrome.getVisibility()!=VISIBLE || input.Control!=NativeControl.Close) continue;
+                if(event.getX()>=chrome.getLeft() && event.getX()<chrome.getRight() && event.getY()>=chrome.getTop() && event.getY()<chrome.getBottom()) {
+                    android.view.MotionEvent copy=android.view.MotionEvent.obtain(event);copy.offsetLocation(-chrome.getLeft(),-chrome.getTop());
+                    boolean handled=chrome.dispatchTouchEvent(copy);copy.recycle();return handled;
+                }
+            }
+            return true;
+        }
+        return super.dispatchTouchEvent(event);
+    }
+    @Override protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility); if (visibility == VISIBLE) clicked = false;
+    }
+    void Release() { adView.destroy(); removeAllViews(); }
+
+    private static final class VectorChevron extends Drawable {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final boolean timer;
+        private final Context context;
+        VectorChevron(Context context,boolean timer) { this.context=context;this.timer=timer; }
+        @Override public void draw(Canvas canvas) {
+            Rect b=getBounds();float x=b.exactCenterX(),y=b.exactCenterY(),r=b.width()*.34f;
+            paint.setColor(AdTheme.Ink(context));paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(b.width()*.1f);paint.setStrokeCap(Paint.Cap.ROUND);
+            if(timer) {
+                float angle=(android.os.SystemClock.uptimeMillis()%1000)*.36f;
+                canvas.drawArc(x-r,y-r,x+r,y+r,angle,270,false,paint);invalidateSelf();
+            } else { canvas.drawLine(x-r*.5f,y-r,x+r*.5f,y,paint);canvas.drawLine(x+r*.5f,y,x-r*.5f,y+r,paint); }
+        }
+        @Override public void setAlpha(int value) { paint.setAlpha(value); }
+        @Override public void setColorFilter(ColorFilter value) { paint.setColorFilter(value); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    private static final class VectorControl extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final boolean timer, dark;
+        VectorControl(Context context, boolean timer, boolean veil) {
+            this.timer = timer; dark = veil || AdTheme.IsDark(context);
+        }
+        @Override public void draw(Canvas canvas) {
+            Rect b = getBounds(); float x=b.exactCenterX(), y=b.exactCenterY(), r=Math.min(b.width(),b.height())/2f;
+            paint.setStyle(Paint.Style.FILL); paint.setColor(dark ? 0x99000000 : 0x14000000);
+            canvas.drawCircle(x,y,r,paint);
+            paint.setColor(dark ? Color.WHITE : 0xFF444746); paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(r*.2f); paint.setStrokeCap(Paint.Cap.ROUND);
+            if (timer) canvas.drawArc(x-r*.84f,y-r*.84f,x+r*.84f,y+r*.84f,-90,270,false,paint);
+            else { float d=r*.34f; canvas.drawLine(x-d,y-d,x+d,y+d,paint); canvas.drawLine(x+d,y-d,x-d,y+d,paint); }
+        }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+}

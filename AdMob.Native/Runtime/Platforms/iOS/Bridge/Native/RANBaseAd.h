@@ -12,7 +12,7 @@ static inline void RANLayoutDebug(NSString *message) {
 
 #import <GoogleMobileAds/GoogleMobileAds.h>
 
-#import "RANMeasureLayout.h"
+
 #import "RANNativeAdBridge.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -127,9 +127,6 @@ extern const int32_t RANNativeAdPoolStalledError;          // -3, same as Java
 
 @end
 
-// Optional SDK assets must belong to the ad at registration time.
-FOUNDATION_EXPORT UIView *_Nullable RANAttachedAdAsset(GADNativeAdView *adView, UIView *_Nullable asset);
-
 // A GADNativeAdView that keeps the SDK's AdChoices mark where the layout
 // reserved it. The SDK takes the adChoicesView it is given yet draws its mark
 // in a view of its own, pinned to this view's top right corner (the view tree
@@ -149,31 +146,6 @@ FOUNDATION_EXPORT UIView *_Nullable RANAttachedAdAsset(GADNativeAdView *adView, 
 // than the reserve, keeps to its top instead of its middle, flush with the
 // picture as on Android.
 @property (nonatomic) BOOL hugsCorner;
-@end
-
-// An app icon as a launcher draws one, in every ad: on a white tile (a
-// transparent ground otherwise loses its dark marks on a dark surface), the
-// corners rounded, a hairline round it so the rounding reads where the
-// icon's own ground is the surface's color.
-@interface RANIconView : UIImageView
-@end
-
-// The icon standing in for the creative's picture - one it does not carry, or
-// a still one its place cannot show at the 120pt the policy holds a media
-// view to: shown as the picture would be, fitted to the whole slot with
-// square corners, on the icon's blurred copy the layout paints behind the
-// slot (RANCreativeBackdrop). On a white ground, as every icon: a transparent
-// one keeps its dark marks. No GADMediaView is registered then; leaving the
-// picture out is allowed, as a main image or video is not a required asset.
-//
-// The slot takes its layout's size alone: measured from its child, it would
-// take the icon bitmap's own size, routinely taller than the whole place.
-@interface RANIconMediaView : RANFrameLayoutView
-@property (nonatomic, strong, readonly) UIImageView *icon;
-- (instancetype)initWithIcon:(UIImage *_Nullable)image;
-// The rounded cell this slot stands in, an ancestor; the icon keeps its
-// corners off that cell's curve.
-- (void)ran_keepWithinCell:(UIView *)cell cornerRadius:(CGFloat)cornerRadius;
 @end
 
 NS_ASSUME_NONNULL_END
