@@ -94,9 +94,7 @@ namespace RiseOn.Ads.Max {
                         if (!HasUnitId(format, context.banner)) return;
 
                         context.bannerId = context.banner.Value;
-                        var bannerSettings = context.context.Formats.Banner;
-                        MaxSdk.CreateBanner(context.bannerId, new MaxSdkBase.AdViewConfiguration(ToMax(bannerSettings.Position)) { IsAdaptive = bannerSettings.Adaptive });
-                        MaxSdk.HideBanner(context.bannerId);
+                        context.RefreshBanner();
                         break;
 
                     case AdFormat.MRec:
@@ -196,6 +194,8 @@ namespace RiseOn.Ads.Max {
             Unsubscribe(this);
             if (bannerId != null) MaxSdk.DestroyBanner(bannerId);
             if (mRecId != null) MaxSdk.DestroyMRec(mRecId);
+            bannerCreated   = false;
+            bannerShown     = false;
             bannerId        = null;
             mRecId          = null;
             fullScreenUnits = null;
@@ -255,11 +255,42 @@ namespace RiseOn.Ads.Max {
 
         // ---- Banner, MRec
 
+        private bool bannerShown;
+        private bool bannerCreated;
+
+        public void RefreshBanner() {
+            context.ReportBannerHeight(null);
+            if (bannerId == null) return;
+
+            var settings = context.Formats.Banner;
+            var scale = BannerViewport.PixelsPerUnit;
+            var tablet = MaxSdkUtils.IsTablet();
+            var width = settings.Adaptive ? BannerViewport.SafeWidth(scale) : tablet ? 728 : 320;
+            var height = settings.Adaptive ? MaxSdkUtils.GetAdaptiveBannerHeight(width) : tablet ? 90 : 50;
+            if (height <= 0) throw new InvalidOperationException("MAX: the native banner slot has no height");
+
+            var heightPx = height * scale;
+            if (Application.platform is RuntimePlatform.Android) {
+                // AppLovin 13.6.4 dpToPx truncates the native view's pixel bounds.
+                var density = MaxSdkUtils.GetScreenDensity();
+                heightPx = Mathf.Floor(height * density) / density * scale;
+            }
+            context.ReportBannerHeight(heightPx);
+            if (bannerCreated) MaxSdk.DestroyBanner(bannerId);
+            MaxSdk.SetBannerWidth(bannerId, width);
+            MaxSdk.CreateBanner(bannerId, new MaxSdkBase.AdViewConfiguration(ToMax(settings.Position)) { IsAdaptive = settings.Adaptive });
+            bannerCreated = true;
+            if (bannerShown) MaxSdk.ShowBanner(bannerId);
+            else MaxSdk.HideBanner(bannerId);
+        }
+
         public void ShowBanner() {
+            bannerShown = true;
             if (bannerId != null) MaxSdk.ShowBanner(bannerId);
         }
 
         public void HideBanner() {
+            bannerShown = false;
             if (bannerId != null) MaxSdk.HideBanner(bannerId);
         }
 

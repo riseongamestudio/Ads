@@ -6,6 +6,15 @@ Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây.
 
 ## [Unreleased]
 
+### Thêm
+
+- BannerInset của Core nhận GetAdaptiveBannerHeight và cùng safe width của view MAX; slot cố định theo phone/tablet của SDK, đổi dp/point sang pixel Unity, giữ show/hide khi đổi viewport.
+
+### Nâng cấp
+
+- Dùng cùng Core có ReportBannerHeight/RefreshBanner và adapter trong đợt này; không ghép adapter này với Core 5.x đã phát hành. Game không cần đổi lời gọi show/hide.
+
+
 ## [1.3.2] - 2026-12-05
 
 ### Sửa
