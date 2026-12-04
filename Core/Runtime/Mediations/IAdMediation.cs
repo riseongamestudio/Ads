@@ -43,6 +43,9 @@ namespace RiseOn.Ads {
         /// <summary>How each format shows, which the mediation turns into its SDK's terms.</summary>
         AdFormatSettings Formats { get; }
 
+        /// <summary>The slot height before loading, in Unity Player pixels; null means no size is available yet.</summary>
+        void ReportBannerHeight(float? heightPx);
+
         void ReportPaid(in AdImpression impression);
         void ReportLoaded(AdFormat format);
         void ReportLoadFailed(AdFormat format, in AdError error);

@@ -5,6 +5,7 @@ using UnityEditor.Build;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
+using Screen = UnityEngine.Device.Screen;
 
 namespace RiseOn.Ads.Platforms.Editor {
     /// <summary>
@@ -308,22 +309,39 @@ namespace RiseOn.Ads.Platforms.Editor {
             }
         });
 
+        public float BannerHeight(AdBannerSettings settings) {
+            var scale = Points();
+            return (settings.Adaptive ? AnchoredAdaptiveHeight(Mathf.FloorToInt(UnityEngine.Device.Screen.safeArea.width / scale), UnityEngine.Device.Screen.height / scale) : 50) * scale;
+        }
+
+        // Google play-services-ads-api 25.5.0: AdSize -> internal.util.client.zzf.zzk (javap).
+        // https://developers.google.com/admob/unity/banner/anchored-adaptive
+        // MAX documents the same 50-point minimum and 15% cap; use Google's 90-point cap for both targets.
+        // https://support.applovin.com/en/max/unity/ad-formats/banner-and-mrec-ads
+        private static float AnchoredAdaptiveHeight(int width, float screenHeight) {
+            var height = width > 655 ? width / 728f * 90
+                       : width > 632 ? 81
+                       : width > 526 ? width / 468f * 60
+                       : width > 432 ? 68
+                       : width / 320f * 50;
+            // Java Math.round rounds halves up, unlike Mathf.RoundToInt.
+            var rounded = Mathf.FloorToInt(height + .5f);
+            var cap = Mathf.Min(90, Mathf.FloorToInt(Mathf.FloorToInt(screenHeight + .5f) * .15f + .5f));
+            return Mathf.Max(50, Mathf.Min(rounded, cap));
+        }
+
         // An adaptive banner follows the safe area's width and the network's anchored height.
         public void ShowBanner(Type mediation, AdBannerSettings settings) => EditorThread.Run(() => {
             if (banner) Object.Destroy(banner);
             colors = Theme();
-            banner = Banner(new Content(mediation, AdFormat.Banner), settings.Adaptive, settings.Position);
+            banner = Banner(new Content(mediation, AdFormat.Banner), settings.Adaptive, settings.Position, BannerHeight(settings));
 
             // A standard or adaptive box at its place in the safe area, framed by a hairline, 12 points in on both sides: the logo, the headline
             // over the Ad tag and the advertiser with its rating, and the Install pill; the AdChoices in the top right corner, clear of the pill's round end.
-            static GameObject Banner(Content ad, bool adaptive, AdScreenPosition position) {
+            static GameObject Banner(Content ad, bool adaptive, AdScreenPosition position, float heightPx) {
                 var box   = Slot("Banner Placeholder", new Vector2(320, 50), adaptive, position);
                 var inner = (RectTransform) box.GetChild(0);
-                if (adaptive) Responsive(box.parent, size => {
-                    var screenHeight = ((RectTransform) box.root).rect.height / Points();
-                    var height = AnchoredAdaptiveHeight(Mathf.FloorToInt(size.x), screenHeight);
-                    box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height * Points());
-                });
+                box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, heightPx);
 
                 Icon(inner, ad.Icon, ad.Advertiser, new Vector2(0, .5f), new Vector2(12, 0), 36, 8);
                 var install = Cta(inner, 14, Install, colors.Primary, colors.OnPrimary, 16, ad.Url);
@@ -331,22 +349,6 @@ namespace RiseOn.Ads.Platforms.Editor {
                 AdChoices(inner, Vector2.one, Vector2.zero);
                 AppLines(inner, ad, 60, 112, 4, 14);
                 return box.root.gameObject;
-
-                // Google play-services-ads-api 25.5.0: AdSize -> internal.util.client.zzf.zzk (javap).
-                // https://developers.google.com/admob/unity/banner/anchored-adaptive
-                // MAX documents the same 50-point minimum and 15% cap; use Google's 90-point cap for both targets.
-                // https://support.applovin.com/en/max/unity/ad-formats/banner-and-mrec-ads
-                static float AnchoredAdaptiveHeight(int width, float screenHeight) {
-                    var height = width > 655 ? width / 728f * 90
-                               : width > 632 ? 81
-                               : width > 526 ? width / 468f * 60
-                               : width > 432 ? 68
-                               : width / 320f * 50;
-                    // Java Math.round rounds halves up, unlike Mathf.RoundToInt.
-                    var rounded = Mathf.FloorToInt(height + .5f);
-                    var cap = Mathf.Min(90, Mathf.FloorToInt(Mathf.FloorToInt(screenHeight + .5f) * .15f + .5f));
-                    return Mathf.Max(50, Mathf.Min(rounded, cap));
-                }
             }
         });
 

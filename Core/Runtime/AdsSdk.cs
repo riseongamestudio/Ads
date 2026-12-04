@@ -61,6 +61,25 @@ namespace RiseOn.Ads {
         /// <summary>Every impression's revenue, from every mediation and format. The analytics pack logs it from here when installed.</summary>
         public static event Action<AdImpression> Paid;
 
+        private static AdBannerInset bannerInset = new(AdScreenPosition.Bottom, 0);
+        private static Action<AdBannerInset> bannerInsetChanged;
+
+        /// <summary>Receives the current snapshot immediately on subscription, then each change, on Unity's thread. Subscribe on Unity's thread.</summary>
+        public static event Action<AdBannerInset> BannerInsetChanged {
+            add {
+                bannerInsetChanged += value;
+                Raise(value, handler => handler(bannerInset));
+            }
+            remove { bannerInsetChanged -= value; }
+        }
+
+        internal static void SetBannerInset(AdBannerInset value) {
+            if (bannerInset.Equals(value)) return;
+
+            bannerInset = value;
+            Raise(bannerInsetChanged, handler => handler(value));
+        }
+
         /// <summary>A full-screen ad is on screen, from any chain; the placement as passed to its show.</summary>
         public static event Action<AdFullScreenFormat, string> Displayed;
 
@@ -322,9 +341,10 @@ namespace RiseOn.Ads {
 
         // Static state outlives a play session when the Editor skips the domain reload.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() {
+        internal static void ResetStatics() {
             if (host != null) Application.quitting -= host.Dispose;
 
+            host?.Dispose();
             host                 = null;
             initialized          = new UniTaskCompletionSource();
             launched             = false;
@@ -334,6 +354,8 @@ namespace RiseOn.Ads {
             Manager              = null;
             Launches             = 0;
             suppressed.Clear();
+            bannerInset          = new AdBannerInset(AdScreenPosition.Bottom, 0);
+            bannerInsetChanged   = null;
             Paid                 = null;
             Displayed            = null;
             CollapsibleDisplayed = null;
@@ -347,6 +369,10 @@ namespace RiseOn.Ads {
     // Unity sends application pauses to components only.
     internal sealed class AdsLifecycle : MonoBehaviour {
         public AdsHost Host;
+
+        private void Update() {
+            Host?.UpdateBannerViewport();
+        }
 
         private void OnApplicationPause(bool paused) {
             Host?.OnApplicationPause(paused);

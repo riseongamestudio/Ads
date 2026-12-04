@@ -2,16 +2,16 @@
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using RiseOn.Consent;
-using UnityEditor;
 using UnityEngine;
 
 namespace RiseOn.Ads {
     /// <summary>
     /// The Editor's side of the pack's placeholders: what a full-screen ad, a banner and an MRec look like in Play mode, filled as test ads of the mediation that would serve them, given by its type.<br/>
-    /// Every member may be called from any thread.
+    /// BannerHeight reads on Unity's thread; the display calls dispatch to it.
     /// </summary>
     internal interface IEditorPlaceholders {
         void ShowFullScreen(Type mediation, AdFormat format, IAdShowListener listener);
+        float BannerHeight(AdBannerSettings settings);
         void ShowBanner(Type mediation, AdBannerSettings settings);
         void HideBanner();
         void ShowMRec(Type mediation, AdMRecSettings settings);
@@ -32,11 +32,13 @@ namespace RiseOn.Ads {
     /// </summary>
     internal sealed class EditorStandIn : IAdMediationFullScreen, IAdMediationBanner, IAdMediationMRec {
         private readonly IAdMediation     mediation;
-        private readonly AdFormatSettings formats;
+        private readonly IAdMediationContext context;
+        private AdFormatSettings formats => context.Formats;
+        private bool bannerShown;
 
-        public EditorStandIn(IAdMediation mediation, AdFormatSettings formats) {
+        public EditorStandIn(IAdMediation mediation, IAdMediationContext context) {
             this.mediation = mediation;
-            this.formats   = formats;
+            this.context = context;
         }
 
         public string Id => mediation.Id;
@@ -60,8 +62,20 @@ namespace RiseOn.Ads {
             else listener.OnFailed(new AdError(-1, "no Editor placeholders"));
         }
 
-        public void ShowBanner() => EditorPlaceholders.Installed?.ShowBanner(mediation.GetType(), formats.Banner);
-        public void HideBanner() => EditorPlaceholders.Installed?.HideBanner();
+        public void RefreshBanner() {
+            context.ReportBannerHeight(EditorPlaceholders.Installed?.BannerHeight(formats.Banner));
+            if (bannerShown) ShowBanner();
+        }
+
+        public void ShowBanner() {
+            bannerShown = true;
+            EditorPlaceholders.Installed?.ShowBanner(mediation.GetType(), formats.Banner);
+        }
+
+        public void HideBanner() {
+            bannerShown = false;
+            EditorPlaceholders.Installed?.HideBanner();
+        }
         public void ShowMRec() => EditorPlaceholders.Installed?.ShowMRec(mediation.GetType(), formats.MRec);
         public void HideMRec() => EditorPlaceholders.Installed?.HideMRec();
     }

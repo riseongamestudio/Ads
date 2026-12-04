@@ -68,3 +68,22 @@ assembly Editor của adapter đăng ký cách vẽ bằng
 `AdsEditorHooks.RegisterMediationDrawer`. `AdsSdkSettingsGui` (Editor của core) vẽ
 file setting của SDK, ẩn những ô xung đột với consent của pack và hiện lỗi kèm nút
 **Tắt** khi chúng bật.
+
+## Slot banner trước load
+
+Dev viết adapter cài `IAdMediationBanner.RefreshBanner()` trên Unity thread:
+tính slot bằng API SDK với cùng width/size/orientation dùng cho view, báo
+`IAdMediationContext.ReportBannerHeight(float? heightPx)` trước load, rồi tạo lại
+view mà giữ ý định show/hide. Lần khởi tạo có Banner cũng báo trước load.
+Host gọi RefreshBanner khi viewport, safe area, Position hoặc Adaptive đổi;
+không query SDK mỗi frame. Kích thước cố định phải là size SDK, không phải 50
+pixel Unity. Dùng density Android thật hoặc bounds point của view iOS để đổi sang
+pixel Unity; không suy density từ Screen.dpi. Đặt banner trong safe area.
+
+Dev báo `null` khi chưa có size; host xuất snapshot hợp lệ 0. Chiều cao phải hữu
+hạn, không âm; giá trị sai bị log lỗi và coi là chưa có size. Đừng báo chiều cao
+creative từ callback loaded hoặc tự gộp safe margin. Report được gọi từ thread
+bất kỳ; host đưa về Unity thread, bỏ báo cáo từ context đã thay thế, thất bại,
+dispose hoặc đang xếp hàng trước lần đổi viewport. Refresh tính size đồng bộ;
+không giữ tác vụ size cũ để báo sau lần Refresh mới. Context thuộc một lần khởi
+tạo mediation; không tái sử dụng giữa session.

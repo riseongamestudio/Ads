@@ -6,6 +6,17 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+### Thêm
+
+- BannerInset áp chiều cao banner Ads cung cấp lên anchors của container nội dung; event sticky BannerInsetChanged nhận snapshot ngay, gồm vị trí và pixel Unity, không có safe margin.
+- Bộ test EditMode/PlayMode cho chọn nguồn, báo cáo cũ, sticky state và vòng đời bố cục.
+
+### Thay đổi phá vỡ API
+
+- Mediation tự viết cần bổ sung IAdMediationContext.ReportBannerHeight(float?) và IAdMediationBanner.RefreshBanner(). Tính slot SDK trước load; Refresh tính lại đồng bộ khi viewport/settings đổi, giữ ý định show/hide. Xem Runtime/Mediations/README.md để nâng cấp adapter; game chỉ dùng AdsSdk không cần đổi lời gọi cũ.
+- Nâng cấp Core và ba adapter từ cùng đợt phát hành. Người phát hành cần major mới cho Core do SPI thay đổi; chưa tăng version trong nhánh triển khai.
+
+
 ## [5.0.1] - 2026-12-05
 
 ### Sửa

@@ -22,6 +22,7 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 - [Trong Editor](#trong-editor)
 - [Nền tảng khác](#nền-tảng-khác)
 - [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
+- [Chừa chỗ cho banner](#chừa-chỗ-cho-banner)
 - [Consent của SDK](#consent-của-sdk)
 - [Thành phần](#thành-phần)
 - [Lịch sử thay đổi](#lịch-sử-thay-đổi)
@@ -182,6 +183,8 @@ https://github.com/riseongamestudio/Ads.git?path=/Core
 
 | Thành phần | Mục đích | Dành cho |
 |---|---|---|
+| [BannerInset](Runtime/BannerInset.cs) | Áp khoảng banner lên container nội dung, theo snapshot Ads | Dev UI |
+| [AdBannerInset](Runtime/AdBannerInset.cs) và `AdsSdk.BannerInsetChanged` | Snapshot sticky gồm vị trí và chiều cao pixel Unity | Dev tự bố trí nội dung |
 | [Chain](Runtime/Chain/README.md) | Nối ad full-screen và collapsible | Dev viết luồng hiển thị quảng cáo |
 | [Cover](Runtime/Cover/README.md) | Màn che, pause và thứ tự lớp native | Dev tích hợp hoặc bảo trì cầu nối native |
 | [Debugger](Runtime/Debugger/README.md) | Advertising ID và công cụ kiểm SDK | Dev kiểm quảng cáo trên thiết bị |
@@ -557,6 +560,34 @@ IapSdk.OwnershipChanged += (product, owned) => {
 var shown    = await AdsManager.Ins.ShowInterstitialAsync("level_end");
 var rewarded = await AdsSdk.ShowRewardedAsync("revive");
 ```
+
+## Chừa chỗ cho banner
+
+Dev làm UI gắn `RiseOn.Ads.BannerInset` lên container nội dung stretch kín cha;
+để nền ngoài container đó. Component đặt anchors theo `AdsSdk.BannerInsetChanged`,
+không load/show/hide Ads, không animation và không có chiều cao cấu hình riêng.
+Dùng screen-space Canvas; cha không xoay/skew. Không lồng nhiều BannerInset trên
+cùng nhánh để né cùng banner. Top, bottom và các góc được hỗ trợ; Center báo lỗi
+vì không có cạnh để inset.
+
+Dev dùng SafeArea đặt SafeArea ở cha và BannerInset ở con: SafeArea xử lý safe
+margin, BannerInset chỉ xử lý chiều cao Ads cung cấp. Component không tự cộng
+notch. Khi disable, component unsubscribe, nhả driven properties và trả về
+stretch với offset 0. Khi enable, snapshot hiện tại được áp ngay. CanvasScaler
+và thay đổi rect cha được quy đổi qua pixel màn hình, không trừ dồn.
+
+Dev cần tự bố trí có thể subscribe `AdsSdk.BannerInsetChanged` trên Unity thread:
+nhận ngay `AdBannerInset` hiện tại (`Position`, `HeightPx`), rồi nhận khi giá trị
+đổi. `HeightPx` là pixel Unity Player, không chứa safe margin. Giá trị ban đầu,
+chưa có nguồn/size, lỗi size, format không có mediation hoặc bị suppression là 0.
+Host chọn mediation banner đã khởi tạo theo danh sách ưu tiên; chưa biết size của
+nguồn đó thì xuất 0, không mượn size của nguồn thấp hơn. Hide, load lỗi và no-fill
+không đổi inset. Viewport, safe area, Adaptive hay Position đổi thì Ads tính lại
+slot; component luôn áp snapshot, kể cả 0.
+
+Tester dùng Editor thấy placeholder và inset dùng chung chiều cao mô phỏng;
+số này không phải số đo thiết bị. Dev viết adapter xem hợp đồng
+[ReportBannerHeight và RefreshBanner](Runtime/Mediations/README.md).
 
 ## Consent của SDK
 
