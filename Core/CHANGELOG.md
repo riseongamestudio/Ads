@@ -6,6 +6,15 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+### Added
+
+- One native layout reference engine and 612 shared golden cases, with fixed text metrics restricted to tests.
+
+### Changed
+
+- Editor interstitial, rewarded end card, app open and MRec placeholders apply the shared engine's rectangles, real font metrics, whole text lines and fitted creative. Native previews share this renderer.
+- Suggested release: 5.1.0. Package version is unchanged pending release.
+
 ## [5.0.1] - 2026-12-05
 
 ### Sửa

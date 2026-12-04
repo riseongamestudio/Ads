@@ -1,0 +1,76 @@
+# Native layout reference tests
+
+`cases.json` contains 612 inputs: 72 per full-screen form, 360 collapsible inputs,
+and 36 in-feed inputs. Forms and controls use the enum values in the reference
+engine. Every in-feed pixel size, including 381 x 120, uses density 2.625.
+Unspecified iOS insets are zero. Collapsible content height is the percentage of the full screen height; its
+frame height adds the bottom inset. Panel insets retain the bottom and both side
+insets, with top zero. The 36 landscape-screen 6% cases have `expected=false`
+and must reject; landscape 12% keeps a compact row for non-video creatives.
+Renderability is unspecified for the other cases. Golden tests
+assert explicit expectations independently of the recorded golden output.
+Image and video creatives also have a square identity icon; text-only has neither
+media nor icon. The English copy is synthetic AdMob-style test copy.
+
+`Core/Tests/EditMode/FixedNativeTextMeasure.cs` is the only text measurer used by these tests
+on every selected build target. It uses 0.55 x size per character and 1.3 x size
+per line, wraps greedily at spaces, splits overlong words by character, and
+returns the full line count independently of the whole-line height limit.
+Explicit newlines start new paragraphs. Empty text or nonpositive width/size
+returns zero lines; a positive sub-character width keeps one character per line.
+
+The neighboring package convention is an Odin-gated `RiseOn.Ads.Tests` EditMode
+assembly using NUnit and Newtonsoft JSON. The runtime's existing Odin constraint
+still applies. `Runtime/NativeLayout/AssemblyInfo.cs` grants access to the internal
+engine without editing its source or exposing a public runtime API.
+
+With the Core package in a Unity 6000.3.19f1 sandbox, enable package tests with
+`"testables": ["com.riseon.ads"]` in the sandbox manifest, install
+`com.unity.test-framework` 1.6.0 and `com.unity.nuget.newtonsoft-json` 3.2.2,
+and provide the normal Core dependencies and licensed Odin installation.
+
+Run each selected target (StandaloneWindows64, Android, iOS) with a finite
+external process timeout:
+
+```text
+Unity.exe -batchmode -nographics -projectPath <sandbox> -buildTarget <target> -runTests -testPlatform EditMode -assemblyNames RiseOn.Ads.Tests -testResults <outside-repo>/tests-<target>.xml -logFile <outside-repo>/tests-<target>.log
+```
+
+Do not add `-quit` to the test-runner command. These tests run in the Editor;
+selecting a device target does not run a Java or Objective-C port on a device.
+
+`golden.json` records the unchanged engine's output, including explicit layout
+rejections and any known geometry defects. Golden agreement is reproducibility
+evidence, not a visual acceptance check. Public result fields compare within
+0.01 for doubles and exactly for enums, flags, counts, and reason strings.
+Source SHA-256 is checked separately. Unexpected matrix exceptions fail tests.
+Argument tests check null input/measurer exceptions and reject NaN, both
+infinities and negative dimensions, insets, aspects and ReturnWidth as
+`invalid-input`; zero dimensions also reject. Validation cases start with a
+renderable baseline and require an empty, finite rejection result.
+
+Golden generation is explicit and separate from tests. In the sandbox, set
+`NATIVE_LAYOUT_GOLDEN` to an output file outside the repo, then run:
+
+```text
+Unity.exe -batchmode -nographics -projectPath <sandbox> -executeMethod RiseOn.Ads.Tests.NativeLayoutGoldenTests.GenerateGolden -quit -logFile <outside-repo>/golden.log
+```
+
+Review that output before copying it into this directory. The generator uses the
+actual reference engine and the same fixed measurer as the tests. The default
+destination, when the environment variable is unset, is beside `cases.json`.
+
+From the Ads repository root, render the checked-in inputs and golden with Pillow:
+
+```text
+python tools/native-layout/wireframe.py
+```
+
+The default output is `D:/Temp/native_redesign/v3/wire`: 612 case PNGs at 2x,
+five form contact sheets, and HTML/JSON indexes. Tab overhang gets extra canvas
+above the input frame; the geometry scale remains 2 pixels per dp/pt. Failed
+cases retain the shell geometry and display the engine's reason. The diagram
+labels annotate asset rectangles and kept line counts; they do not simulate a
+platform font. P1 results and precise defects are in
+`D:/Temp/native_redesign/v3/P1.md`; the current refresh is reported in
+`D:/Temp/native_redesign/v3/P2.md`.
