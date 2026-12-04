@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-04
+
 ### Cập nhật triển khai
 
 - Dev đọc hướng dẫn Core qua liên kết GitHub khi mở riêng package từ tarball.

@@ -61,7 +61,7 @@ package:
     }
   ],
   "dependencies": {
-    "com.riseon.ads.max": "1.3.0"
+    "com.riseon.ads.max": "1.3.1"
   }
 }
 ```
