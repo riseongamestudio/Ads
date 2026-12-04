@@ -39,6 +39,7 @@ project trước. Thiếu Odin thì project báo một lỗi từ `RiseOn.Ads.Ad
 OpenUPM với scope `com.google`, `com.cysharp`, vào `Packages/manifest.json`, rồi thêm
 package:
 
+<!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
@@ -58,6 +59,7 @@ package:
   }
 }
 ```
+<!-- /riseon:self-install -->
 
 **Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần OpenUPM như ví
 dụ trên; `com.riseon.utils`, `com.riseon.consent`, `com.riseon.serializables`,
@@ -76,7 +78,7 @@ Dev tích hợp dùng adapter này qua Ads Core: Core chờ consent, chọn medi
 
 ## Hướng dẫn nhanh
 
-Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](../Core/README.md).
+Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md).
 
 ## Định dạng
 
@@ -186,7 +188,7 @@ Google. Mỗi network là một package `com.google.ads.mobile.mediation.*` trê
 |---|---|
 | [Runtime](Runtime) | Dev bảo trì adapter và callback SDK |
 | [Editor](Editor) | Dev cấu hình SDK, network và lỗi trước build |
-| [Core](../Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
+| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
 
 ## Lịch sử thay đổi
 

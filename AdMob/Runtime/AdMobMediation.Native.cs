@@ -73,6 +73,20 @@ namespace RiseOn.Ads.AdMob {
             });
 
             return new NativeFullScreenSlot(this, format, ad);
+
+            /// <summary>How the native pack arranges a full-screen format's card.</summary>
+            static Native.FullScreenLayout NativeLayout(AdFormat format) {
+                switch (format) {
+                    case AdFormat.NativeAppOpen:
+                        return Native.FullScreenLayout.AppOpen;
+
+                    case AdFormat.NativeEndCard:
+                        return Native.FullScreenLayout.EndCard;
+
+                    default:
+                        return Native.FullScreenLayout.Interstitial;
+                }
+            }
         }
 
         /// <summary>A full-screen native placement. Its events and its show work from any thread, and it reloads itself.</summary>
@@ -148,10 +162,10 @@ namespace RiseOn.Ads.AdMob {
             public NativeCollapsibleSlot(AdMobMediation owner, Native.HalfScreenAd ad) {
                 Ad = ad;
 
-                const AdFormat format = AdFormat.NativeCollapsible;
-                ad.OnAdLoaded        += _ => owner.context?.ReportLoaded(format);
-                ad.OnAdLoadFailed    += error => owner.context?.ReportLoadFailed(format, ToCore(error));
-                ad.OnAdPaid          += info => owner.ReportNativePaid(format, info);
+                const AdFormat Format = AdFormat.NativeCollapsible;
+                ad.OnAdLoaded        += _ => owner.context?.ReportLoaded(Format);
+                ad.OnAdLoadFailed    += error => owner.context?.ReportLoadFailed(Format, ToCore(error));
+                ad.OnAdPaid          += info => owner.ReportNativePaid(Format, info);
                 ad.OnAdDisplayed     += () => Volatile.Read(ref listener)?.OnDisplayed();
                 ad.OnAdHidden        += () => Interlocked.Exchange(ref listener, null)?.OnClosed();
                 ad.OnAdDisplayFailed += error => Interlocked.Exchange(ref listener, null)?.OnFailed(ToCore(error));
@@ -197,8 +211,13 @@ namespace RiseOn.Ads.AdMob {
             }
 
             var warmer = NewRectAd(format, unitId, cacheSize);
-            ReportLoads(format, warmer);
+            ReportLoads(this, format, warmer);
             return warmer;
+
+            static void ReportLoads(AdMobMediation context, AdFormat format, Native.BaseAd ad) {
+                ad.OnAdLoaded     += _ => context.context?.ReportLoaded(format);
+                ad.OnAdLoadFailed += error => context.context?.ReportLoadFailed(format, ToCore(error));
+            }
         }
 
         // One cell: an ad of its own, which holds an ad from its format's pool while shown.
@@ -237,11 +256,6 @@ namespace RiseOn.Ads.AdMob {
             });
         }
 
-        private void ReportLoads(AdFormat format, Native.BaseAd ad) {
-            ad.OnAdLoaded     += _ => context?.ReportLoaded(format);
-            ad.OnAdLoadFailed += error => context?.ReportLoadFailed(format, ToCore(error));
-        }
-
         private static void LogDisplayFailed(AdFormat format, Native.AdError error) {
             Debug.LogWarning($"{LogTag}: {format} failed to display ({error})");
         }
@@ -259,20 +273,6 @@ namespace RiseOn.Ads.AdMob {
 
         private void ReportNativePaid(AdFormat format, Native.AdInfo info) {
             context?.ReportPaid(new AdImpression(format, MediationId, info.Source, info.UnitId, info.Value, info.Currency, PlacementOf(format)));
-        }
-
-        /// <summary>How the native pack arranges a full-screen format's card.</summary>
-        private static Native.FullScreenLayout NativeLayout(AdFormat format) {
-            switch (format) {
-                case AdFormat.NativeAppOpen:
-                    return Native.FullScreenLayout.AppOpen;
-
-                case AdFormat.NativeEndCard:
-                    return Native.FullScreenLayout.EndCard;
-
-                default:
-                    return Native.FullScreenLayout.Interstitial;
-            }
         }
 
         /// <summary>The placement name the native pack reports with its impressions.</summary>

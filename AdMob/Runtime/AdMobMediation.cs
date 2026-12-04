@@ -165,17 +165,17 @@ namespace RiseOn.Ads.AdMob {
         /// <summary>Waits 2, 4, 8... up to 32 seconds before a reload, as the SDKs recommend.</summary>
         private void RetryLater(ref int attempt, Action load) {
             attempt = Math.Min(attempt + 1, 5);
-            RetryAsync(1 << attempt, load).Forget();
-        }
+            RetryAsync(this, 1 << attempt, load).Forget();
 
-        private async UniTaskVoid RetryAsync(int seconds, Action load) {
-            var token = lifetime?.Token ?? CancellationToken.None;
-            if (token.IsCancellationRequested) return;
+            static async UniTaskVoid RetryAsync(AdMobMediation context, int seconds, Action load) {
+                var token = context.lifetime?.Token ?? CancellationToken.None;
+                if (token.IsCancellationRequested) return;
 
-            await UniTask.Delay(TimeSpan.FromSeconds(seconds), DelayType.Realtime, PlayerLoopTiming.Update, token).SuppressCancellationThrow();
-            if (token.IsCancellationRequested) return;
+                await UniTask.Delay(TimeSpan.FromSeconds(seconds), DelayType.Realtime, PlayerLoopTiming.Update, token).SuppressCancellationThrow();
+                if (token.IsCancellationRequested) return;
 
-            load();
+                load();
+            }
         }
 
         private static void LogNoUnitId(AdFormat format) {

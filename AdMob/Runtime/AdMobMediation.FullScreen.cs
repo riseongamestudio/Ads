@@ -196,21 +196,21 @@ namespace RiseOn.Ads.AdMob {
 
             protected void HandleClosed() {
                 if (format.IsRewarding() && Application.platform is RuntimePlatform.IPhonePlayer) {
-                    UniTask.Post(() => EndAfterRewardAsync().Forget());
+                    UniTask.Post(() => EndAfterRewardAsync(this).Forget());
                     return;
                 }
 
                 Interlocked.Exchange(ref listener, null)?.OnClosed();
                 UniTask.Post(Replace);
-            }
 
-            // On iOS the plugin raises the reward on Unity's thread, so it may come after the close; one frame lets it
-            // land before the listener hears the show is over.
-            private async UniTaskVoid EndAfterRewardAsync() {
-                await UniTask.NextFrame();
+                // On iOS the plugin raises the reward on Unity's thread, so it may come after the close; one frame lets it
+                // land before the listener hears the show is over.
+                static async UniTaskVoid EndAfterRewardAsync(GmaSlot<TAd> context) {
+                    await UniTask.NextFrame();
 
-                Interlocked.Exchange(ref listener, null)?.OnClosed();
-                Replace();
+                    Interlocked.Exchange(ref context.listener, null)?.OnClosed();
+                    context.Replace();
+                }
             }
 
             protected void HandleShowFailed(GmaError error) {

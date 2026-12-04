@@ -6,6 +6,14 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob` được ghi ở đâ
 
 ## [Unreleased]
 
+### Cập nhật triển khai
+
+- Dev đọc hướng dẫn Core qua liên kết GitHub khi mở riêng package từ tarball.
+
+- Người bảo trì adapter dùng static local cho helper một owner và const PascalCase, giữ thứ tự callback và retry.
+- Người bảo trì nhận source C# canonical trong Git và archive, không phụ thuộc core.autocrlf.
+- Người bảo trì dùng tooling và workflow ghim cùng revision đã duyệt, kiểm năm package trước phát hành; manifest có repository đúng thư mục và README có block cài đặt được đánh dấu.
+
 ### Đổi
 
 - Dev cài AdMob.Native tối thiểu 4.0.0; trang Ads và bước kiểm build native dùng chung checker Standard/Next-Gen trên Android. Dev dùng nút Use Standard để sửa cấu hình.
