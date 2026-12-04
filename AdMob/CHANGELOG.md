@@ -6,6 +6,15 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob` được ghi ở đâ
 
 ## [Unreleased]
 
+### Thêm
+
+- BannerInset của Core nhận slot AdMob anchored adaptive theo safe width, tính từ native view trước LoadAd và đổi về pixel Unity. View dùng cùng AdSize; đổi viewport tạo lại slot, giữ show/hide.
+
+### Nâng cấp
+
+- Dùng cùng Core có ReportBannerHeight/RefreshBanner và adapter trong đợt này; không ghép adapter này với Core 5.x đã phát hành. Game không cần đổi lời gọi show/hide.
+
+
 ## [1.2.3] - 2026-12-05
 
 ### Sửa

@@ -16,15 +16,42 @@ namespace RiseOn.Ads.AdMob {
         private BannerSlot bannerSlot;
         private BannerSlot mRecSlot;
 
-        public void ShowBanner() => bannerSlot?.Show();
-        public void HideBanner() => bannerSlot?.Hide();
+        public void ShowBanner() {
+            bannerShown = true;
+            bannerSlot?.Show();
+        }
+
+        public void HideBanner() {
+            bannerShown = false;
+            bannerSlot?.Hide();
+        }
         public void ShowMRec()   => mRecSlot?.Show();
         public void HideMRec()   => mRecSlot?.Hide();
 
+        public void RefreshBanner() {
+            bannerSlot?.Dispose();
+            bannerSlot = null;
+            context.ReportBannerHeight(null);
+            if (!IsInitialized || banner.IsEmpty) return;
+
+            StartBanner();
+            if (bannerShown) bannerSlot?.Show();
+        }
+
+        private bool bannerShown;
+
         private void StartBanner() {
+            if (banner.IsEmpty) {
+                LogNoUnitId(AdFormat.Banner);
+                context.ReportBannerHeight(null);
+                return;
+            }
+
             var settings = context.Formats.Banner;
-            var size     = settings.Adaptive ? AdSize.GetCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(AdSize.FullWidth) : AdSize.Banner;
-            bannerSlot = StartBannerSlot(AdFormat.Banner, banner, size, ToGma(settings.Position));
+            var scale = BannerViewport.PixelsPerUnit;
+            var size = settings.Adaptive ? AdSize.GetCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(BannerViewport.SafeWidth(scale)) : AdSize.Banner;
+            bannerSlot = new BannerSlot(this, AdFormat.Banner, banner.Value, size, ToGma(settings.Position));
+            bannerSlot.Load();
         }
 
         private void StartMRec() {
@@ -98,6 +125,25 @@ namespace RiseOn.Ads.AdMob {
 
                 Destroy();
                 view = new BannerView(unitId, size, position);
+                if (format is AdFormat.Banner) {
+                    try {
+                        // The native slot exists before LoadAd. C# adaptive AdSize.Height is zero in GMA 11.5.0.
+                        var heightPx = view.GetHeightInPixels();
+                        if (heightPx <= 0) throw new InvalidOperationException("AdMob: the native banner slot has no size");
+
+                        var scale = BannerViewport.PixelsPerUnit;
+                        var density = BannerViewport.NativePixelsPerUnit();
+                        if (density <= 0) throw new InvalidOperationException("AdMob: the native display has no scale");
+
+                        var height = heightPx / density;
+                        // GMA's position presets already anchor inside the native safe area on Android and iOS.
+                        owner.context.ReportBannerHeight(height * scale);
+                    } catch {
+                        owner.context.ReportBannerHeight(null);
+                        Destroy();
+                        throw;
+                    }
+                }
 
                 var loading = view;
                 loading.OnBannerAdLoaded     += () => UniTask.Post(() => HandleLoaded(loading));
