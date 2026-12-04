@@ -6,6 +6,15 @@ Mọi thay đổi đáng kể của `com.riseon.ads.levelplay` được ghi ở 
 
 ## [Unreleased]
 
+### Thêm
+
+- BannerInset của Core nhận CreateAdaptiveAdSize theo safe width, cùng size truyền SetSize trước LoadAd, đổi dp/point sang pixel Unity. Banner bật respect safe area trên Android; đổi viewport giữ show/hide.
+
+### Nâng cấp
+
+- Dùng cùng Core có ReportBannerHeight/RefreshBanner và adapter trong đợt này; không ghép adapter này với Core 5.x đã phát hành. Game không cần đổi lời gọi show/hide.
+
+
 ## [1.2.2] - 2026-12-05
 
 ### Sửa

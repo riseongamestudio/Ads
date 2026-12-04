@@ -16,6 +16,7 @@ Package `com.riseon.ads.levelplay`, namespace `RiseOn.Ads.LevelPlay`, mediation 
 - [Setting của SDK](#setting-của-sdk)
 - [Network](#network)
 - [Thành phần](#thành-phần)
+- [Chừa chỗ cho banner](#chừa-chỗ-cho-banner)
 - [Lịch sử thay đổi](#lịch-sử-thay-đổi)
 - [Giấy phép](#giấy-phép)
 
@@ -149,6 +150,15 @@ adapter của nó.
 | [Runtime](Runtime) | Dev bảo trì adapter và callback SDK |
 | [Editor](Editor) | Dev cấu hình SDK, network và lỗi trước build |
 | [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
+
+## Chừa chỗ cho banner
+
+Dev UI gắn `RiseOn.Ads.BannerInset` của Core lên container nội dung stretch;
+để nền ngoài container, SafeArea (nếu có) ở cha. Adapter báo slot SDK trước load
+bằng pixel Unity, không cộng safe margin; ẩn banner hoặc no-fill không đổi size.
+Dev cấu hình Adaptive và Position trong Formats của Ads; đổi viewport/safe area
+sẽ tạo lại banner mà giữ ý định show/hide. Tester dùng Editor thấy số mô phỏng
+chung với placeholder; kiểm size/density/safe area thật trên Android/iOS.
 
 ## Lịch sử thay đổi
 

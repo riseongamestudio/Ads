@@ -133,8 +133,7 @@ namespace RiseOn.Ads.LevelPlay {
                     case AdFormat.Banner:
                         if (!HasUnitId(format, context.banner)) return;
 
-                        var bannerSettings = context.context.Formats.Banner;
-                        context.bannerAd = context.CreateBanner(format, context.banner.Value, bannerSettings.Adaptive ? LevelPlayAdSize.CreateAdaptiveAdSize() : LevelPlayAdSize.BANNER, bannerSettings.Position);
+                        context.RefreshBanner();
                         break;
 
                     case AdFormat.MRec:
@@ -218,8 +217,33 @@ namespace RiseOn.Ads.LevelPlay {
 
         // ---- Banner, MRec
 
-        public void ShowBanner() => bannerAd?.ShowAd();
-        public void HideBanner() => bannerAd?.HideAd();
+        private bool bannerShown;
+
+        public void RefreshBanner() {
+            bannerAd?.DestroyAd();
+            bannerAd = null;
+            context.ReportBannerHeight(null);
+            if (!IsInitialized || banner.IsEmpty) return;
+
+            var settings = context.Formats.Banner;
+            var scale = BannerViewport.PixelsPerUnit;
+            var size = settings.Adaptive ? LevelPlayAdSize.CreateAdaptiveAdSize(BannerViewport.SafeWidth(scale)) : LevelPlayAdSize.BANNER;
+            if (size == null || size.Height <= 0) throw new InvalidOperationException("LevelPlay: the native banner slot has no height");
+
+            context.ReportBannerHeight(BannerViewport.HeightInPixels(size.Height));
+            bannerAd = CreateBanner(AdFormat.Banner, banner.Value, size, settings.Position);
+            if (bannerShown) bannerAd.ShowAd();
+        }
+
+        public void ShowBanner() {
+            bannerShown = true;
+            bannerAd?.ShowAd();
+        }
+
+        public void HideBanner() {
+            bannerShown = false;
+            bannerAd?.HideAd();
+        }
         public void ShowMRec()   => mRecAd?.ShowAd();
         public void HideMRec()   => mRecAd?.HideAd();
 
@@ -228,6 +252,7 @@ namespace RiseOn.Ads.LevelPlay {
             config.SetSize(size);
             config.SetPosition(ToLevelPlay(position));
             config.SetDisplayOnLoad(false);
+            if (format is AdFormat.Banner) config.SetRespectSafeArea(true);
 
             // A banner refreshes and retries by itself.
             var ad = new LevelPlayBannerAd(unitId, config.Build());
