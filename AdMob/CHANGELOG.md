@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob` được ghi ở đâ
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-05
+
+### Sửa
+
+- Người bảo trì adapter đọc comment preview native dùng chung sorting order với placeholder và màn che Core, khớp mapping ba field hiện tại.
+
 ## [1.2.2] - 2026-12-04
 
 ### Cập nhật triển khai

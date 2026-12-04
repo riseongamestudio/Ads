@@ -66,7 +66,7 @@ namespace RiseOn.Ads.AdMob {
                     // The ad's Activity takes the focus, which pauses Unity.
                     break;
                 default:
-                    // The Editor shows the pack's own placeholders, and the native previews between its layers.
+                    // Native previews share the configured sorting order with the Core placeholders and covers.
                     Native.NativeAdEditorLayers.RectAd     = AdsEditorLayers.NativeRect;
                     Native.NativeAdEditorLayers.HalfScreen = AdsEditorLayers.HalfScreenAd;
                     Native.NativeAdEditorLayers.FullScreen = AdsEditorLayers.FullScreenAd;
