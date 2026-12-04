@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+## [4.0.3] - 2026-12-05
+
+### Phát hành
+
+- Người bảo trì dùng tooling và workflow ghim cùng revision b403a171, áp dụng ignore chuẩn cho meta của công cụ; dev tiếp tục dùng API và hành vi preview của 4.0.2.
+
 ## [4.0.2] - 2026-12-05
 
 ### Sửa

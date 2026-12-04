@@ -3,3 +3,9 @@
 .riseon-state/
 tools/SourcePolicy/bin/
 tools/SourcePolicy/obj/
+__pycache__/
+/tools.meta
+/tools/**/*.meta
+/riseon-pack.json.meta
+/riseon-tooling.json.meta
+/CONTRIBUTING.md.meta
