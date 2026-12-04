@@ -404,37 +404,12 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         }
     }
 
-    // The creative stays bright above a short ramp into the reading block.
+    // One uniform veil covers the entire scrim panel.
     internal sealed class EditorProtectionGraphic : MaskableGraphic {
-        private float blockHeight;
-        internal float BlockHeight {
-            set { blockHeight = value; SetVerticesDirty(); }
-        }
-
         protected override void OnPopulateMesh(VertexHelper mesh) {
             mesh.Clear();
-            var rect = GetPixelAdjustedRect();
-            var solidTop = Mathf.Min(rect.yMax, rect.yMin + blockHeight);
-            var rampTop = Mathf.Min(rect.yMax, solidTop + 48f);
-            Band(mesh, rect, rect.yMin, solidTop, .75f, .75f);
-            for (var step = 0; step < 16; ++step) {
-                var from = step / 16f;
-                var to = (step + 1) / 16f;
-                Band(mesh, rect, Mathf.Lerp(solidTop, rampTop, from), Mathf.Lerp(solidTop, rampTop, to), .75f * (1f - from), .75f * (1f - to));
-            }
-
-            static void Band(VertexHelper mesh, Rect rect, float bottom, float top, float a, float b) {
-                var start = mesh.currentVertCount;
-                mesh.AddVert(new Vector3(rect.xMin, bottom), Ink(a), Vector2.zero);
-                mesh.AddVert(new Vector3(rect.xMin, top), Ink(b), Vector2.zero);
-                mesh.AddVert(new Vector3(rect.xMax, top), Ink(b), Vector2.zero);
-                mesh.AddVert(new Vector3(rect.xMax, bottom), Ink(a), Vector2.zero);
-                mesh.AddTriangle(start, start + 1, start + 2);
-                mesh.AddTriangle(start + 2, start + 3, start);
-
-                static Color Ink(float alpha) => new(0f, 0f, 0f, QualitySettings.activeColorSpace is ColorSpace.Linear
-                        ? 1f - Mathf.Pow(1f - alpha, 2.2f) : alpha);
-            }
+            var alpha = QualitySettings.activeColorSpace is ColorSpace.Linear ? 1f - Mathf.Pow(.25f, 2.2f) : .75f;
+            EditorGraphicUtility.AddSolidQuad(mesh, GetPixelAdjustedRect(), new Color(0f, 0f, 0f, alpha));
         }
     }
 

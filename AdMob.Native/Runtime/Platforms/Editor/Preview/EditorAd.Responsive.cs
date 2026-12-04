@@ -78,22 +78,66 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             ShapeBadge();
         }
 
+        private float controlStrip;
+        private bool reservingControls;
+
+        private bool VisibleControlOnLeft() => closeButton != null && closeButton.gameObject.activeSelf && closeControlOnLeft
+                || countdownControl != null && countdownControl.activeSelf && countdownControlOnLeft;
+        private bool VisibleControlOnRight() => closeButton != null && closeButton.gameObject.activeSelf && !closeControlOnLeft
+                || countdownControl != null && countdownControl.activeSelf && !countdownControlOnLeft;
+
+        private Rect SafeContentPanel() {
+            var safe = SafePanel();
+            safe.yMin += controlStrip;
+            return safe;
+        }
+
         private void AnchorPanelControls() {
             Canvas.ForceUpdateCanvases();
+            var safe = SafePanel();
+            var row = config.Mode is EditorAdMode.Collapsible && content.rect.height < 120f && !mediaSlot.gameObject.activeSelf;
             foreach (var (control, left) in new[] { (closeButton != null ? closeButton.gameObject : null, closeControlOnLeft), (countdownControl, countdownControlOnLeft) }) {
-                if (control == null) continue;
+                if (control == null || !control.activeSelf) continue;
+                var x = left ? safe.x + 8f : safe.xMax - 8f - ControlSizeDp;
+                var y = row && controlStrip <= 0f ? safe.y + (safe.height - ControlSizeDp) / 2f : safe.y + 6f;
+                // A mark at this same height keeps its four-point clearance.
                 var mark = left ? attributionRect : adChoicesRect;
-                var corners = new Vector3[4];
-                mark.GetWorldCorners(corners);
-                var outer = panel.InverseTransformPoint(left ? corners[2] : corners[1]);
-                var safe = SafePanel();
-                var row = config.Mode is EditorAdMode.Collapsible && content.rect.height < 120f && !mediaSlot.gameObject.activeSelf;
-                var x = row && left ? safe.x + 8f : outer.x - panel.rect.xMin + (left ? 4f : -4f - ControlSizeDp);
+                var point = panel.InverseTransformPoint(mark.TransformPoint(mark.rect.center));
+                var markY = panel.rect.yMax - point.y;
+                if (Mathf.Abs(markY - (y + ControlSizeDp / 2f)) < (ControlSizeDp + mark.rect.height) / 2f + 4f) {
+                    var corners = new Vector3[4];
+                    mark.GetWorldCorners(corners);
+                    var edge = panel.InverseTransformPoint(left ? corners[2] : corners[1]);
+                    x = edge.x - panel.rect.xMin + (left ? 4f : -4f - ControlSizeDp);
+                }
                 x = Mathf.Clamp(x, safe.x, safe.xMax - ControlSizeDp);
-                var y = row ? safe.y + (safe.height - ControlSizeDp) / 2f : Mathf.Clamp(panel.rect.yMax - outer.y, safe.y, safe.yMax - ControlSizeDp);
-                // Step beside the drawn chip, even if the disc is above it.
                 SetTopLeftRect(control.GetComponent<RectTransform>(), new(x, -y), new(ControlSizeDp, ControlSizeDp));
                 control.transform.SetAsLastSibling();
+            }
+        }
+
+        // Refit once with a strip if the natural top position has no clear blur.
+        private void ReserveControls() {
+            if (reservingControls || config.Mode is EditorAdMode.RectAd || HasAppBar(config) && cardLayout) return;
+            foreach (var control in new[] { closeButton, countdownControl != null ? countdownControl.GetComponent<RectTransform>() : null }) {
+                if (control == null || !control.gameObject.activeSelf) continue;
+                var bounds = ScreenRect(control);
+                var obstructed = false;
+                foreach (var action in actions) {
+                    if (action.rect == closeButton || !action.rect.gameObject.activeInHierarchy) continue;
+                    if (bounds.Overlaps(ScreenRect(action.rect))) obstructed = true;
+                }
+                foreach (var text in panel.GetComponentsInChildren<Text>()) {
+                    if (string.IsNullOrEmpty(text.text) || text.transform.IsChildOf(control)
+                            || countdownControl != null && text.transform.IsChildOf(countdownControl.transform)) continue;
+                    if (bounds.Overlaps(ScreenRect(text.rectTransform))) obstructed = true;
+                }
+                if (!obstructed) continue;
+                controlStrip = HalfControlStripDp;
+                reservingControls = true;
+                RefreshResponsiveLayout(true);
+                reservingControls = false;
+                return;
             }
         }
 

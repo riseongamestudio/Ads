@@ -89,7 +89,7 @@ final class RectAdViewFactory {
     private static final int MEDIA_LEFT_TEXT_WIDTH_ROOMY_DP = 120;
     // The floor for the icon standing in for the picture: a list's avatar.
     // Anything under it reads as decoration, not as the picture's stand-in.
-    private static final int ICON_MEDIA_FLOOR_DP = 48;
+    private static final int ICON_MEDIA_FLOOR_DP = 120;
     // Lines enough for any body: AdMob caps it at 90 characters.
     private static final int WHOLE_BODY_MAX_LINES = 8;
     // The smallest each text is ever set at, whatever the scale: Material's
@@ -348,9 +348,10 @@ final class RectAdViewFactory {
             views.rating.setTextSize(OptionalSp(plan));
         }
         if (views.scrim instanceof LinearLayout) {
-            ScrimContent.Arrange((LinearLayout) views.scrim, views.headline, views.advertiser,
-                    views.rating, views.body, views.icon, views.callToAction, plan.width,
-                    plan.height - BadgeHeightPx(plan) - BadgeEdgeInsetPx());
+            views.attributionRow = ScrimContent.Arrange((LinearLayout) views.scrim,
+                    views.headline, views.advertiser, views.rating, views.body, views.icon,
+                    views.callToAction, plan.width,
+                    plan.height - BadgeHeightPx(plan) - BadgeEdgeInsetPx(), views.attribution, plan.height);
         }
         AllocateListing(views, plan);
         // Back to the label its own height gives: an earlier layout of the
@@ -402,7 +403,7 @@ final class RectAdViewFactory {
                           , ViewGroup.LayoutParams.MATCH_PARENT);
             InsetSdkOverlay(nativeAdView, contentParams);
             nativeAdView.addView(content, contentParams);
-            if (views.media != null) {
+            if (views.media != null && views.scrim == null) {
                 FollowMediaWithSdkMark(nativeAdView, content, views, mainImage, plan.renderVideo, cornerInsetPx);
             }
 
@@ -743,9 +744,9 @@ final class RectAdViewFactory {
     }
 
     // The least the media slot may measure on either side: a picture the
-    // policy's floor, the icon standing in for one a list's avatar - and
-    // nothing as the scrim's background, where the text in front carries
-    // the ad and the icon its own cell.
+    // Actual media and a stand-in slot share the 120dp layout floor.
+    // Smaller surfaces use an identity icon in their ordinary text layout;
+    // the icon is never promoted to a tiny media slot or scrim background.
     int MediaFloorPx(boolean iconMedia, int template) {
         if (!iconMedia) return MediaPolicyFloorPx();
         return template == RectAdLayoutEngine.TEMPLATE_MEDIA_BACKGROUND
@@ -927,9 +928,10 @@ final class RectAdViewFactory {
             AddBodyAndOptional(scrim, views, plan);
             AddCallToAction(scrim, views, plan, gap, true);
             views.scrim = scrim;
-            ScrimContent.Arrange(scrim, views.headline, views.advertiser, views.rating,
-                    views.body, views.icon, views.callToAction, plan.width,
-                    plan.height - BadgeHeightPx(plan) - BadgeEdgeInsetPx());
+            views.attributionRow = ScrimContent.Arrange(scrim, views.headline,
+                    views.advertiser, views.rating, views.body, views.icon,
+                    views.callToAction, plan.width,
+                    plan.height - BadgeHeightPx(plan) - BadgeEdgeInsetPx(), views.attribution, plan.height);
             ProtectionScrim.Attach(veil, scrim);
             outer.setGravity(Gravity.BOTTOM | Gravity.LEFT);
             outer.addView(scrim, new LinearLayout.LayoutParams(-1, -2));
@@ -1732,6 +1734,7 @@ final class RectAdViewFactory {
                   , BodySp(plan)
                   , false
                   , NO_POLICY_TEXT_LIMIT_UNITS);
+            NativeLayoutRules.WatchBody(views.body);
             ApplyTextMode(
                     plan.marqueeBody
                   , views.body

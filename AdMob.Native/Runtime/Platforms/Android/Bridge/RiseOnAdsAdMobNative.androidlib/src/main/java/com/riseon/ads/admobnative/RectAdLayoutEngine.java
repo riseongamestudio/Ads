@@ -288,7 +288,10 @@ final class RectAdLayoutEngine {
                       , desiredHeight
                       , screenWidth
                       , screenHeight);
-            } else if (variants.isEmpty()) {
+            }
+            if (variants.isEmpty()) {
+                // No compliant media/stand-in slot: retain a supplied icon
+                // in the centered identity/listing composition instead.
                 for (int tier = TIER_COMPACT; tier <= TIER_ROOMY; ++tier) {
                     for (int mask = 0; mask < OPTIONAL_ICON; ++mask) {
                         UpdateVariantBest(variants, EvaluatePlan(TEMPLATE_MEDIA_TOP, tier,
@@ -296,7 +299,7 @@ final class RectAdLayoutEngine {
                                 (mask & OPTIONAL_BODY) != 0,
                                 (mask & OPTIONAL_ADVERTISER) != 0,
                                 (mask & OPTIONAL_RATING) != 0,
-                                false, false, desiredWidth, desiredWidth, desiredHeight,
+                                viewFactory.HasRenderableIcon(), false, desiredWidth, desiredWidth, desiredHeight,
                                 screenWidth, screenHeight));
                     }
                 }

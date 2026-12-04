@@ -65,8 +65,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private const int ControlSizeDp         = 30;
         // Shared 18dp marks; only a smaller cell can shrink them.
         private const int AdChoicesSizeDp                = 18;
-        // A control's disc is 30dp; a press counts this far around it.
-        private const int ControlTouchSlopDp = 9;
         // The stacked half panel's text and button, in from the screen's
         // edges; the picture runs edge to edge. STACKED_TEXT_INSET_DP.
         private const int StackedTextInsetDp = 16;
@@ -169,40 +167,14 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         // Over a picture's veil, whatever the theme.
         private static readonly Color secondaryTextColor =
                 new(1f, 1f, 1f, 0.8f);
-        // The close and the timer are tonal discs, as the device draws them:
-        // a faint tint of what is behind them (#14000000, or #24FFFFFF over
-        // what is dark) and a glyph in the theme's secondary ink. Over the
-        // panel the tint is blended here, opaque, so a linear project shows
-        // the device's color; over the dimmed game around the app open ad's
-        // card only a translucent white can follow what shows through.
-        // Over the creative's blurred copy, which takes any color the creative
-        // has: the device's dark translucent disc (#66000000) and white glyph.
-        private Color DiscColor => EndCardBackdrop || HalfBackdrop
-                ? Shade(.4f)
-                : DimmedBackdrop
-                ? new(1f, 1f, 1f, QualitySettings.activeColorSpace is ColorSpace.Linear
-                        ? Mathf.Pow(.14f, 2.2f)
-                        : .14f)
-                : Color.Lerp(
-                    Theme.Surface
-                  , DarkSurface ? Color.white : Color.black
-                  , DarkSurface ? .14f : .078f);
-        private Color GlyphColor => EndCardBackdrop || HalfBackdrop
-                ? Color.white
-                : DimmedBackdrop || DarkSurface
-                ? new(.89f, .89f, .89f, 1f)
-                : new(.267f, .278f, .275f, 1f);
-        private bool DimmedBackdrop => cardLayout && !Bleeds(config);
-        // The end card's controls stand on its copy of the creative in
-        // portrait; in landscape they stand on the listing.
-        private bool EndCardBackdrop =>
-                cardLayout && config.Layout is FullScreenLayout.EndCard && !cardLandscape
-                && (previewPicture || previewIcon);
-        // The half panel's controls stand on its copy of the creative.
-        private bool HalfBackdrop =>
-                config.Mode is EditorAdMode.Collapsible
-                && creativeBackdrop != null
-                && creativeBackdrop.gameObject.activeSelf;
+        private Color DiscColor => ControlColors(DarkTheme).Disc;
+        private Color GlyphColor => ControlColors(DarkTheme).Glyph;
+
+        private static (Color Disc, Color Glyph) ControlColors(bool dark) {
+            var surface = dark ? darkPalette.Surface : lightPalette.Surface;
+            return (Color.Lerp(surface, dark ? Color.white : Color.black, dark ? .14f : .078f),
+                    dark ? new(.89f, .89f, .89f, 1f) : new(.267f, .278f, .275f, 1f));
+        }
         // A gray pill with white text, solid: Google's gray 700, as the
         // device draws it.
         private static readonly Color attributionColor =
@@ -226,7 +198,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private static bool DarkTheme => UnityEditor.EditorGUIUtility.isProSkin;
         private static Palette Theme => DarkTheme ? darkPalette : lightPalette;
         // What the controls stand on: dark when the palette's surface is.
-        private static bool DarkSurface => Theme.Surface.grayscale < .5f;
 
         private enum Slide {
             None
@@ -284,7 +255,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private Text callToActionText;
         private LayoutElement callToActionLayoutElement;
         private Text attributionText;
-        private Button closeButton;
+        private RectTransform closeButton;
         private GameObject countdownControl;
         private Text countdownText;
         private bool closeControlOnLeft;
@@ -318,7 +289,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
               , typeof(RectTransform)
               , typeof(Canvas)
               , typeof(CanvasScaler)
-              , typeof(GraphicRaycaster)
               , typeof(CanvasGroup)
               , typeof(EditorAd));
             var preview = previewObject.GetComponent<EditorAd>();
@@ -395,6 +365,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             StyleControls();
             Canvas.ForceUpdateCanvases();
             RefreshResponsiveLayout(true);
+            CreateInput();
 
             // The preview never touches the time scale, so it can never
             // restart a game that something else is holding stopped.
@@ -418,8 +389,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 PanelObjectName
               , typeof(RectTransform)
               , typeof(CanvasRenderer)
-              , typeof(EditorRoundedStencilImage)
-              , typeof(Button));
+              , typeof(EditorRoundedStencilImage));
             panelObject.transform.SetParent(transform, false);
 
             var panel = panelObject.GetComponent<RectTransform>();
@@ -430,20 +400,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
 
             panelGraphic = panelObject.GetComponent<Image>();
             panelGraphic.color = PanelColor(config);
-            var backgroundIsClickable =
-                    config.Mode is not EditorAdMode.RectAd;
-            panelGraphic.raycastTarget = backgroundIsClickable;
-
-            var panelButton = panelObject.GetComponent<Button>();
-            panelButton.targetGraphic = panelGraphic;
-            panelButton.transition = Selectable.Transition.None;
-            panelButton.interactable = backgroundIsClickable;
-            if (backgroundIsClickable) {
-                panelButton.onClick.AddListener(
-                    () => TryOpenUrl(
-                        TestAdClickUrl
-                      , ClickLogText));
-            }
+            panelGraphic.raycastTarget = false;
             if (config.Mode is EditorAdMode.RectAd
                     && config.RoundCornerPx > 0) {
                 ApplyRoundedCorners(panelObject, panel, config);
@@ -786,7 +743,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 IconObjectName
               , typeof(RectTransform)
               , typeof(Image)
-              , typeof(Button)
               , typeof(LayoutElement));
             iconObject.transform.SetParent(parent, false);
 
@@ -801,9 +757,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             layout.preferredWidth = sizeDp;
             layout.preferredHeight = sizeDp;
 
-            var button = iconObject.GetComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(
+            AddAction(iconObject.GetComponent<RectTransform>(),
                 () => TryOpenUrl(
                     TestAdClickUrl
                   , ClickLogText));
@@ -903,11 +857,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     : null;
         }
 
-        private static float CreativeIconLimit() {
-            var icon = AdvertiserIcon();
-            return icon != null ? 2f * Mathf.Min(icon.width, icon.height) / ResolveUIScale() : EndCardIconDp;
-        }
-
         private LayoutElement CreateMedia(
             Transform parent
           , string text
@@ -918,7 +867,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
               , typeof(RectTransform)
               , typeof(CanvasRenderer)
               , typeof(EditorMediaGraphic)
-              , typeof(Button)
               , typeof(LayoutElement));
             mediaObject.transform.SetParent(parent, false);
 
@@ -926,9 +874,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     mediaObject.GetComponent<EditorMediaGraphic>();
             graphic.raycastTarget = true;
 
-            var button = mediaObject.GetComponent<Button>();
-            button.targetGraphic = graphic;
-            button.onClick.AddListener(
+            AddAction(mediaObject.GetComponent<RectTransform>(),
                 () => TryOpenUrl(
                     TestAdClickUrl
                   , ClickLogText));
@@ -964,7 +910,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 callToActionSource
               , typeof(RectTransform)
               , typeof(Image)
-              , typeof(Button)
               , typeof(LayoutElement));
             buttonObject.transform.SetParent(parent, false);
 
@@ -972,9 +917,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             image.color = Theme.Primary;
             Round(image, heightDp / 2f);
 
-            var button = buttonObject.GetComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(
+            AddAction(buttonObject.GetComponent<RectTransform>(),
                 () => TryOpenUrl(
                     TestAdClickUrl
                   , $"{ClickLogText}. Ad unit ID: {adUnitId}"));
@@ -1079,8 +1022,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 AdChoicesText
               , typeof(RectTransform)
               , typeof(CanvasRenderer)
-              , typeof(EditorAdChoicesGraphic)
-              , typeof(Button));
+              , typeof(EditorAdChoicesGraphic));
             adChoicesObject.transform.SetParent(panel, false);
             var adChoicesRect =
                     adChoicesObject.GetComponent<RectTransform>();
@@ -1089,9 +1031,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     adChoicesObject
                             .GetComponent<EditorAdChoicesGraphic>();
             graphic.raycastTarget = true;
-            var button = adChoicesObject.GetComponent<Button>();
-            button.targetGraphic = graphic;
-            button.onClick.AddListener(
+            AddAction(adChoicesObject.GetComponent<RectTransform>(),
                 () => TryOpenUrl(
                     AdChoicesUrl
                   , AdChoicesClickLogText));
@@ -1125,7 +1065,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             // timeout.
             // A redirect close never slides: on a device the redirect is
             // already taking the screen.
-            closeButton.onClick.AddListener(() => {
+            AddAction(closeButton, () => {
                 if (config.Close.RedirectOnClose) {
                     TryOpenUrl(TestAdClickUrl, ClickLogText);
                     Finish(true);
@@ -1225,7 +1165,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         // The close mark drawn, not typed - U+2715 has no single font behind
         // it across OEMs, so the device strokes it and the preview rasterizes
         // the same strokes.
-        private static void DrawCloseGlyph(Button closeButton) {
+        private static void DrawCloseGlyph(RectTransform closeButton) {
             var label = closeButton.GetComponentInChildren<Text>();
             if (label != null) label.text = string.Empty;
 
@@ -1243,7 +1183,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             image.raycastTarget  = false;
         }
 
-        private static Button CreateControlButton(
+        private static RectTransform CreateControlButton(
             RectTransform panel
           , string objectName
           , string text
@@ -1252,21 +1192,15 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             var buttonObject = new GameObject(
                 objectName
               , typeof(RectTransform)
-              , typeof(Image)
-              , typeof(Button));
+              , typeof(Image));
             buttonObject.transform.SetParent(panel, false);
 
             var rect = buttonObject.GetComponent<RectTransform>();
             SetControlRect(rect, onLeft);
 
-            // Its colors follow the backdrop: StyleControls.
+            // StyleControls applies the shared theme palette.
             var image = buttonObject.GetComponent<Image>();
             Round(image, ControlSizeDp / 2f);
-            // A press just around the disc is the control's, a 48dp target.
-            image.raycastPadding = -ControlTouchSlopDp * Vector4.one;
-
-            var button = buttonObject.GetComponent<Button>();
-            button.targetGraphic = image;
 
             var label = CreateOverlayText(
                 buttonObject.transform
@@ -1277,7 +1211,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             Stretch(label.rectTransform);
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
             label.verticalOverflow = VerticalWrapMode.Overflow;
-            return button;
+            return rect;
         }
 
         private static GameObject CreateControlText(
@@ -1573,6 +1507,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             // After the refresh, which puts the panel back at rest whenever
             // the screen changes under a slide.
             ApplySlideOffset();
+            SyncInput();
         }
 
         private void RefreshResponsiveLayout(bool force) {
@@ -1593,12 +1528,14 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 return;
             }
 
+            if (!reservingControls) controlStrip = 0f;
             RestoreListingSources(this);
             canvasScaler.scaleFactor = uiScale;
             ApplyPanelRect(panel, config, uiScale);
             Canvas.ForceUpdateCanvases();
             if (cardLayout) {
                 RefreshCard(uiScale);
+                ReserveControls();
                 FitFinalListingText(this);
                 lastScreenWidth = Screen.width;
                 lastScreenHeight = Screen.height;
@@ -1607,6 +1544,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 return;
             }
             RefreshPanelLayout(this);
+            ReserveControls();
             FitFinalListingText(this);
             ApplyRoundedEdge(this);
             StyleControls();
@@ -1695,7 +1633,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
 
             static void RefreshPanelLayout(EditorAd context) {
                 context.PrepareHalfAssets();
-                var safe = context.SafePanel();
+                var safe = context.SafeContentPanel();
                 SetTopLeftRect(context.content, new(safe.x, -safe.y), safe.size);
                 var width = safe.width;
                 var height = safe.height;
@@ -1781,7 +1719,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                         slotWidth = Mathf.Min(width, slotHeight * aspect);
                         slotHeight = Mathf.Min(slotHeight, width / aspect);
                         slotX = (width - slotWidth) / 2f;
-                        // Controls remain beside the marks; there is no empty strip.
+                        // The final control pass reserves a strip only when blur has no room.
                         block = Listing(context, details, width, height - slotHeight - 8f, false, cell ? 0 : 2);
                         var listingTop = slotY + slotHeight + 8f;
                         listingTop += Mathf.Max(0f, height - listingTop - block) / 2f;
@@ -1795,7 +1733,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 }
                 SetTopLeftRect(context.mediaSlot, new(slotX, -slotY), new(slotWidth, slotHeight));
                 var sharpHeight = Mathf.Min(slotHeight, slotWidth / aspect);
-                if (!context.previewPicture) sharpHeight = Mathf.Min(sharpHeight, CreativeIconLimit());
                 var sharpWidth = sharpHeight * aspect;
                 if (scrim) { sharpWidth = slotWidth; sharpHeight = slotHeight; }
                 SetTopLeftRect(picture, new((slotWidth - sharpWidth) / 2f, -(slotHeight - sharpHeight) / 2f), new(sharpWidth, sharpHeight));
@@ -1811,7 +1748,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     Stretch(veil);
                     veil.offsetMin = new(-safe.x, -(context.panel.rect.height - safe.yMax));
                     veil.offsetMax = new(context.panel.rect.width - safe.xMax, safe.y);
-                    context.halfScrim.BlockHeight = details.rect.height + context.panel.rect.height - safe.yMax;
                 }
                 context.creativeBackdrop.gameObject.SetActive(true);
                 context.creativeBackdropWhole = side || scrim;
@@ -2051,8 +1987,9 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     // Rect cells reserve the visible corner mark, without a close-control column.
                     if (identityOnly) right = Mathf.Min(right, width - AdChoicesSizeDp - 4f);
                     else {
-                        if (right > width - AdChoicesSizeDp - 4f - ControlSizeDp) right = width - AdChoicesSizeDp - 8f - ControlSizeDp;
-                        if (context.closeControlOnLeft || context.countdownControlOnLeft) left = Mathf.Max(left, 8f + ControlSizeDp + 8f);
+                        right = Mathf.Min(right, width - AdChoicesSizeDp - 4f);
+                        if (context.VisibleControlOnLeft()) left = Mathf.Max(left, 8f + ControlSizeDp + 8f);
+                        if (context.VisibleControlOnRight()) right = Mathf.Min(right, width - AdChoicesSizeDp - 8f - ControlSizeDp);
                     }
                     context.iconLayoutElement.gameObject.SetActive(context.previewIcon);
                     if (context.previewIcon) {
@@ -2278,14 +2215,12 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             var aspect = previewPicture ? CardMediaAspect : 1f;
             var room = height - detailHeight - HalfMediaLowerSeamDp;
             var pictureHeight = Mathf.Min(room, width / aspect);
-            if (!previewPicture) pictureHeight = Mathf.Min(pictureHeight, CreativeIconLimit());
             var pictureWidth = pictureHeight * aspect;
             var top = 0f;
             // Test the fitted creative before taking a strip across the panel.
             if (HalfControlsIntersect(this, (width - pictureWidth) / 2f, pictureWidth)) {
                 top = HalfControlStripDp;
                 pictureHeight = Mathf.Min(room - top, width / aspect);
-                if (!previewPicture) pictureHeight = Mathf.Min(pictureHeight, CreativeIconLimit());
                 pictureWidth = pictureHeight * aspect;
             }
             var scrim = picture != null && (rectProtection || previewPicture && pictureHeight < MediaMinSizeDp);
@@ -2295,7 +2230,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 if (picture != null) {
                     var inset = rectProtection ? rectAdCornerInset : 0f;
                     pictureHeight = height - 2f * inset;
-                    if (!previewPicture) pictureHeight = Mathf.Min(pictureHeight, CreativeIconLimit());
                     pictureWidth = Mathf.Min(width - 2f * inset, pictureHeight * aspect);
                     SetTopLeftRect(picture, new((width - pictureWidth) / 2f, -inset), new(pictureWidth, pictureHeight));
                     if (previewPicture) QuietScrimLabel(height, details.rect.height);
@@ -2504,7 +2438,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 var ctaY = wide ? (identityHeight - ctaHeight) / 2f : blockHeight - pad - ctaHeight;
                 SetTopLeftRect(context.callToActionLayoutElement.GetComponent<RectTransform>(), new(wide ? width - pad - ctaWidth : pad, -ctaY), new(ctaWidth, ctaHeight));
                 Round(context.callToActionLayoutElement.GetComponent<Image>(), ctaHeight / 2f);
-                if (scrim && context.halfScrim != null) context.halfScrim.BlockHeight = blockHeight;
                 return blockHeight;
             }
         }
@@ -2660,6 +2593,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             countdownControl.SetActive(false);
             closeButton.gameObject.SetActive(true);
             SyncAppBar();
+            RefreshResponsiveLayout(true);
+            SyncInput();
         }
 
         private void Finish(bool notify) {

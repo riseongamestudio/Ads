@@ -124,14 +124,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 }
                 cardBackdrop.SetSiblingIndex(card.GetSiblingIndex());
             }
-            // The card is the ad: a press anywhere on it is the ad's click,
-            // and the panel around it is not.
-            var cardButton = cardObject.AddComponent<Button>();
-            cardButton.targetGraphic = shape;
-            cardButton.transition = Selectable.Transition.None;
-            cardButton.onClick.AddListener(
-                () => TryOpenUrl(TestAdClickUrl, ClickLogText));
-            panel.GetComponent<Button>().interactable = false;
+            shape.raycastTarget = false;
             var layout = cardObject.GetComponent<EditorAdaptiveLayoutGroup>();
             layout.IsVertical = !cardLandscape;
             layout.childAlignment = TextAnchor.UpperCenter;
@@ -440,7 +433,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             }
 
             var safe = Screen.safeArea;
-            var safeTop = (Screen.height - safe.yMax) / uiScale;
+            var safeTop = (Screen.height - safe.yMax) / uiScale + controlStrip;
             var safeBottom = safe.yMin / uiScale;
             var safeLeft = safe.xMin / uiScale;
             var safeRight = (Screen.width - safe.xMax) / uiScale;
@@ -448,14 +441,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             var height = Screen.height / uiScale;
             var hasAppBar = HasAppBar(config);
             var bleeds = Bleeds(config);
-            // The controls never take a strip across the top. A landscape
-            // full-screen face has two gaps of its own beside its picture:
-            // one control stands right of the picture, the other at the
-            // screen's right edge, both over the text's column. A landscape
-            // card takes a column at each side for them; a full-screen
-            // portrait face lets them stand over its picture's corners or
-            // beside it. Only the app open card without its bar keeps the
-            // strip.
+            // Reserve a strip only when the fitted assets obstruct a visible control.
             const float ControlColumn = ControlSizeDp + 2 * CardControlInsetDp;
             var sideReserve = cardLandscape && !hasAppBar && !bleeds ? ControlColumn : 0f;
             var topReserve = safeTop + (hasAppBar
@@ -680,7 +666,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 LayoutMissingFace(context, uiScale);
 
                 static void LayoutMissingFace(EditorAd context, float uiScale) {
-                    var safe = context.SafePanel();
+                    var safe = context.SafeContentPanel();
                     var bleeds = Bleeds(context.config);
                     var landscape = Screen.width > Screen.height;
                     var bar = HasAppBar(context.config);
@@ -737,7 +723,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     if (context.previewIcon) {
                         SetTopLeftRect(context.missingMediaSlot, new(side ? 0f : (width - slotSize) / 2f, side ? -(faceHeight - slotSize) / 2f : -blockTop), new(slotSize, slotSize));
                         context.missingCreativeIcon.SetParent(context.missingMediaSlot, false);
-                        var sharp = Mathf.Min(slotSize, CreativeIconLimit());
+                        var sharp = slotSize;
                         SetTopLeftRect(context.missingCreativeIcon, new((slotSize - sharp) / 2f, -(slotSize - sharp) / 2f), new(sharp, sharp));
                         if (context.missingCreativeBackdrop == null) context.missingCreativeBackdrop = CreateCreativeBackdrop(bleeds ? context.panel : context.card, "Icon Backdrop");
                         context.missingCreativeBackdrop.gameObject.SetActive(true);
@@ -1062,7 +1048,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 AppBarObjectName
               , typeof(RectTransform)
               , typeof(Image)
-              , typeof(Button)
               , typeof(HorizontalLayoutGroup));
             barObject.transform.SetParent(panel, false);
             appBar = barObject.GetComponent<RectTransform>();
@@ -1077,12 +1062,13 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             row.childControlHeight = true;
             row.childForceExpandWidth = false;
             row.childForceExpandHeight = false;
-            barObject.GetComponent<Button>().onClick.AddListener(() => {
+            AddAction(appBar, () => {
                 if (countdownRemaining > 0f) return;
                 Dismiss(false);
             });
 
             var gameIcon = CreateIcon(barObject.transform, AppBarIconDp);
+            RemoveAction(gameIcon.GetComponent<RectTransform>());
             // The game's own icon where the project has one.
             var icons = UnityEditor.PlayerSettings.GetIcons(
                 UnityEditor.Build.NamedBuildTarget.Unknown

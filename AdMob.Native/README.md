@@ -64,7 +64,7 @@ rồi thêm package:
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "4.0.0"
+    "com.riseon.ads.admob.native": "4.0.1"
   }
 }
 ```
@@ -90,8 +90,8 @@ https://github.com/riseongamestudio/Ads.git?path=/AdMob.Native
 
 Ad được vẽ bằng view native của hệ điều hành, đè lên Unity. Assembly core giữ API
 và máy trạng thái; hai assembly transport Android/iOS cùng biên dịch trong Editor; player chỉ chứa
-transport của nền tảng đích. Preview uGUI chỉ chạy trong Editor. Bootstrap tự cắm
-platform đúng vào core lúc khởi động. Pack chỉ lo nạp và
+transport của nền tảng đích. Dev dùng preview UIDocument/UI Toolkit để tương tác,
+uGUI để vẽ trong Editor. Bootstrap tự cắm platform đúng vào core lúc khởi động. Pack chỉ lo nạp và
 hiển thị; chính sách của game (gói bỏ quảng cáo, tần suất, remote config) nằm ở
 phía game, trước khi gọi pack.
 
@@ -112,8 +112,8 @@ chữ và nút theo theme sáng/tối của máy; Editor dùng theme của Edito
 
 Người chơi thấy phần trống quanh ảnh/video là bản mờ của cùng creative, giữ độ
 sáng; video dùng ảnh tĩnh SDK gửi kèm, hoặc icon khi thiếu ảnh tĩnh. Icon đứng thay
-ảnh giữ tỉ lệ, tối đa gấp đôi kích thước bitmap quy đổi theo mật độ màn hình, nằm
-giữa bản mờ của chính nó. Chỉ nền/blur phủ dưới notch và góc màn hình; creative,
+ảnh giữ tỉ lệ và fit theo slot, safe area và góc bo, không bị chặn bởi độ phân
+giải bitmap; icon nằm giữa bản mờ của chính nó. Chỉ nền/blur phủ dưới notch và góc màn hình; creative,
 chữ, CTA, attribution và control được bố trí trong safe area ngay từ đầu.
 
 Pack dành chỗ cho headline trước, rồi nhà quảng cáo/sao, rồi body. Chữ nhiều dòng
@@ -260,9 +260,12 @@ cell.Dispose();                                                       // khi ch�
 
 ### Trong Editor
 
-Editor vẽ bản xem trước bằng uGUI, mỗi lớp một canvas Screen Space Overlay với
-sorting order lấy từ `NativeAdEditorLayers` (xem [thứ tự lớp](#thứ-tự-lớp)). Canvas
-của game phải nằm dưới số nhỏ nhất trong đó. Bấm vào ad mở trang AdMob. Chi tiết:
+Dev dùng bản xem trước có UIDocument/UI Toolkit nhận click, không cần EventSystem
+của game. Phần vẽ dùng canvas uGUI Screen Space Overlay; sorting order lấy từ
+`NativeAdEditorLayers` (xem [thứ tự lớp](#thứ-tự-lớp)), panel nhận input đứng ngay trên
+canvas tương ứng (+0.5). Canvas của game phải nằm dưới số nhỏ nhất trong đó.
+Dev bấm creative, icon hoặc CTA để mở AdMob, bấm AdChoices để mở trang giải thích;
+nền và khoảng trống không nhận click. Chi tiết:
 [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md).
 
 ## Thứ tự lớp
@@ -274,10 +277,10 @@ chung, mỗi package tự đặt lớp của mình theo bảng:
 | Lớp | iOS: bậc trong `layer.name` | Editor: `NativeAdEditorLayers` | Android |
 |---|---|---|---|
 | Ad toàn màn hình (pack này) | không có bậc: controller được present luôn trên mọi subview | `FullScreen` | Activity |
-| Màn che toàn màn hình | `3000` | bên hiện ad đặt, giữa `FullScreen` và `HalfScreen` | Activity |
+| Màn che toàn màn hình | `3000` | bên hiện ad đặt cùng giá trị stub full-screen | Activity |
 | Ad nửa màn hình (pack này) | `2000` | `HalfScreen` | window `TYPE_APPLICATION_SUB_PANEL` |
-| Màn che nửa màn hình | `1000` | bên hiện ad đặt, giữa `HalfScreen` và `RectAd` | window `TYPE_APPLICATION_SUB_PANEL` |
-| View không đánh dấu (vd. banner của SDK khác) | `0` | bên hiện ad đặt, dưới `RectAd` | |
+| Màn che nửa màn hình | `1000` | bên hiện ad đặt cùng giá trị stub half-screen | window `TYPE_APPLICATION_SUB_PANEL` |
+| View không đánh dấu (vd. banner của SDK khác) | `0` | bên hiện ad đặt theo canvas stub | |
 | Ô hình chữ nhật (pack này) | `-1000` | `RectAd` | window `TYPE_APPLICATION_PANEL` |
 
 - **iOS**: mọi lớp là subview trực tiếp của view Unity. View đặt
@@ -289,11 +292,11 @@ chung, mỗi package tự đặt lớp của mình theo bảng:
   lớp nửa màn hình cùng type, nên window nào muốn nằm dưới ad nửa màn hình phải
   được **add trước** khi ad `Show`, và từ đó tới khi gỡ chỉ được ẩn/hiện, không
   được add lại. Hợp đồng này do bên điều phối giữ.
-- **Editor**: ba lớp của pack lấy sorting order từ field cùng tên của
-  `NativeAdEditorLayers`, mặc định `short.MaxValue`, `short.MaxValue - 2`,
-  `short.MaxValue - 4`: trên game vẽ từ 0 trở lên. Bên hiện ad đặt lại ba số trước
-  khi tạo ad, để màn che của nó chen vào giữa (mediation `com.riseon.ads.admob` đặt
-  theo **Editor Sorting Order** trên trang Ads).
+- **Editor**: dev đặt canvas game dưới các field `NativeAdEditorLayers`.
+  Cả `FullScreen`, `HalfScreen` và `RectAd` mặc định **30000** trong dải OS.
+  Adapter AdMob gán số của stub tương ứng từ Ads Core; dev dùng Native riêng có
+  thể đặt ba field trước khi tạo preview, trong giới hạn sorting order signed 16-bit.
+  Preview mặc định nằm dưới hộp Consent **31000** và fake store IAP **32000**.
 
 ## Thành phần
 
@@ -302,7 +305,7 @@ chung, mỗi package tự đặt lớp của mình theo bảng:
 | [Runtime/README.md](Runtime/README.md) | Contract tích hợp: thread, callback, cache, lỗi, build, xếp lớp và tọa độ |
 | [Runtime/Platforms/Android/README.md](Runtime/Platforms/Android/README.md) | Riêng Android: Activity, window type, luồng giao sự kiện, cổng javac, adb |
 | [Runtime/Platforms/iOS/README.md](Runtime/Platforms/iOS/README.md) | Riêng iOS: ABI, pt/px, UIKit, doanh thu, subview và UnityPause |
-| [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md) | Preview uGUI trong Editor: giới hạn mô phỏng, theme, control và sorting order |
+| [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md) | Preview Editor: tương tác UI Toolkit, phần vẽ uGUI, theme, control và sorting order |
 
 ## Lịch sử thay đổi
 

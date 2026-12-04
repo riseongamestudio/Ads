@@ -6,6 +6,19 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-05
+
+### Sửa
+
+- Dev tương tác preview qua UIDocument/UI Toolkit trong scene không có EventSystem; phần vẽ uGUI giữ form, callback, sorting order và chuyển động panel. Nền/khoảng trống không nhận click, asset và control nhận click đúng phần đang hiện.
+- Người chơi thấy icon thay media aspect-fit theo slot, safe area và góc bo trên Android/iOS/Editor, không bị chặn bởi độ phân giải bitmap.
+- Dev thấy nút đóng/timer tránh creative, chữ, CTA và dấu; preview chỉ dành strip khi vị trí trên blur giao asset. Control theo cùng palette theme ở mọi form, scrim phủ dim đều toàn panel.
+- Dev thấy cột timer ẩn được trả lại và nội dung xếp lại ngay trong frame timer chuyển sang nút đóng; cấu hình cạnh của control không hiện không chiếm chỗ.
+- Người chơi thấy Android/iOS dùng theme surface phủ rail, creative blur liền mép, scrim đồng nhất và CTA theo cùng hình học.
+- Người bảo trì preview đọc comment phân biệt mặc định standalone 30000, cấu hình NativeAdEditorLayers trước khi tạo preview và mapping dùng chung sorting order qua adapter AdMob.
+- Dev dùng Native riêng nhận mặc định 30000 cho cả ba canvas preview trong dải OS, dưới Consent 31000 và fake store IAP 32000. Adapter AdMob tiếp tục gán sorting order stub tương ứng từ Ads Core.
+- Dev từng đặt canvas game theo các số mặc định gần 32767 cần đặt chúng dưới 30000, hoặc chủ động đặt lại NativeAdEditorLayers trước khi tạo preview; Native giữ API ba field và không phụ thuộc Ads Core.
+
 ## [4.0.0] - 2026-12-04
 
 ### Cập nhật triển khai
@@ -21,12 +34,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 - Người chơi thấy layout thống nhất trên Android, iOS và Editor: interstitial/end card/app open dùng creative cùng nhóm chữ–CTA; màn dọc căn giữa cả khối khi creative đã đạt bề rộng tối đa, màn ngang dành chỗ cho chữ cạnh ảnh.
 - Panel nửa màn hình dùng ảnh trên chữ, scrim hoặc hàng identity theo chiều cao; ô hình chữ nhật chọn ảnh/video cạnh hoặc trên rail để dùng diện tích hợp lý. Form thiếu cả ảnh và icon căn giữa chữ.
-- Người chơi thấy blur của chính creative phủ kín phần trống, giữ độ sáng; video dùng poster SDK, icon đứng thay ảnh không phóng quá gấp đôi bitmap quy đổi theo mật độ.
+- Người chơi thấy blur của chính creative phủ kín phần trống, giữ độ sáng; video dùng poster SDK, icon đứng thay ảnh aspect-fit theo slot và giới hạn hình học.
 - Safe area chứa creative, chữ, CTA, dấu và control; chỉ nền/blur phủ dưới notch. Headline, nhà quảng cáo/sao rồi body dùng hết các dòng trọn trước khi rút gọn; một dòng chỉ cuộn khi không còn chỗ xuống dòng.
 - CTA chuẩn là viên 48dp/pt, chữ 16sp/pt, rộng tối đa 360dp/pt; hàng chật dùng 32–44dp/pt và giữ bề rộng cho cột chữ. Nền/chữ/nút theo theme sáng/tối.
 - Người chơi thấy một badge Ad và AdChoices theo góc creative hoặc slot thay ảnh; form identity dùng Ad cạnh nhà quảng cáo. Android dùng dấu vuông, iOS bo góc; dấu tránh góc bo và safe area.
 - Đồng hồ/nút đóng giữ chỗ theo vị trí đang hiện, cách dấu 4dp/pt; hết giờ trả lại chỗ và xếp lại nội dung. App open không redirect dùng thanh chờ rồi “Continue to app”.
-- Dev dùng preview uGUI có blur từ creative tổng hợp, CTA và bố cục co giãn theo form; dấu theo build target Android/iOS, màu theo theme Editor.
+- Dev dùng preview có tương tác UI Toolkit và phần vẽ uGUI, blur từ creative tổng hợp, CTA và bố cục co giãn theo form; dấu theo build target Android/iOS, màu theo theme Editor.
 
 ### Sửa
 

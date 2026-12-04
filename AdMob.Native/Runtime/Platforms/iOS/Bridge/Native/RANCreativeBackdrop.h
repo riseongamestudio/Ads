@@ -34,6 +34,8 @@ NS_ASSUME_NONNULL_BEGIN
 // The bottom text block and its protection gradient, shared by cells and panels.
 @interface RANProtectionScrimView : RANFrameLayoutView
 @property (nonatomic, strong, nullable) UIImageView *icon;
+@property (nonatomic, weak, nullable) UIView *attribution;
+@property (nonatomic, readonly) CGRect attributionFrame;
 @property (nonatomic, strong, nullable) RANAdTextLabel *headline;
 @property (nonatomic, strong, nullable) RANAdTextLabel *body;
 @property (nonatomic, strong, nullable) RANAdTextLabel *advertiser;

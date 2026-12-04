@@ -31,9 +31,10 @@ static inline void RANShapeBadge(UIView *badge) {
 // One CTA geometry and type for every native layout.
 static const CGFloat kRANCTAHeight = 48;
 static const CGFloat kRANCTAMaxWidth = 360;
-// Compact content keeps the pill at 44pt even when 48pt would fit.
+// Reduce the standard pill only when its actual content grant requires it.
 static inline CGFloat RANCTAHeightForContent(CGFloat height) {
-    return MIN(height < 120 ? 44 : kRANCTAHeight, MAX(32, height - 16));
+    CGFloat available = MAX(32, height - 16);
+    return available >= kRANCTAHeight ? kRANCTAHeight : MIN(44, available);
 }
 static inline void RANStyleCTA(UIButton *button, CGFloat height) {
     button.titleLabel.font = [UIFont systemFontOfSize:16 * MIN(1, height / 48)
@@ -100,11 +101,13 @@ static inline uint32_t RANThemePrimary(void) {
     return RANThemeIsDark() ? 0xFF1A73E8 : 0xFF0A57D1;
 }
 
-// What shows where the creative does not: the game dimmed around an app open
-// ad's card (layout 1), as AdMob's own; the theme's surface for every other
-// panel - the interstitial and the end card fill the screen with it.
+// App-open surround follows the theme while retaining the game behind it.
+// This overlay is separate from the card and the undimmed creative blur.
+// Other panels use the theme surface.
 static inline uint32_t RANThemePanel(BOOL fullScreen, int32_t layout) {
-    return fullScreen && layout == 1 ? 0xB8000000 : RANThemeSurface();
+    return fullScreen && layout == 1
+            ? (RANThemeIsDark() ? 0xB8000000 : 0xB8FFFFFF)
+            : RANThemeSurface();
 }
 
 #endif

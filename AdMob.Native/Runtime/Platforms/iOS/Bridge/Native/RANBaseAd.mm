@@ -383,10 +383,7 @@ static CGFloat RANCurveDepth(CGFloat inFromSide, CGFloat radius) {
     // The largest height whose icon fits; fitting only gets harder as the
     // icon grows, so the search halves, to a pixel.
     CGFloat low = 0;
-    // At most two device pixels per source pixel.
-    CGFloat pixelsHigh = _icon.image.CGImage ? CGImageGetHeight(_icon.image.CGImage)
-            : picture.height * _icon.image.scale;
-    CGFloat high = MIN(size.height, pixelsHigh * 2 / MAX(1, UIScreen.mainScreen.scale));
+    CGFloat high = size.height;
     while (high - low > 0.5) {
         CGFloat middle = (low + high) / 2;
         CGFloat middleWidth = middle * aspect;

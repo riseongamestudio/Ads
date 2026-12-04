@@ -4,15 +4,21 @@ final class MediaFloorGeometry {
     final int width;
     final int height;
     final int top;
+    final int left;
 
     private MediaFloorGeometry(int width, int height) {
         this(width, height, 0);
     }
 
     private MediaFloorGeometry(int width, int height, int top) {
+        this(width, height, top, 0);
+    }
+
+    private MediaFloorGeometry(int width, int height, int top, int left) {
         this.width = width;
         this.height = height;
         this.top = top;
+        this.left = left;
     }
 
     // Work in doubled coordinates so an odd panel width keeps its half-pixel
@@ -44,20 +50,34 @@ final class MediaFloorGeometry {
 
     static MediaFloorGeometry Panel(int width, int bandHeight, int seam,
             int minimum, float aspect, int controlReach, int controlHeight) {
+        return Panel(width, bandHeight, seam, minimum, aspect, controlReach,
+                controlHeight, true, true, true);
+    }
+
+    // Fit creative and configured control lanes as one placement, in safe
+    // coordinates. Both stacked and side-media panels use this comparison.
+    static MediaFloorGeometry Panel(int width, int bandHeight, int seam,
+            int minimum, float aspect, int controlReach, int controlHeight,
+            boolean centered, boolean leftControl, boolean rightControl) {
+        int left = leftControl ? controlReach : 0;
+        int right = rightControl ? controlReach : 0;
         MediaFloorGeometry box = Fit(width, bandHeight - seam, minimum, aspect);
         if (box == null) return null;
-        if ((width - box.width) / 2 >= controlReach) return box;
-        // Compare complete placements. Never deduct a strip and then infer
-        // its position again from the smaller box, releasing only its top.
+        int freeLeft = centered ? (width - box.width) / 2 : 0;
+        int freeRight = width - box.width - freeLeft;
+        if (freeLeft >= left && freeRight >= right)
+            return new MediaFloorGeometry(box.width, box.height, 0, freeLeft);
         MediaFloorGeometry below = Fit(width, bandHeight - seam - controlHeight,
                 minimum, aspect);
-        MediaFloorGeometry beside = Fit(Math.max(0, width - 2 * controlReach),
+        int laneWidth = centered ? width - 2 * Math.max(left, right) : width - left - right;
+        MediaFloorGeometry beside = Fit(Math.max(0, laneWidth),
                 bandHeight - seam, minimum, aspect);
         if (beside != null && (below == null
                 || (long) beside.width * beside.height >= (long) below.width * below.height)) {
-            return beside;
+            return new MediaFloorGeometry(beside.width, beside.height, 0,
+                    centered ? (width - beside.width) / 2 : left);
         }
-        return below == null ? null
-                : new MediaFloorGeometry(below.width, below.height, controlHeight);
+        return below == null ? null : new MediaFloorGeometry(below.width, below.height,
+                controlHeight, centered ? (width - below.width) / 2 : 0);
     }
 }

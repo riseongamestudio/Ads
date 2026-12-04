@@ -12,16 +12,29 @@ import android.widget.TextView;
 
 final class ScrimContent {
     private ScrimContent() { }
+    static final Object INLINE_ACTION = new Object();
 
-    static void Arrange(LinearLayout block, TextView headline, TextView advertiser,
+    static LinearLayout Arrange(LinearLayout block, TextView headline, TextView advertiser,
             TextView rating, TextView body, ImageView icon, Button action, int width, int height) {
+        return Arrange(block, headline, advertiser, rating, body, icon, action, width, height, null);
+    }
+
+    static LinearLayout Arrange(LinearLayout block, TextView headline, TextView advertiser,
+            TextView rating, TextView body, ImageView icon, Button action, int width, int height,
+            TextView badge) {
+        return Arrange(block, headline, advertiser, rating, body, icon, action,
+                width, height, badge, height);
+    }
+
+    static LinearLayout Arrange(LinearLayout block, TextView headline, TextView advertiser,
+            TextView rating, TextView body, ImageView icon, Button action, int width, int height,
+            TextView badge, int surfaceHeight) {
         float density = block.getResources().getDisplayMetrics().density;
         int ink = Color.WHITE;
         int grey = 0xFFE6E6E6;
         block.setBackground(null);
-        int pad = Math.round((height < 120 * density ? 8 : height < 200 * density ? 12 : 16) * density);
-        if (height < 200 * density) pad = Math.round(8 * density);
-        int gap = Math.round((height < 200 * density ? 8 : 12) * density);
+        int pad = Math.round((surfaceHeight < 200 * density ? 12 : 16) * density);
+        int gap = Math.round(12 * density);
         int bodyGap = Math.round(8 * density);
         int inner = Math.max(1, width - 2 * pad);
         boolean wide = inner >= 480 * density;
@@ -34,9 +47,8 @@ final class ScrimContent {
         block.setClipToPadding(true);
         LinearLayout row = new LinearLayout(block.getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
-        int iconSize = Math.round((height < 200 * density ? 36 : 40) * density);
-        boolean keepIcon = icon != null && icon.getDrawable() != null
-                && NativeLayoutRules.KeepIdentityIcon(headline, inner, iconSize, gap);
+        int iconSize = Math.round((surfaceHeight < 200 * density ? 36 : 40) * density);
+        boolean keepIcon = icon != null && icon.getDrawable() != null;
         if (icon != null) icon.setVisibility(keepIcon ? View.VISIBLE : View.GONE);
         if (keepIcon) {
             icon.setVisibility(View.VISIBLE);
@@ -70,10 +82,18 @@ final class ScrimContent {
             WhiteText(rating, grey, 1);
             secondary.addView(rating, new LinearLayout.LayoutParams(-2, -2));
         }
+        if (badge != null) {
+            Detach(badge);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
+                    Math.round(26 * density), Math.round(18 * density));
+            bp.rightMargin = Math.round(8 * density);
+            secondary.addView(badge, 0, bp);
+        }
         if (secondary.getChildCount() > 0) names.addView(secondary, new LinearLayout.LayoutParams(-1, -2));
         row.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
         if (action != null) {
             action.setVisibility(View.VISIBLE);
+            action.setTag(wide ? INLINE_ACTION : null);
             action.setMinHeight(Math.round(48 * density));
             action.setMinimumHeight(Math.round(48 * density));
             action.setPadding(Math.round(24 * density), 0, Math.round(24 * density), 0);
@@ -104,7 +124,18 @@ final class ScrimContent {
         } else if (body != null) {
             body.setVisibility(View.GONE);
         }
-        NativeLayoutRules.Allocate(block, width, height, headline, advertiser, body);
+        NativeLayoutRules.Allocate(block, width, height, headline, advertiser, body, Integer.MAX_VALUE, 2);
+        // A narrow name column can violate the required-title limit even at
+        // two lines. Keep the supplied icon in the secondary identity row and
+        // let the headline spend the full listing width before dropping body.
+        if (keepIcon && !NativeLayoutRules.TextPermitted(headline, 25)) {
+            Detach(icon);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(iconSize, iconSize);
+            ip.rightMargin = gap;
+            secondary.addView(icon, 0, ip);
+            NativeLayoutRules.Allocate(block, width, height, headline, advertiser, body,
+                    Integer.MAX_VALUE, 2);
+        }
         if (!wide && action != null && (Incomplete(headline)
                 || Incomplete(advertiser) || Incomplete(body))) {
             LinearLayout.LayoutParams ap = (LinearLayout.LayoutParams) action.getLayoutParams();
@@ -112,10 +143,14 @@ final class ScrimContent {
             if (ap.topMargin > minimumGap) {
                 ap.topMargin = minimumGap;
                 action.setLayoutParams(ap);
-                NativeLayoutRules.Allocate(block, width, height, headline, advertiser, body);
+                NativeLayoutRules.Allocate(block, width, height, headline, advertiser, body, Integer.MAX_VALUE, 2);
             }
         }
         Measure(block, width);
+        if (block.getParent() instanceof View && action != null)
+            NativeLayoutRules.WatchAllocation(block, (View) block.getParent(), height,
+                    headline, advertiser, body, action, 2);
+        return secondary;
     }
 
     // Buy whole lines from the parent before applying its final limit.

@@ -131,7 +131,8 @@ static CGImageRef RANCreateBlurredCopy(UIImage *picture) CF_RETURNS_RETAINED {
 @end
 
 @implementation RANProtectionScrimView {
-    CAGradientLayer *_protection;
+    CALayer *_protection;
+    CGRect _attributionFrame;
     UILabel *_separator;
     CGFloat _textTop;
 }
@@ -139,11 +140,8 @@ static CGImageRef RANCreateBlurredCopy(UIImage *picture) CF_RETURNS_RETAINED {
 - (instancetype)init {
     self = [super init];
     if (self == nil) return nil;
-    _protection = [CAGradientLayer layer];
-    _protection.colors = @[(id)UIColor.clearColor.CGColor,
-            (id)UIColor.clearColor.CGColor,
-            (id)[UIColor colorWithWhite:0 alpha:0.75].CGColor,
-            (id)[UIColor colorWithWhite:0 alpha:0.75].CGColor];
+    _protection = [CALayer layer];
+    _protection.backgroundColor = [UIColor colorWithWhite:0 alpha:0.75].CGColor;
     [self.layer insertSublayer:_protection atIndex:0];
     _separator = [[UILabel alloc] init];
     _separator.text = @"·";
@@ -154,6 +152,7 @@ static CGImageRef RANCreateBlurredCopy(UIImage *picture) CF_RETURNS_RETAINED {
 }
 
 - (CGFloat)textTop { return _textTop; }
+- (CGRect)attributionFrame { return _attributionFrame; }
 
 - (void)ran_measureWithWidthSpec:(RANMeasureSpec)widthSpec
                      heightSpec:(RANMeasureSpec)heightSpec {
@@ -179,7 +178,9 @@ static void RANScrimPlace(UIView *view, CGRect frame) {
     CGFloat inset = height < 120 ? 8 : height < 200 ? 12 : 16;
     CGFloat blockWidth = MAX(1, width - 2 * inset);
     BOOL wide = blockWidth >= 480;
-    BOOL hasIcon = RANScrimVisible(_icon);
+    BOOL hasIcon = _icon.image != nil;
+    _icon.hidden = _icon.ran_gone = !hasIcon;
+    CGFloat badgeWidth = _attribution != nil ? kRANAttributionWidth + 4 : 0;
     CGFloat iconSize = hasIcon ? (height < 200 ? 36 : 40) : 0;
     CGFloat ctaHeight = MAX(32, _callToAction.ran_minimumSize.height);
     ctaHeight = MIN(height < 120 ? 44 : kRANCTAHeight, ctaHeight);
@@ -206,7 +207,7 @@ static void RANScrimPlace(UIView *view, CGRect frame) {
     BOOL hasAdvertiser = _advertiser != nil && _advertiser.text.length > 0;
     BOOL hasRating = RANScrimVisible(_rating);
     CGFloat ratingWidth = hasRating ? ceil([_rating sizeThatFits:CGSizeMake(CGFLOAT_MAX, 24)].width) : 0;
-    CGFloat advertiserWidth = MAX(1, textWidth - (hasRating ? ratingWidth + 12 : 0));
+    CGFloat advertiserWidth = MAX(1, textWidth - badgeWidth - (hasRating ? ratingWidth + 12 : 0));
     NSMutableArray *texts = [NSMutableArray array];
     for (id text in @[ _headline ?: (id)NSNull.null, _advertiser ?: (id)NSNull.null,
             _body ?: (id)NSNull.null ]) if (text != NSNull.null) [texts addObject:text];
@@ -241,10 +242,11 @@ static void RANScrimPlace(UIView *view, CGRect frame) {
     RANScrimPlace(_headline, CGRectMake(textLeft, nameTop, textWidth, headlineHeight));
     CGFloat metaTop = nameTop + headlineHeight + 2;
     if (!hasAdvertiser) advertiserWidth = 0;
-    RANScrimPlace(_advertiser, CGRectMake(textLeft, metaTop, advertiserWidth, metaHeight));
+    _attributionFrame = CGRectMake(textLeft, metaTop + (metaHeight - kRANAttributionHeight) / 2, kRANAttributionWidth, kRANAttributionHeight);
+    RANScrimPlace(_advertiser, CGRectMake(textLeft + badgeWidth, metaTop, advertiserWidth, metaHeight));
     _separator.hidden = !hasAdvertiser || !hasRating;
-    _separator.frame = CGRectMake(textLeft + advertiserWidth + 4, metaTop, 8, metaHeight);
-    CGFloat ratingLeft = textLeft + (hasAdvertiser ? advertiserWidth + 12 : 0);
+    _separator.frame = CGRectMake(textLeft + badgeWidth + advertiserWidth + 4, metaTop, 8, metaHeight);
+    CGFloat ratingLeft = textLeft + badgeWidth + (hasAdvertiser ? advertiserWidth + 12 : 0);
     RANScrimPlace(_rating, CGRectMake(ratingLeft, metaTop, MIN(ratingWidth, MAX(0, textLeft + textWidth - ratingLeft)), metaHeight));
     if ([_rating isKindOfClass:RANAdTextLabel.class]) {
         ((RANAdTextLabel *)_rating).textColor = [UIColor colorWithWhite:1 alpha:0.7];
@@ -262,9 +264,6 @@ static void RANScrimPlace(UIView *view, CGRect frame) {
     [CATransaction setDisableActions:YES];
     CGFloat surfaceHeight = height + MAX(0, _bottomSurfaceInset);
     _protection.frame = CGRectMake(0, 0, width, surfaceHeight);
-    CGFloat stop = MAX(0, MIN(1, top / MAX(1, surfaceHeight)));
-    CGFloat start = MAX(0, (top - 48) / MAX(1, surfaceHeight));
-    _protection.locations = @[@0, @(start), @(stop), @1];
     [CATransaction commit];
 }
 

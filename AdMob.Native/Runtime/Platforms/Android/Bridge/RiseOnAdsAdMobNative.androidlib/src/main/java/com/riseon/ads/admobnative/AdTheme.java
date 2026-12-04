@@ -51,7 +51,8 @@ final class AdTheme {
     private static final float ICON_EDGE_DP = 0.5f;
 
     // Behind the app open ad's card: the game dimmed, as AdMob's own.
-    private static final int APP_OPEN_BACKDROP = 0xB8000000;
+    private static final int DARK_APP_OPEN_BACKDROP = 0xB8000000;
+    private static final int LIGHT_APP_OPEN_BACKDROP = 0xB8FFFFFF;
 
     private AdTheme() {}
 
@@ -68,7 +69,7 @@ final class AdTheme {
     static Drawable ListingSurface(Context context) {
         android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
         surface.setColor(IsDark(context) ? 0xCC151517 : 0xD9FFFFFF);
-        surface.setCornerRadius(12 * context.getResources().getDisplayMetrics().density);
+        surface.setCornerRadius(0);
         return surface;
     }
 
@@ -143,7 +144,7 @@ final class AdTheme {
     // interstitial and the end card fill the screen with it.
     static int Panel(Context context, boolean fullScreen, int layout) {
         return fullScreen && layout == OverlayAdContentView.LAYOUT_APP_OPEN
-                ? APP_OPEN_BACKDROP
+                ? (IsDark(context) ? DARK_APP_OPEN_BACKDROP : LIGHT_APP_OPEN_BACKDROP)
                 : Surface(context);
     }
 }

@@ -3,7 +3,6 @@ package com.riseon.ads.admobnative;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.BitmapDrawable;
 import android.view.View;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
@@ -37,7 +36,6 @@ import android.widget.ImageView;
 final class IconMediaView extends FrameLayout {
     final ImageView icon;
     private final float aspectRatio;
-    private final int pixelHeight;
     private View cell;
     private int cornerRadius;
 
@@ -48,9 +46,6 @@ final class IconMediaView extends FrameLayout {
                 && picture.getIntrinsicHeight() > 0
                 ? (float) picture.getIntrinsicWidth() / picture.getIntrinsicHeight()
                 : 1f;
-        pixelHeight = picture instanceof BitmapDrawable
-                ? ((BitmapDrawable) picture).getBitmap().getHeight()
-                : picture != null ? picture.getIntrinsicHeight() : 0;
         icon = new ImageView(context);
         icon.setScaleType(ImageView.ScaleType.FIT_XY);
         icon.setBackgroundColor(Color.WHITE);
@@ -88,8 +83,7 @@ final class IconMediaView extends FrameLayout {
         // The largest height whose icon fits; fitting only gets harder as
         // the icon grows, so the search halves.
         int low = 0;
-        // Preserve bitmap detail at no more than twice its pixel size.
-        int high = pixelHeight > 0 ? Math.min(height, pixelHeight * 2) : height;
+        int high = height;
         while (low < high) {
             int middle = (low + high + 1) / 2;
             if (Fits(middle, width, height, origin)) {
