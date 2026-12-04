@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-04
+
 ### Cập nhật triển khai
 
 - Dev build Android bật Minify Release nhận consumer rules cho bridge JNI và listener từ androidlib.
