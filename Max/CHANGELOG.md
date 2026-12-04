@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây.
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-05
+
+### Sửa
+
+- Người bảo trì dùng StartFullScreen trong InitializeAsync.StartFormat và RetryAsync trong HandleLoadFailed dưới dạng static local, truyền context; giữ thứ tự SDK callback, retry và cancellation.
+
 ## [1.3.1] - 2026-12-04
 
 ### Cập nhật triển khai

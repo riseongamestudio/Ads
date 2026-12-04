@@ -108,15 +108,15 @@ namespace RiseOn.Ads.Max {
                         break;
 
                     case AdFormat.Interstitial:
-                        context.StartFullScreen(format, context.interstitial);
+                        StartFullScreen(context, format, context.interstitial);
                         break;
 
                     case AdFormat.Rewarded:
-                        context.StartFullScreen(format, context.rewarded);
+                        StartFullScreen(context, format, context.rewarded);
                         break;
 
                     case AdFormat.AppOpen:
-                        context.StartFullScreen(format, context.appOpen);
+                        StartFullScreen(context, format, context.appOpen);
                         break;
 
                     case AdFormat.RewardedInterstitial:
@@ -131,6 +131,14 @@ namespace RiseOn.Ads.Max {
 
                     default:
                         throw new ArgumentOutOfRangeException(nameof(format), format, null);
+                }
+
+                static void StartFullScreen(MaxMediation context, AdFormat format, in AdUnitId unitId) {
+                    if (!HasUnitId(format, unitId)) return;
+
+                    context.fullScreenUnits ??= new Dictionary<AdFormat, FullScreenUnit>();
+                    context.fullScreenUnits[format] = new FullScreenUnit(format, unitId.Value);
+                    context.Load(format);
                 }
             }
 
@@ -327,14 +335,6 @@ namespace RiseOn.Ads.Max {
             return null;
         }
 
-        private void StartFullScreen(AdFormat format, in AdUnitId unitId) {
-            if (!HasUnitId(format, unitId)) return;
-
-            fullScreenUnits ??= new Dictionary<AdFormat, FullScreenUnit>();
-            fullScreenUnits[format] = new FullScreenUnit(format, unitId.Value);
-            Load(format);
-        }
-
         private void Load(AdFormat format) {
             var unit = UnitOf(format);
             if (unit == null) return;
@@ -400,17 +400,17 @@ namespace RiseOn.Ads.Max {
 
             // 2, 4, 8... up to 32 seconds, as AppLovin recommends.
             unit.Attempt = Math.Min(unit.Attempt + 1, 5);
-            UniTask.Post(() => RetryAsync(unit.Format, 1 << unit.Attempt).Forget());
-        }
+            UniTask.Post(() => RetryAsync(this, unit.Format, 1 << unit.Attempt).Forget());
 
-        private async UniTaskVoid RetryAsync(AdFormat format, int seconds) {
-            var token = lifetime?.Token ?? CancellationToken.None;
-            if (token.IsCancellationRequested) return;
+            static async UniTaskVoid RetryAsync(MaxMediation context, AdFormat format, int seconds) {
+                var token = context.lifetime?.Token ?? CancellationToken.None;
+                if (token.IsCancellationRequested) return;
 
-            await UniTask.Delay(TimeSpan.FromSeconds(seconds), DelayType.Realtime, PlayerLoopTiming.Update, token).SuppressCancellationThrow();
-            if (token.IsCancellationRequested) return;
+                await UniTask.Delay(TimeSpan.FromSeconds(seconds), DelayType.Realtime, PlayerLoopTiming.Update, token).SuppressCancellationThrow();
+                if (token.IsCancellationRequested) return;
 
-            Load(format);
+                context.Load(format);
+            }
         }
 
         private void HandleDisplayed(string unitId, MaxSdkBase.AdInfo info) {
