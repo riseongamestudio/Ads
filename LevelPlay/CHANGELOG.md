@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads.levelplay` được ghi ở 
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-04
+
 ### Cập nhật triển khai
 
 - Dev đọc hướng dẫn Core qua liên kết GitHub khi mở riêng package từ tarball.
