@@ -30,19 +30,20 @@ namespace RiseOn.Ads.Platforms.Editor {
             return new TextGenerator().GetPreferredWidth(text ?? "", settings);
         }
         internal static string Ellipsis(NativeTextRole role, double size, string text, double width, int lines) {
+            if (string.IsNullOrEmpty(text) || lines <= 0 || width <= 0) return "";
             var measure = new EditorNativeTextMeasure();
             measure.Height(role, size, text, width, 0, out var count);
-            if (count <= lines) return text;
+            if (count <= lines && (lines != 1 || measure.Width(role, size, text) <= width)) return text;
             var low = 0;
             var high = text.Length;
             while (low < high) {
                 var mid = (low + high + 1) / 2;
                 measure.Height(role, size, text.Substring(0, mid) + "…", width, 0, out count);
-                if (count <= lines) low = mid;
+                if (count <= lines && (lines != 1 || measure.Width(role, size, text.Substring(0, mid) + "…") <= width)) low = mid;
                 else high = mid - 1;
             }
             if (low > 0 && char.IsHighSurrogate(text[low - 1])) low--;
-            return text.Substring(0, low).TrimEnd() + "…";
+            return measure.Width(role, size, "…") <= width ? text.Substring(0, low).TrimEnd() + "…" : "";
         }
     }
 
@@ -59,7 +60,7 @@ namespace RiseOn.Ads.Platforms.Editor {
         internal Texture Icon;
         internal Color Surface = Color.white, Ink = new(.12f, .12f, .12f), Gray = new(.27f, .28f, .27f), Primary = new(.04f, .34f, .82f);
         private RectTransform frame;
-        private Image veil, card, tab, control, returnPill;
+        private Image veil, tab, control, returnPill;
         private RawImage blur, creative, icon;
         private RawImage appIcon;
         private Text headline, advertiser, body, action, badge, count, returnText;
@@ -86,7 +87,6 @@ namespace RiseOn.Ads.Platforms.Editor {
             blur = Raw(frame, "Media");
             creative = Raw(frame, "Creative");
             veil = Box(frame, "Veil", new(0, 0, 0, .6f), 0);
-            card = Box(frame, "Card", Surface, 16);
             icon = Raw(frame, "Icon");
             headline = Label(frame, "Headline"); advertiser = Label(frame, "Advertiser");
             body = Label(frame, "Body"); action = Label(frame, "Action");
@@ -108,6 +108,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             returnPill = Glyph<EditorNativePillImage>(transform, "Return Pill"); returnPill.color = Surface;
             returnPill.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (Input.Control == NativeControl.Close) Close?.Invoke(); });
             returnText = Label(returnPill.transform, "Return Label"); returnText.fontSize = 14; returnText.alignment = TextAnchor.MiddleLeft;
+            returnText.horizontalOverflow = HorizontalWrapMode.Overflow;
             returnText.text = Application.productName + "   Continue to app";
             appIcon = Raw(returnPill.transform, "App Icon");
             var target = UnityEditor.Build.NamedBuildTarget.FromBuildTargetGroup(UnityEditor.BuildPipeline.GetBuildTargetGroup(UnityEditor.EditorUserBuildSettings.activeBuildTarget));
@@ -118,7 +119,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             }
             Glyph<EditorChevronGraphic>(returnPill.transform, "Chevron");
             spinner = Glyph<EditorSpinnerGraphic>(returnPill.transform, "Spinner");
-            picture = new Texture2D(160, 90, TextureFormat.RGBA32, false);
+            picture = new Texture2D(160, 90, TextureFormat.RGBA32, true);
             var pixels = new Color[160 * 90];
             for (var y = 0; y < 90; y++) for (var x = 0; x < 160; x++)
                 pixels[y * 160 + x] = Color.Lerp(new(.09f, .28f, .66f), new(.26f, .52f, .96f), (x / 160f + y / 90f) / 2);
@@ -127,7 +128,7 @@ namespace RiseOn.Ads.Platforms.Editor {
 
         internal void Apply(int remaining = 0) {
             if (!built) Build();
-            Input.ReturnWidth = new EditorNativeTextMeasure().Width(NativeTextRole.Advertiser, 14, returnText.text) + 80;
+            Input.ReturnWidth = new EditorNativeTextMeasure().Width(NativeTextRole.Advertiser, returnText.fontSize, Application.productName + "   Continue to app") + 82;
             Result = NativeLayout.Layout(Input, new EditorNativeTextMeasure());
             var r = Result;
             var group = GetComponent<CanvasGroup>();
@@ -141,9 +142,9 @@ namespace RiseOn.Ads.Platforms.Editor {
             if (source != seenTexture) { seenTexture = source; if (blurred) DestroyImmediate(blurred); blurred = Blur(source); }
             Paint(blur, r.Media, r.HasMedia, r.Frame); blur.texture = blurred;
             if (source) blur.uvRect = Fill(source.width / (float)source.height, r.Media);
+            if (source) source.filterMode = FilterMode.Trilinear;
             Paint(creative, r.Creative, r.HasMedia, r.Frame); creative.texture = source;
             Paint(veil, r.Frame, r.Veil, r.Frame);
-            Paint(card, r.Card, r.HasCard, r.Frame); card.color = Surface;
             Paint(icon, r.Icon, r.HasIcon, r.Frame); icon.texture = Icon;
             LabelAt(headline, NativeTextRole.Headline, Input.Headline, r.Headline, r.HasHeadline, r.HeadlineSize, r.HeadlineLines);
             LabelAt(advertiser, NativeTextRole.Advertiser, Input.Advertiser, r.Advertiser, r.HasAdvertiser, r.AdvertiserSize, 1);
@@ -163,6 +164,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             count.gameObject.SetActive(Input.Control == NativeControl.Timer); count.text = remaining.ToString(); Stretch(count.rectTransform);
             Paint(returnPill, r.ReturnPill, r.HasReturnPill, new(0, Top, 0, 0)); returnPill.color = Surface;
             returnText.color = Ink; Set(returnText.rectTransform, new(46, 0, Math.Max(0, r.ReturnPill.W - Input.InsetRight - 82), r.ReturnPill.H));
+            returnText.text = EditorNativeTextMeasure.Ellipsis(NativeTextRole.Advertiser, returnText.fontSize, Application.productName + "   Continue to app", returnText.rectTransform.rect.width, 1);
             Set(appIcon.rectTransform, new(12, 11, 26, 26));
             var chevron = returnPill.transform.Find("Chevron").GetComponent<Graphic>();
             chevron.color = Ink; chevron.gameObject.SetActive(Input.Control == NativeControl.Close);
@@ -190,7 +192,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             Texture2D result;
             try {
                 Graphics.Blit(source, rt); RenderTexture.active = rt;
-                result = new Texture2D(48, 48, TextureFormat.RGBA32, false);
+                result = new Texture2D(48, 48, TextureFormat.RGBA32, true);
                 result.ReadPixels(new(0, 0, 48, 48), 0, 0);
             } finally { RenderTexture.active = previous; RenderTexture.ReleaseTemporary(rt); }
             var pixels = result.GetPixels();

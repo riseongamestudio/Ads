@@ -75,7 +75,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             // An app open ad dims the game rather than hiding it: the game is right there, and the card still reads on its own. An interstitial is the theme's
             // surface edge to edge; a rewarding format's page draws its own.
             var back = Box(root.transform, format switch {
-                AdFormat.AppOpen                                      => Shade(.72f)
+                AdFormat.AppOpen                                      => new Color(0, 0, 0, .5f)
               , AdFormat.Rewarded or AdFormat.RewardedInterstitial => Color.black
               , _                                                     => colors.Surface
             });

@@ -12,6 +12,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ### Changed
 
+- Plain native layouts center the listing below its marks without drawing a separate card. Background and compact controls share an overhanging tab; stack controls reserve 8 points of creative clearance.
+- Editor app-open previews use a black 50% backdrop in both themes, measure the full one-line return label with its drawing font, and filter enlarged icon stand-ins smoothly.
 - Editor interstitial, rewarded end card, app open and MRec placeholders apply the shared engine's rectangles, real font metrics, whole text lines and fitted creative. Native previews share this renderer.
 - Suggested release: 5.1.0. Package version is unchanged pending release.
 

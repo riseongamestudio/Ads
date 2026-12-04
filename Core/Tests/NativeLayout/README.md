@@ -39,8 +39,12 @@ Unity.exe -batchmode -nographics -projectPath <sandbox> -buildTarget <target> -r
 Do not add `-quit` to the test-runner command. These tests run in the Editor;
 selecting a device target does not run a Java or Objective-C port on a device.
 
-`golden.json` records the unchanged engine's output, including explicit layout
-rejections and any known geometry defects. Golden agreement is reproducibility
+`golden.json` records the current reference engine's output, including explicit layout
+rejections. Plain layouts center the listing with a marks line above it, without
+a separate card. Their control stays at the safe-area corner. Compact and
+Background layouts put controls on a tab above the frame; their host includes
+the union of Frame and Tab. Stack creative clearance expands the control by 8.
+Golden agreement is reproducibility
 evidence, not a visual acceptance check. Public result fields compare within
 0.01 for doubles and exactly for enums, flags, counts, and reason strings.
 Source SHA-256 is checked separately. Unexpected matrix exceptions fail tests.
@@ -71,6 +75,5 @@ five form contact sheets, and HTML/JSON indexes. Tab overhang gets extra canvas
 above the input frame; the geometry scale remains 2 pixels per dp/pt. Failed
 cases retain the shell geometry and display the engine's reason. The diagram
 labels annotate asset rectangles and kept line counts; they do not simulate a
-platform font. P1 results and precise defects are in
-`D:/Temp/native_redesign/v3/P1.md`; the current refresh is reported in
-`D:/Temp/native_redesign/v3/P2.md`.
+platform font. Current renderer verification is reported in
+`D:/Temp/native_redesign/v3/B4.md`.
