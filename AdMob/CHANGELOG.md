@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob` được ghi ở đâ
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-04
+
 ### Cập nhật triển khai
 
 - Dev đọc hướng dẫn Core qua liên kết GitHub khi mở riêng package từ tarball.

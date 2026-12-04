@@ -1,10 +1,10 @@
 {
   "name": "com.riseon.ads.admob",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "displayName": "RiseOn Ads AdMob",
   "description": "Google AdMob provider for com.riseon.ads: banner, MRec, interstitial, rewarded, rewarded interstitial, app open and the native ad views of com.riseon.ads.admob.native",
   "unity": "6000.3",
-  "documentationUrl": "https://github.com/riseongamestudio/Ads/blob/com.riseon.ads.admob/1.2.1/AdMob/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/Ads/blob/com.riseon.ads.admob/1.2.2/AdMob/README.md",
   "author": {
     "name": "RiseOn"
   },
