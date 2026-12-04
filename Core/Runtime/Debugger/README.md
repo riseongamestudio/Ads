@@ -56,7 +56,7 @@ của game và tester dùng nó trên máy.
 
 ## Lớp và chạm
 
-- Cửa sổ là một canvas uGUI `Screen Space - Overlay`, sorting order 32767, có lớp
+- Cửa sổ là một canvas uGUI `Screen Space - Overlay`, sorting order 25000 (dưới các canvas ad ở dải OS), có lớp
   nền mờ phủ cả màn hình. Lớp nền nhận mọi chạm qua EventSystem, nên nút uGUI và
   raycaster của game nằm dưới không nhận được. Code của game đọc chạm thẳng từ
   `Input` hay Input System thì vẫn nhận, game tự bỏ qua khi `AdsDebugger.IsShowing`.

@@ -68,7 +68,7 @@ cần dùng:
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "5.0.0"
+    "com.riseon.ads": "5.0.1"
   }
 }
 ```
@@ -230,7 +230,7 @@ Inspector của asset chỉ có nút mở trang này.
 
 | Mục | Ý nghĩa |
 |---|---|
-| Editor Sorting Order | Ô số trên thanh: sorting order thấp nhất của các lớp ad trong Editor; mỗi lớp trên cách lớp dưới 100 (xem dưới). Mục gập sẵn; mở ra thì thấy từng lớp với sorting order của nó theo số đang đặt. Canvas của game phải thấp hơn số này, hoặc nằm giữa hai lớp |
+| Editor Sorting Order | Ô số trên thanh: sorting order chung của các canvas ad giả và preview native trong Editor, mặc định **30000**, nhận **30000–32767**. Dev đặt canvas game dưới số này; mở mục để xem từng canvas. Giá trị asset ngoài dải được báo lỗi tại field để dev chủ động sửa |
 | Manager | Lớp manager của project: ô script trên thanh (chỉ đọc). Field của lớp hiện bên trong; lớp không có field nào thì thanh không gập mở |
 | Mediations | Các SDK quảng cáo. Mỗi class mediation trong project, cả adapter của pack lẫn class game tự viết, tự có một dòng gập mở; trang tự thêm khi class mới compile, không có bước thêm vào danh sách. Mediation không format nào dùng thì không khởi động. Alt+click mở hay gập cả nhánh. Bên trong, trên cùng là thiết lập của mediation (như App Key của LevelPlay) và của SDK, phần của SDK đọc và ghi thẳng vào file settings của chính SDK (xem README của từng mediation); dưới đó là mục con **Networks**, gập sẵn: các network mà SDK của mediation mediate, phiên bản adapter của từng network trong project, và cài, cập nhật, gỡ adapter theo đúng cách của SDK đó (LevelPlay chỉ có nút mở Network Manager của nó; xem mục Network trong README của từng adapter); dưới cùng là mục con **Formats** của mediation, mỗi format một mục con, unit id Android và iOS nằm ngay trên thanh của mục con; format có thêm thiết lập (như **Cache Size** của format native AdMob) thì gập mở được, và format không có thì đứng trước. Adapter của pack (AdMob, MAX, LevelPlay) có dòng dù chưa cài, như network trong mục **Networks**: cột giá trị ghi phiên bản trong project (chưa cài thì **Not installed**), kèm nút cuối dòng. **Install** thêm package của adapter qua Package Manager. Core cài từ thư mục local thì lấy từ thư mục cùng tên adapter cạnh `Core`; thiếu thư mục đó thì dòng không có **Install**, tooltip ghi đường dẫn thiếu. Core cài từ registry thì **Install** hỏi phiên bản, liệt kê các phiên bản registry có, mới nhất trước; danh sách chưa đọc xong (đang đọc, registry lỗi) thì **Install** cài thẳng bản mới nhất. Đã cài từ registry thì bấm vào phiên bản để chọn phiên bản khác, cũ hơn cũng được; có phiên bản mới hơn thì cột ghi `cũ → mới` kèm nút **Update**, và **Update All** trên thanh cập nhật mọi adapter cũ. Danh sách phiên bản đọc từ registry lần đầu mở trang trong mỗi phiên Editor; nút làm mới trên thanh đọc lại. **Uninstall** (khi manifest có tên adapter) hỏi lại một lần, kèm danh sách format đang dùng mediation, bỏ mediation khỏi danh sách và khỏi mọi format, rồi gỡ package. Unit id và thiết lập format của nó trong asset của pack mất theo; file settings của SDK trong `Assets` giữ nguyên, và package SDK chỉ được gỡ theo khi manifest không ghi nó trực tiếp. Cài, cập nhật, gỡ lỗi (ví dụ manifest thiếu scoped registry của SDK, xem README của adapter) thì Console báo `Installing … failed: …` (hay `Updating`, `Uninstalling`). Từ lúc bấm tới khi Package Manager xong, nút vừa bấm quay tại chỗ (di chuột lên nó thì ghi việc đang chạy, như **Uninstalling LevelPlay**), và mọi nút cài, gỡ trên trang mờ đi, vì Package Manager resolve lại mọi package rồi Unity mới compile |
 | Formats | Mỗi format một mục con, theo thứ tự Banner, MRec, Interstitial, Rewarded, Rewarded Interstitial, App Open, rồi các format native. Thanh của mục luôn một dòng: tên format, nút tách, ô mediation, rồi ô key Remote Config. Cột tên rộng bằng tên format dài nhất, nên mọi thanh thẳng cột. Ô mediation ghi các mediation phục vụ format theo thứ tự thử, như `AdMob → MAX`; ô hẹp không đủ chỗ cho tên thì mỗi tên thành icon của mediation, mũi tên giữ nguyên (mediation không có icon thì giữ tên, cắt bằng "…"); di chuột lên ô thì tooltip ghi đủ. Không mediation nào thì ô ghi **Off** và format tắt. Bấm ô thì mở drop-down chọn như mọi ô chọn của trang: các mediation đang dùng có dấu tích, theo thứ tự, cuối dòng có tay cầm; dưới đó là các mediation khác của trang phục vụ được format (format native chỉ AdMob; App Open có AdMob, MAX; Rewarded Interstitial chỉ AdMob). Bấm một dòng thì bỏ mediation khỏi format, hoặc thêm vào cuối; kéo một dòng có dấu tích lên xuống để đổi thứ tự, các dòng khác dạt ra nhường chỗ. Drop-down mở tới khi bấm ra ngoài hay Esc; mỗi thay đổi là một bước Ctrl+Z, và file asset chỉ ghi xuống đĩa một lần khi drop-down đóng. Nút tách (trước ô mediation) cho format mà mỗi nền tảng dùng mediation khác: bấm thì ô thành hai ô trên cùng dòng, ô sau icon Android và ô sau icon Apple, iOS bắt đầu bằng danh sách đang có; khi đã tách, nút là icon xích: bấm thì gộp lại, giữ danh sách Android. Phần sau nút chia ba phần bằng nhau cho ô Android, ô iOS và ô key, không kể icon và khoảng cách; chưa tách thì ô mediation lấy chỗ của hai ô ấy cùng icon và khoảng cách giữa chúng, nên ô key đứng cùng một cột ở mọi thanh và cả ba co giãn theo cửa sổ. Ô key ở cuối thanh chọn một key kiểu chuỗi của `com.riseon.firebase.remoteconfig` cho danh sách mediation (khai key ở trang **RiseOn > Firebase > Remote Config**), **No Remote Key** là không dùng key; project không có pack đó thì ô mờ, ghi **No Remote Config**. Một key dùng cho cả hai nền tảng; muốn mỗi nền tảng một giá trị thì đặt condition theo nền tảng trên console. Giá trị là id mediation cách nhau bằng dấu phẩy, tốt nhất trước, ví dụ `max,admob`; `off` tắt format; giá trị rỗng thì dùng danh sách trên thanh. Id không có trong Mediations bị bỏ, kèm cảnh báo trong Console; id nào cũng bị bỏ thì format tắt, như `off`. Có ít nhất một format chọn key thì mediation khởi động sau khi Remote Config xong lần mở game, theo giá trị nó có lúc đó. Format có cách hiện để chỉnh thì mục gập mở được, gập sẵn với format native; bên trong là cách hiện đó, mediation nào phục vụ format cũng làm theo, chung cho cả hai nền tảng: Banner có **Position** (bốn góc, giữa trên, giữa dưới, chính giữa vùng an toàn) và **Adaptive** (bật thì rộng hết màn hình, cao theo banner adaptive của mạng; tắt thì 320×50); MRec có **Position**; Native Interstitial, Native App Open, Native End Card có **Close** (số giây chờ, cạnh đặt nút đóng, chỗ đồng hồ, bấm đóng thì mở quảng cáo); Native Collapsible có **Height Ratio** (phần chiều cao màn hình panel chiếm, từ đáy) và **Close**. **Close** là cách đóng khi lời gọi hiện ad không truyền `close` của riêng nó (xem `AdsSdk`). Format không có gì để chỉnh thì mục chỉ có thanh. Màu ad native theo theme sáng hay tối của máy. |
@@ -322,30 +322,30 @@ là giá trị mặc định khai trên trang Remote Config.
 
 ## `DefaultAdsManager`
 
-Project không có lớp manager riêng thì pack chạy `DefaultAdsManager`: các luật phần lớn
-game của studio chạy, trên `AdsSdk`. Game gọi nó qua `DefaultAdsManager.Ins`, chỉnh field
-của nó trong mục Manager của trang. Luật nào game cần khác đi thì bấm **Create Own**,
-bên phải ô script trên thanh Manager: pack hỏi chỗ lưu, chép mã của `DefaultAdsManager`
-thành lớp của game (tên lớp theo tên file, nằm trong root namespace của project nếu có),
-đổi mọi chỗ gọi `DefaultAdsManager` trong script của `Assets` sang tên đầy đủ của lớp đó,
-nên phần còn lại của script không đổi (Console liệt kê các file đã đổi), và khi lớp đó compile xong thì chép các giá trị đang đặt
-trong mục Manager sang field cùng tên. Từ đó pack chạy lớp của game. Code ngoài `Assets`
-(package nhúng) còn gọi `DefaultAdsManager` thì compile báo `RISEONADS006` khi assembly
-của nó thấy được lớp của game; không thấy thì không có lỗi compile, và
-`DefaultAdsManager.Ins` ném `InvalidOperationException` lúc chạy.
+Dev chưa viết manager riêng dùng `DefaultAdsManager.Ins` và chỉnh các luật trong mục
+Manager. Dev cần thay luật bấm **Create Own** bên phải ô script trên thanh Manager,
+chọn nơi lưu script runtime. Pack tạo bản chép `DefaultAdsManager` với tên lớp theo
+tên file và root namespace của project nếu có. Khi lớp mới compile, pack chuyển
+các giá trị đang đặt trong mục Manager sang field cùng tên rồi chạy lớp đó.
 
-Pack không ghi file nào, và Console báo lý do, khi tên file không phải tên lớp hợp lệ, khi
-chỗ lưu thuộc assembly không vào build (như thư mục `Editor`), hay khi assembly của chỗ
-lưu hoặc của một chỗ gọi đã thấy một kiểu cùng tên (như manager cũ của game). Compile báo
-lỗi như mọi tham chiếu thiếu khi:
+Dev tự cập nhật mọi caller của `DefaultAdsManager` sang lớp mới, trong `Assets`,
+package nhúng và các assembly khác. Console ghi đường dẫn manager vừa tạo và nhắc
+cập nhật caller; Create Own chỉ ghi file manager được chọn. Caller còn dùng
+`DefaultAdsManager` nhận `RISEONADS006` nếu assembly thấy được lớp manager mới.
+Caller không thấy lớp mới có thể compile nhưng `DefaultAdsManager.Ins` ném
+`InvalidOperationException` lúc chạy; dev phải sửa cả caller đó và reference assembly.
 
-- Assembly definition của chỗ lưu thiếu những gì lớp chép dùng: `RiseOn.Ads`,
+Dev chọn tên lớp và root namespace hợp lệ. Pack báo lý do và không tạo file khi
+tên không hợp lệ, nơi lưu thuộc assembly bị loại khỏi build (như thư mục `Editor`),
+hoặc assembly nơi lưu nhìn thấy kiểu trùng tên lớp cần tạo. Dev sửa lỗi reference
+do compiler báo khi:
+
+- Assembly của manager thiếu reference mà mã chép dùng: `RiseOn.Ads`,
   `RiseOn.Utils`, `RiseOn.Serializables`, `UniTask`, và Odin
-  (`Sirenix.OdinInspector.Attributes.dll`, phải ghi tay khi bật Override References).
-- Một script vừa đổi lời gọi nằm trong assembly không tham chiếu được assembly của chỗ
-  lưu. Hay gặp nhất: lưu vào `Assets` không có assembly definition (`Assembly-CSharp`)
-  trong khi có lời gọi nằm trong một assembly definition, thứ không tham chiếu được
-  `Assembly-CSharp`; lưu lớp vào một assembly definition mà các script đó tham chiếu.
+  (`Sirenix.OdinInspector.Attributes.dll`, ghi tay khi bật Override References).
+- Assembly của caller không tham chiếu được assembly chứa manager. Dev có caller
+  trong asmdef nên lưu manager vào asmdef mà caller tham chiếu được; asmdef không
+  tham chiếu được `Assembly-CSharp` của script nằm ngoài asmdef.
 
 Luật vào `DefaultAdsManager` theo một tiêu chí: phần lớn game của studio cùng có, hoặc
 nhà phát triển SDK khuyến nghị. Chỗ các game chỉ khác nhau con số thì là field trên trang,
@@ -462,22 +462,25 @@ trang của mediation phục vụ ad (AdMob, MAX, LevelPlay), như ad thật m�
 quảng cáo; ad vẫn ở trên màn hình. Native vẫn dùng bản xem trước của mediation, nên
 mediation phục vụ native vẫn khởi động SDK cho các định dạng native.
 
-Mọi lớp là canvas Screen Space Overlay, xếp bằng sorting order từ **Editor Sorting
-Order** lên:
+Dev đặt canvas game dưới **Editor Sorting Order**. Các canvas Screen Space Overlay
+của ad giả dùng trực tiếp số này, mặc định **30000**, trong dải OS **30000–32767**:
 
-| Lớp | Sorting order |
+| Canvas | Sorting order |
 |---|---|
 | Banner, MRec, view không đánh dấu | Editor Sorting Order |
-| Native in-feed, native MRec | +100 |
-| Màn che half-screen | +200 |
-| Collapsible | +300 |
-| Màn che full-screen | +400 |
-| Ad full-screen | +500 |
+| Native in-feed, native MRec | Editor Sorting Order |
+| Màn che half-screen | Editor Sorting Order |
+| Collapsible | Editor Sorting Order |
+| Màn che full-screen | Editor Sorting Order |
+| Ad full-screen | Editor Sorting Order |
 
-Mỗi lớp cách lớp dưới 100 (`AdsEditorLayers.Step`), nên canvas của game đặt được vào
-giữa hai lớp, ví dụ trên banner mà dưới collapsible.
-
-Mediation tự vẽ bản xem trước lấy các số này từ `AdsEditorLayers`.
+Dev dùng `AdsEditorLayers` để lấy số cho từng canvas; các lớp cùng số,
+`AdsEditorLayers.Step` bằng **0**, nên không đặt canvas game xen giữa các lớp ad.
+Adapter AdMob gán số tương ứng cho preview native; Native dùng riêng cũng mặc định
+**30000**. Debugger dùng **25000**, bên dưới các canvas ad. Với mặc định, ad preview
+nằm dưới hộp Consent **31000** và fake store IAP **32000**; dev tự cân nhắc thứ tự
+khi chọn số khác. Asset cũ có số ngoài dải giữ nguyên dữ liệu và báo lỗi; dev sửa
+**Editor Sorting Order** trên trang Ads, không có bước tự di chuyển canvas game.
 
 Dev dùng ad giả để kiểm luồng game; native AdMob có preview riêng của
 `com.riseon.ads.admob.native`. Người chơi trên bản build Android/iOS nhận giao diện

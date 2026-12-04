@@ -12,8 +12,9 @@ namespace RiseOn.Ads {
         public const string ResourceName = "RiseOnAdsSettings";
 
         [SerializeField, LabelText("Editor Sorting Order"), AdsEditorLayersTable]
-        [Tooltip("The lowest sorting order of the Editor's ad layers, each layer 100 above the one under it; unfold for each layer's. Keep the game's canvases below it, or between two layers.")]
-        internal int editorSortingOrder = 1000;
+        [Tooltip("The sorting order of every Editor ad stub and its native preview (30000-32767). Keep game canvases below it. Unfold to see the ad canvases.")]
+        [ValidateInput(nameof(HasValidEditorSortingOrder), "Editor Sorting Order must be between 30000 and 32767.")]
+        internal int editorSortingOrder = 30000;
 
         // The Editor keeps it an instance of the game's one manager class, so the page offers no type to pick; a game
         // without one has none.
@@ -91,6 +92,8 @@ namespace RiseOn.Ads {
         }
 
         public int EditorSortingOrder => editorSortingOrder;
+
+        internal bool HasValidEditorSortingOrder => editorSortingOrder is >= 30000 and <= short.MaxValue;
 
         /// <summary>The project's asset, or an empty setup when the project never saved one.</summary>
         public static AdsSettings Load() {

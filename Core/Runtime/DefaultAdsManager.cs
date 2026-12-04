@@ -271,21 +271,6 @@ namespace RiseOn.Ads {
             ShowReturnAdAsync().Forget();
         }
 
-        // Once the mediations started and the ad loaded, while the game's first scene is still the active one; leaving it first ends the wait.
-        private async UniTaskVoid ShowLaunchAdAsync() {
-            if (!returnOnLaunch.Value || returnAd is ReturnAd.None) return;
-
-            var first = SceneManager.GetActiveScene();
-            await AdsSdk.WaitUntilInitializedAsync();
-            await UniTask.WaitUntil(() => ReturnFormat != null || SceneManager.GetActiveScene() != first);
-            if (SceneManager.GetActiveScene() == first) {
-                await ShowReturnAdAsync("launch");
-            } else if (ReturnFormatOf(loaded: false) is { } allowed) {
-                // The game moved on before an ad loaded: the rules let one through, so it was still an opportunity.
-                Opportunity?.Invoke(allowed.ToFormat(), "launch");
-            }
-        }
-
         #endregion
 
         #region Banner and collapsible
@@ -309,7 +294,22 @@ namespace RiseOn.Ads {
         void IAdsManager.Started() {
             AdsSdk.PlayerReturned += OnPlayerReturned;
             if (bannerAutoShow) AdsSdk.ShowBanner();
-            ShowLaunchAdAsync().Forget();
+            ShowLaunchAdAsync(this).Forget();
+
+            // Once the mediations started and the ad loaded, while the game's first scene is still the active one; leaving it first ends the wait.
+            static async UniTaskVoid ShowLaunchAdAsync(DefaultAdsManager context) {
+                if (!context.returnOnLaunch.Value || context.returnAd is ReturnAd.None) return;
+
+                var first = SceneManager.GetActiveScene();
+                await AdsSdk.WaitUntilInitializedAsync();
+                await UniTask.WaitUntil(() => context.ReturnFormat != null || SceneManager.GetActiveScene() != first);
+                if (SceneManager.GetActiveScene() == first) {
+                    await context.ShowReturnAdAsync("launch");
+                } else if (context.ReturnFormatOf(loaded: false) is { } allowed) {
+                    // The game moved on before an ad loaded: the rules let one through, so it was still an opportunity.
+                    context.Opportunity?.Invoke(allowed.ToFormat(), "launch");
+                }
+            }
         }
     }
 }

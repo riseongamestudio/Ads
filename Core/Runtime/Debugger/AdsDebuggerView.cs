@@ -11,8 +11,8 @@ using UnityEngine.UI;
 namespace RiseOn.Ads {
     /// <summary>The window behind <see cref="AdsDebugger"/>, built in code so that the pack ships no prefab.</summary>
     internal sealed class AdsDebuggerView : MonoBehaviour {
-        // Above every canvas of the game; the pack's covers are native and stay above it.
-        private const int SortingOrder = short.MaxValue;
+        // Above game UI and below the OS previews.
+        private const int SortingOrder = 25000;
 
         private const int   FontSize     = 30;
         private const int   NoteSize     = 26;
@@ -38,108 +38,131 @@ namespace RiseOn.Ads {
             var root = new GameObject(nameof(AdsDebugger), typeof(RectTransform));
             DontDestroyOnLoad(root);
             var view = root.AddComponent<AdsDebuggerView>();
-            view.Build();
+            Build(view);
             return view;
-        }
 
-        private void Build() {
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            static void Build(AdsDebuggerView context) {
+                var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = SortingOrder;
-            var scaler = gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode         = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080, 1920);
-            scaler.matchWidthOrHeight  = Screen.width < Screen.height ? 0 : 1;
-            gameObject.AddComponent<GraphicRaycaster>();
+                var canvas = context.gameObject.AddComponent<Canvas>();
+                canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = SortingOrder;
+                var scaler = context.gameObject.AddComponent<CanvasScaler>();
+                scaler.uiScaleMode         = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1080, 1920);
+                scaler.matchWidthOrHeight  = Screen.width < Screen.height ? 0 : 1;
+                context.gameObject.AddComponent<GraphicRaycaster>();
 
-            // Takes every touch the window does not, so that none reaches the game.
-            Stretch(Child(transform, "Blocker")).gameObject.AddComponent<Image>().color = dimColor;
+                // Takes every touch the window does not, so that none reaches the game.
+                Stretch(Child(context.transform, "Blocker")).gameObject.AddComponent<Image>().color = dimColor;
 
-            var safe = Child(transform, "Safe Area");
-            var area = Screen.safeArea;
-            safe.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
-            safe.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
-            safe.offsetMin = safe.offsetMax = Vector2.zero;
+                var safe = Child(context.transform, "Safe Area");
+                var area = Screen.safeArea;
+                safe.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
+                safe.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
+                safe.offsetMin = safe.offsetMax = Vector2.zero;
 
-            var panel = Child(safe, "Panel");
-            panel.anchorMin = new Vector2(0.04f, 0.5f);
-            panel.anchorMax = new Vector2(0.96f, 0.5f);
-            panel.pivot     = new Vector2(0.5f, 0.5f);
-            panel.gameObject.AddComponent<Image>().color = panelColor;
-            var layout = panel.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.padding                = new RectOffset(32, 32, 32, 32);
-            layout.spacing                = 18;
-            layout.childControlWidth      = true;
-            layout.childControlHeight     = true;
-            layout.childForceExpandWidth  = true;
-            layout.childForceExpandHeight = false;
-            panel.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                var panel = Child(safe, "Panel");
+                panel.anchorMin = new Vector2(0.04f, 0.5f);
+                panel.anchorMax = new Vector2(0.96f, 0.5f);
+                panel.pivot     = new Vector2(0.5f, 0.5f);
+                panel.gameObject.AddComponent<Image>().color = panelColor;
+                var layout = panel.gameObject.AddComponent<VerticalLayoutGroup>();
+                layout.padding                = new RectOffset(32, 32, 32, 32);
+                layout.spacing                = 18;
+                layout.childControlWidth      = true;
+                layout.childControlHeight     = true;
+                layout.childForceExpandWidth  = true;
+                layout.childForceExpandHeight = false;
+                panel.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            AddText(panel, font, "RiseOn Ads Debugger", FontSize + 8, Color.white, FontStyle.Bold);
+                AddText(panel, font, "RiseOn Ads Debugger", FontSize + 8, Color.white, FontStyle.Bold);
 
-            AddText(panel, font, "Advertising ID: register it as a test device on the AdMob and LevelPlay dashboards", NoteSize, mutedColor);
-            idValue    = AddText(panel, font, "Reading", FontSize, Color.white);
-            copyButton = AddButton(panel, font, "Copy", Copy, out copyLabel);
-            copyButton.interactable = false;
+                AddText(panel, font, "Advertising ID: register it as a test device on the AdMob and LevelPlay dashboards", NoteSize, mutedColor);
+                context.idValue    = AddText(panel, font, "Reading", FontSize, Color.white);
+                context.copyButton = AddButton(panel, font, "Copy", context.Copy, out context.copyLabel);
+                context.copyButton.interactable = false;
 
-            if (Application.platform is RuntimePlatform.IPhonePlayer) {
-                var tracking = ConsentFlow.State?.TrackingStatus;
-                AddText(panel, font, $"Tracking (ATT): {(tracking.HasValue ? tracking.Value.ToString() : "not asked yet")}", NoteSize, mutedColor);
-                // Restricted: Screen Time or device management holds the switch, so the app's settings have none to turn on.
-                if (tracking is TrackingStatus.Denied) {
-                    AddButton(panel, font, "Allow tracking in Settings", () => Application.OpenURL("app-settings:"), out _);
-                }
-            }
-
-            var mediations = AdsSdk.RunningMediations;
-            if (mediations.Count == 0) AddText(panel, font, "No mediation is running yet: the pack starts them once the consent flow allows ads", NoteSize, warnColor);
-            foreach (var mediation in mediations) {
-                if (mediation is not IAdMediationDebugger debugger) {
-                    AddText(panel, font, $"{mediation.Id}: no debugging tool", NoteSize, mutedColor);
-                    continue;
+                if (Application.platform is RuntimePlatform.IPhonePlayer) {
+                    var tracking = ConsentFlow.State?.TrackingStatus;
+                    AddText(panel, font, $"Tracking (ATT): {(tracking.HasValue ? tracking.Value.ToString() : "not asked yet")}", NoteSize, mutedColor);
+                    // Restricted: Screen Time or device management holds the switch, so the app's settings have none to turn on.
+                    if (tracking is TrackingStatus.Denied) {
+                        AddButton(panel, font, "Allow tracking in Settings", () => Application.OpenURL("app-settings:"), out _);
+                    }
                 }
 
-                Text note = null;
-                AddButton(panel, font, $"{mediation.Id}: {debugger.DebuggerName}", () => Open(debugger, note), out _);
-                note = AddText(panel, font, "", NoteSize, warnColor);
-                note.gameObject.SetActive(false);
-            }
+                var mediations = AdsSdk.RunningMediations;
+                if (mediations.Count == 0) AddText(panel, font, "No mediation is running yet: the pack starts them once the consent flow allows ads", NoteSize, warnColor);
+                foreach (var mediation in mediations) {
+                    if (mediation is not IAdMediationDebugger debugger) {
+                        AddText(panel, font, $"{mediation.Id}: no debugging tool", NoteSize, mutedColor);
+                        continue;
+                    }
 
-            AddButton(panel, font, "Close", AdsDebugger.Hide, out _);
+                    Text note = null;
+                    AddButton(panel, font, $"{mediation.Id}: {debugger.DebuggerName}", () => context.Open(debugger, note), out _);
+                    note = AddText(panel, font, "", NoteSize, warnColor);
+                    note.gameObject.SetActive(false);
+                }
 
-            EnsureEventSystem();
-            ReadIdAsync().Forget();
+                AddButton(panel, font, "Close", AdsDebugger.Hide, out _);
 
-            static Text AddText(Transform parent, Font font, string value, int size, Color color, FontStyle style = FontStyle.Normal) {
-                var text = Child(parent, "Text").gameObject.AddComponent<Text>();
-                text.font               = font;
-                text.fontSize           = size;
-                text.fontStyle          = style;
-                text.color              = color;
-                text.text               = value;
-                text.horizontalOverflow = HorizontalWrapMode.Wrap;
-                text.verticalOverflow   = VerticalWrapMode.Overflow;
-                text.raycastTarget      = false;
-                return text;
-            }
+                EnsureEventSystem(context);
+                ReadIdAsync(context).Forget();
 
-            static Button AddButton(Transform parent, Font font, string value, UnityAction onClick, out Text label) {
-                var rect = Child(parent, value);
-                rect.gameObject.AddComponent<Image>().color             = buttonColor;
-                rect.gameObject.AddComponent<LayoutElement>().minHeight = ButtonHeight;
-                var button = rect.gameObject.AddComponent<Button>();
-                button.onClick.AddListener(onClick);
+                static Text AddText(Transform parent, Font font, string value, int size, Color color, FontStyle style = FontStyle.Normal) {
+                    var text = Child(parent, "Text").gameObject.AddComponent<Text>();
+                    text.font               = font;
+                    text.fontSize           = size;
+                    text.fontStyle          = style;
+                    text.color              = color;
+                    text.text               = value;
+                    text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    text.verticalOverflow   = VerticalWrapMode.Overflow;
+                    text.raycastTarget      = false;
+                    return text;
+                }
 
-                label               = Stretch(Child(rect, "Label")).gameObject.AddComponent<Text>();
-                label.font          = font;
-                label.fontSize      = FontSize;
-                label.color         = Color.white;
-                label.alignment     = TextAnchor.MiddleCenter;
-                label.text          = value;
-                label.raycastTarget = false;
-                return button;
+                static Button AddButton(Transform parent, Font font, string value, UnityAction onClick, out Text label) {
+                    var rect = Child(parent, value);
+                    rect.gameObject.AddComponent<Image>().color             = buttonColor;
+                    rect.gameObject.AddComponent<LayoutElement>().minHeight = ButtonHeight;
+                    var button = rect.gameObject.AddComponent<Button>();
+                    button.onClick.AddListener(onClick);
+
+                    label               = Stretch(Child(rect, "Label")).gameObject.AddComponent<Text>();
+                    label.font          = font;
+                    label.fontSize      = FontSize;
+                    label.color         = Color.white;
+                    label.alignment     = TextAnchor.MiddleCenter;
+                    label.text          = value;
+                    label.raycastTarget = false;
+                    return button;
+                }
+
+                static async UniTaskVoid ReadIdAsync(AdsDebuggerView context) {
+                    var (id, problem) = await AdvertisingId.ReadAsync(context.lifetime.Token);
+                    context.advertisingId           = id;
+                    context.idValue.text            = id ?? problem;
+                    context.idValue.color           = id == null ? warnColor : Color.white;
+                    context.copyButton.interactable = id != null;
+                }
+
+                // A cheat menu drawn without uGUI leaves the scene with no event system, and the window's buttons would hear no touch.
+                static void EnsureEventSystem(AdsDebuggerView context) {
+                    if (FindAnyObjectByType<EventSystem>() != null) return;
+
+                    context.ownEventSystem = new GameObject(nameof(EventSystem), typeof(EventSystem));
+                    DontDestroyOnLoad(context.ownEventSystem);
+#if ENABLE_INPUT_SYSTEM && ADS_SUPPORT_INPUTSYSTEM
+                    context.ownEventSystem.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+                    return;
+#endif
+#pragma warning disable CS0162 // Unreachable code detected
+                    context.ownEventSystem.AddComponent<StandaloneInputModule>();
+#pragma warning restore CS0162 // Unreachable code detected
+                }
             }
         }
 
@@ -175,29 +198,6 @@ namespace RiseOn.Ads {
                     });
                 }
             });
-        }
-
-        private async UniTaskVoid ReadIdAsync() {
-            var (id, problem) = await AdvertisingId.ReadAsync(lifetime.Token);
-            advertisingId           = id;
-            idValue.text            = id ?? problem;
-            idValue.color           = id == null ? warnColor : Color.white;
-            copyButton.interactable = id != null;
-        }
-
-        // A cheat menu drawn without uGUI leaves the scene with no event system, and the window's buttons would hear no touch.
-        private void EnsureEventSystem() {
-            if (FindAnyObjectByType<EventSystem>() != null) return;
-
-            ownEventSystem = new GameObject(nameof(EventSystem), typeof(EventSystem));
-            DontDestroyOnLoad(ownEventSystem);
-#if ENABLE_INPUT_SYSTEM && ADS_SUPPORT_INPUTSYSTEM
-            ownEventSystem.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
-            return;
-#endif
-#pragma warning disable CS0162 // Unreachable code detected
-            ownEventSystem.AddComponent<StandaloneInputModule>();
-#pragma warning restore CS0162 // Unreachable code detected
         }
 
         private static RectTransform Child(Transform parent, string name) {

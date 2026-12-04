@@ -56,8 +56,9 @@ nền — iOS không được miễn).
 
 ## Thứ tự lớp
 
-Màn che chen giữa các lớp của package ad. Không package nào gọi package nào;
-mỗi bên tự đặt lớp của mình theo bảng chung:
+Dev tích hợp trên Android/iOS dùng thứ tự lớp native trong bảng dưới. Dev kiểm
+trong Editor dùng cột `AdsEditorLayers` để xác định canvas; các canvas dùng chung
+**Editor Sorting Order**, nên thứ tự các hàng không biểu thị sorting order khác nhau:
 
 | Lớp | iOS: bậc trong `layer.name` | Editor: `AdsEditorLayers` | Android |
 |---|---|---|---|
@@ -68,11 +69,12 @@ mỗi bên tự đặt lớp của mình theo bảng chung:
 | View không đánh dấu (vd. banner của SDK khác) | `0` | `OverGame` | |
 | Ô in-feed, native MRec | `-1000` | `NativeRect` | window `TYPE_APPLICATION_PANEL` |
 
-Trong Editor các lớp là sorting order của canvas Screen Space Overlay, tính từ
-**Editor Sorting Order** trên trang settings (`OverGame`) lên tới `FullScreenAd`
-(+500), mỗi lớp cách nhau 100. Ô in-feed và native MRec trong Editor nằm trên banner
-(+100), vì ad giả không có view của game để chen xuống dưới. Màn che half-screen
-trong Editor lấy màu mặt theo skin của Editor (Light hay Dark).
+Dev kiểm trong Editor đặt **Editor Sorting Order** trên trang Ads trong dải
+**30000–32767**, mặc định **30000**. Mọi canvas Screen Space Overlay trong bảng,
+gồm banner, native MRec, ad và màn che, dùng trực tiếp cùng số này. Dev đặt canvas
+game dưới số đã chọn; `AdsEditorLayers.Step` bằng **0**, nên không có khoảng sorting
+order để xen UI game giữa các lớp ad. Dev kiểm màn che half-screen theo skin của
+Editor (Light hay Dark).
 
 ## Android
 
@@ -140,9 +142,9 @@ trong Editor lấy màu mặt theo skin của Editor (Light hay Dark).
 `CoverPlatformEditor` + `EditorCover` (canvas Screen Space Overlay riêng,
 `DontDestroyOnLoad`).
 
-- Sorting order theo cột Editor của bảng. Ad full-screen trong Editor là ad giả
-  của pack, nằm ở `FullScreenAd`, trên màn che như Activity của ad trên Activity
-  màn che.
+- Dev kiểm ad full-screen giả qua `FullScreenAd` và màn che qua `FullScreenCover`;
+  cả hai dùng chung **Editor Sorting Order**. Dev không dùng sorting order để suy
+  ra thứ tự hiển thị giữa các canvas ad cùng số.
 - Ẩn = `Canvas.enabled = false` (giữ chỗ). Area là `Image` có `raycastTarget` kể cả
   khi trong suốt, như window trên máy.
 - Màn che không dừng game. Pause trong Editor thuộc về lượt full-screen: chuỗi bắt

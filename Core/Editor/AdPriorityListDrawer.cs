@@ -54,7 +54,7 @@ namespace RiseOn.Ads.Editor {
             var marks   = ids.Count > 0 && SummaryStyle.CalcSize(summary).x > rect.width ? Icons(settings, ids) : null;
             var shown   = marks == null ? summary : new GUIContent(string.Empty, summary.tooltip);
             if (EditorGUI.DropdownButton(rect, shown, FocusType.Keyboard, SummaryStyle) && settings) Open(rect, settings, list, format);
-            if (marks != null && Event.current.type == EventType.Repaint) DrawIcons(rect, marks);
+            if (marks != null && Event.current.type is EventType.Repaint) DrawIcons(rect, marks);
             EditorGUI.indentLevel = indent;
 
             // The icons line height, an arrow between each two, from the button's text inset; what runs past its own arrow is left out.

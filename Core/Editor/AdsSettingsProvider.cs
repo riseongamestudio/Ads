@@ -59,6 +59,14 @@ namespace RiseOn.Ads.Editor {
                 yield return new SettingsIssue(BuildTarget.NoTarget, true, $"{path} is outside a Resources folder, so the game cannot load it and shows no ad.", "Move it", () => SettingsAssetUtils.MoveToResources<AdsSettings>(AdsSettings.ResourceName));
             }
 
+            if (!settings.HasValidEditorSortingOrder) {
+                var field = nameof(AdsSettings.editorSortingOrder);
+                yield return new SettingsIssue(BuildTarget.NoTarget, true, "Editor Sorting Order must be between 30000 and 32767. Choose an OS preview order on the Ads page.", "Edit sorting order", () => {
+                    Open();
+                    SettingsFocus.Request(settings, field);
+                }, settings, field);
+            }
+
             foreach (var issue in AdsSetupIssues.Collect(settings)) yield return issue;
 
             var candidates = Candidates();

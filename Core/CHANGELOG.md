@@ -6,6 +6,16 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-12-05
+
+### Sửa
+
+- Dev tích hợp màn che đọc hướng dẫn Editor dùng chung Editor Sorting Order trong dải 30000–32767 và đặt canvas game dưới số đã chọn; bảng native Android/iOS giữ thứ tự riêng.
+- Dev dùng Create Own nhận file manager và dữ liệu cùng tên; dev tự cập nhật caller trong mọi assembly và reference cần thiết theo hướng dẫn README.
+- Dev xem Ads trong Editor nhận mặc định 30000 cho mọi canvas stub và preview native qua adapter; debugger dùng 25000. Field Editor Sorting Order chỉ nhận 30000–32767, lỗi trỏ đúng field và giữ nguyên asset cũ.
+- Dev nâng cấp asset có số ngoài dải chủ động sửa Editor Sorting Order; đặt UI game dưới số đã chọn. Các layer cùng số, Step bằng 0; không dùng khoảng +100 để xen UI game giữa các lớp ad.
+- Người bảo trì dùng Build, ReadIdAsync, EnsureEventSystem và ShowLaunchAdAsync dưới dạng static local tại owner; enum Repaint dùng pattern comparison, giữ callback và lifetime.
+
 ## [5.0.0] - 2026-12-04
 
 ### Cập nhật triển khai
