@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-04
+
 ### Cập nhật triển khai
 
 - Dev dùng Serializables tối thiểu 2.0.1 để Editor kiểm tên member EnumMap bằng `nameof`; giữ serialized keys và dữ liệu hiện có.
