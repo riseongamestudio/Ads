@@ -1,0 +1,22 @@
+name: Pack lint
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    uses: riseongamestudio/upm/.github/workflows/pack-lint.yml@9c0b5e62cb4327e96d84d67125078c153baf3dba
+    with:
+      tooling-sha: 9c0b5e62cb4327e96d84d67125078c153baf3dba
+  source-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet run --project tools/SourcePolicy -- --self-test
+      - run: dotnet run --project tools/SourcePolicy -- . --ref HEAD

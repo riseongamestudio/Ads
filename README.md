@@ -16,12 +16,14 @@ SDK của mạng đó về theo `package.json`.
 
 ## Phụ thuộc
 
+Dev cài bất kỳ package nào trong bảng đều phải cài [Odin Inspector](https://odininspector.com) vào project trước.
+
 | Package | Tự cài theo `package.json` | Phải cài tay |
 |---|---|---|
 | `com.riseon.ads` | `com.riseon.consent`, `com.riseon.utils`, `com.riseon.serializables`, `com.cysharp.unitask`, `com.unity.ugui` | [Odin Inspector](https://odininspector.com) |
 | `com.riseon.ads.admob` | `com.riseon.ads`, `com.riseon.ads.admob.native`, `com.riseon.utils`, `com.google.ads.mobile` | |
 | `com.riseon.ads.admob.native` | `com.google.ads.mobile`, `com.unity.ugui` | |
-| `com.riseon.ads.max` | `com.riseon.ads`, `com.riseon.utils`, `com.applovin.mediation.ads` | |
+| `com.riseon.ads.max` | `com.riseon.ads`, `com.riseon.utils`, `com.applovin.mediation.ads`, `com.riseon.consent` | |
 | `com.riseon.ads.levelplay` | `com.riseon.ads`, `com.riseon.utils`, `com.unity.services.levelplay` | |
 
 Scoped registry cần có:

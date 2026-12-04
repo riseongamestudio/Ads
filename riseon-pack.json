@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "repository": "riseongamestudio/Ads",
+  "packages": [
+    {
+      "name": "com.riseon.ads",
+      "path": "Core",
+      "namespace": "RiseOn.Ads"
+    },
+    {
+      "name": "com.riseon.ads.admob",
+      "path": "AdMob",
+      "namespace": "RiseOn.Ads.AdMob"
+    },
+    {
+      "name": "com.riseon.ads.admob.native",
+      "path": "AdMob.Native",
+      "namespace": "RiseOn.Ads.AdMob.Native"
+    },
+    {
+      "name": "com.riseon.ads.max",
+      "path": "Max",
+      "namespace": "RiseOn.Ads.Max"
+    },
+    {
+      "name": "com.riseon.ads.levelplay",
+      "path": "LevelPlay",
+      "namespace": "RiseOn.Ads.LevelPlay"
+    }
+  ]
+}
