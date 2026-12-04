@@ -5,6 +5,7 @@ android {
     compileSdkVersion 34
 
     defaultConfig {
+        consumerProguardFiles 'consumer-rules.pro'
         minSdkVersion 24
         targetSdkVersion 34
     }

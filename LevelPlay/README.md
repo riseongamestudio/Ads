@@ -40,6 +40,7 @@ project trước. Thiếu Odin thì project báo một lỗi từ
 OpenUPM với scope `com.cysharp`, `com.google` (phụ thuộc của `com.riseon.ads`), vào
 `Packages/manifest.json`, rồi thêm package:
 
+<!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
@@ -59,6 +60,7 @@ OpenUPM với scope `com.cysharp`, `com.google` (phụ thuộc của `com.riseon
   }
 }
 ```
+<!-- /riseon:self-install -->
 
 **Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần OpenUPM như ví
 dụ trên; `com.riseon.utils`, `com.riseon.consent`, `com.riseon.serializables` và
@@ -77,7 +79,7 @@ Dev tích hợp dùng adapter này qua Ads Core: Core chờ consent, chọn medi
 
 ## Hướng dẫn nhanh
 
-Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](../Core/README.md).
+Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md).
 
 ## Định dạng
 
@@ -108,9 +110,16 @@ Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho
 - Doanh thu LevelPlay báo bằng USD.
 - Test Suite: LevelPlay chỉ mở nó khi `SetMetaData("is_test_suite", "enable")` chạy
   trước `LevelPlay.Init`. Nút Test Suite trong
-  [`AdsDebugger`](../Core/Runtime/Debugger/README.md) lần đầu trên một máy chỉ lưu cờ
+  [`AdsDebugger`](https://github.com/riseongamestudio/Ads/blob/main/Core/Runtime/Debugger/README.md) lần đầu trên một máy chỉ lưu cờ
   `RiseOn.Ads.LevelPlay.TestSuite` vào `PlayerPrefs`; lần mở app sau, pack đặt
   metadata đó trước `Init` và nút mở Test Suite.
+
+Dev gặp lỗi init đọc code và message gốc trong Console, theo [hướng dẫn LevelPlay](https://docs.unity.com/en-us/grow/levelplay/sdk/unity/troubleshooting/troubleshooting-initialization-errors).
+Adapter giữ task chờ và listener qua 520 trên iOS, 2070/2090/2100, và 2080 Android
+với message `serverResponseIsNotValid`; SDK tự retry, adapter không gọi lại Init.
+Các lỗi khác, gồm 2010, 2110 Android và 2080 iOS do server từ chối request, kết thúc
+init thất bại. Hủy token hoặc Dispose hủy task đang chờ và gỡ listener; success
+chỉ tạo các format khi lifetime vẫn còn hoạt động.
 
 ## Setting của SDK
 
@@ -139,7 +148,7 @@ adapter của nó.
 |---|---|
 | [Runtime](Runtime) | Dev bảo trì adapter và callback SDK |
 | [Editor](Editor) | Dev cấu hình SDK, network và lỗi trước build |
-| [Core](../Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
+| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
 
 ## Lịch sử thay đổi
 

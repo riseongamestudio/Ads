@@ -6,6 +6,15 @@ Mọi thay đổi đáng kể của `com.riseon.ads.levelplay` được ghi ở 
 
 ## [Unreleased]
 
+### Cập nhật triển khai
+
+- Dev đọc hướng dẫn Core qua liên kết GitHub khi mở riêng package từ tarball.
+
+- Dev mở game khi offline giữ init đang chờ qua lỗi SDK tự retry; success muộn khởi tạo format. Hủy token hoặc Dispose hủy task và gỡ listener; lỗi terminal giữ code/message gốc và kết thúc init thất bại.
+- Dev build Android bật Minify Release nhận consumer rules cho FullScreenAd và FullScreenAdListener từ androidlib.
+- Người bảo trì dùng static local tại owner, rootNamespace đúng tên assembly nền tảng và source C# canonical trong Git/archive.
+- Người bảo trì dùng tooling và workflow ghim cùng revision đã duyệt, kiểm năm package trước phát hành; manifest có repository đúng thư mục và README có block cài đặt được đánh dấu.
+
 ### Đổi
 
 - Dev phải tắt auto-init SDK để RiseOn khởi tạo sau consent; trang Ads có nút tắt với Undo. Build kiểm app key và ID theo target/format được bật. Bridge Android/iOS nằm trong assembly riêng cùng compile ở Editor; lỗi init giữ cả code và message.

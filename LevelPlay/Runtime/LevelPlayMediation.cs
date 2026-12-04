@@ -80,15 +80,29 @@ namespace RiseOn.Ads.LevelPlay {
                 return;
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            if (lifetime != null) throw new InvalidOperationException($"{LogTag}: initialization already started");
+
             this.context = context;
             lifetime     = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
+            var token       = lifetime.Token;
             var initialized = new UniTaskCompletionSource<bool>();
             void HandleSuccess(LevelPlayConfiguration _) => initialized.TrySetResult(true);
 
             void HandleFailure(LevelPlayInitError error) {
                 Debug.LogError($"{LogTag}: init failed ({error.ErrorCode}: {error.ErrorMessage})");
-                initialized.TrySetResult(false);
+                if (!WillRetry(error)) initialized.TrySetResult(false);
+
+                // SDK 9.x retries these failures itself; an invalid iOS response can instead be a rejected app key.
+                static bool WillRetry(LevelPlayInitError error) {
+                    return (Application.platform, error.ErrorCode, error.ErrorMessage) switch {
+                        (RuntimePlatform.IPhonePlayer, 520, _) => true
+                      , (_, 2070 or 2090 or 2100, _) => true
+                      , (RuntimePlatform.Android, 2080, "serverResponseIsNotValid") => true
+                      , _ => false
+                    };
+                }
             }
 
             // No SetPauseGame: LevelPlay reads it only in Unity's own full-screen delegates, which the pack's bridge replaces. The cover
@@ -96,21 +110,68 @@ namespace RiseOn.Ads.LevelPlay {
             Unity.Services.LevelPlay.LevelPlay.OnInitSuccess += HandleSuccess;
             Unity.Services.LevelPlay.LevelPlay.OnInitFailed  += HandleFailure;
             testSuiteEnabled = PlayerPrefs.GetInt(TestSuiteKey, 0) is 1;
-            if (testSuiteEnabled) Unity.Services.LevelPlay.LevelPlay.SetMetaData("is_test_suite", "enable");
             bool succeeded;
             try {
+                token.ThrowIfCancellationRequested();
+                if (testSuiteEnabled) Unity.Services.LevelPlay.LevelPlay.SetMetaData("is_test_suite", "enable");
                 Unity.Services.LevelPlay.LevelPlay.Init(appKey.Value);
-                succeeded = await initialized.Task;
+                succeeded = await initialized.Task.AttachExternalCancellation(token);
             } finally {
                 Unity.Services.LevelPlay.LevelPlay.OnInitSuccess -= HandleSuccess;
                 Unity.Services.LevelPlay.LevelPlay.OnInitFailed  -= HandleFailure;
             }
 
-            await UniTask.SwitchToMainThread(cancellationToken);
+            await UniTask.SwitchToMainThread(token);
+            token.ThrowIfCancellationRequested();
             if (!succeeded) return;
 
             IsInitialized = true;
-            foreach (var format in formats) StartFormat(format);
+            foreach (var format in formats) StartFormat(this, format);
+
+            static void StartFormat(LevelPlayMediation context, AdFormat format) {
+                switch (format) {
+                    case AdFormat.Banner:
+                        if (!HasUnitId(format, context.banner)) return;
+
+                        var bannerSettings = context.context.Formats.Banner;
+                        context.bannerAd = context.CreateBanner(format, context.banner.Value, bannerSettings.Adaptive ? LevelPlayAdSize.CreateAdaptiveAdSize() : LevelPlayAdSize.BANNER, bannerSettings.Position);
+                        break;
+
+                    case AdFormat.MRec:
+                        if (!HasUnitId(format, context.mRec)) return;
+
+                        context.mRecAd = context.CreateBanner(format, context.mRec.Value, LevelPlayAdSize.MEDIUM_RECTANGLE, context.context.Formats.MRec.Position);
+                        break;
+
+                    case AdFormat.Interstitial:
+                        if (!HasUnitId(format, context.interstitial)) return;
+
+                        context.interstitialAd = LevelPlayFullScreenAd.Create(context.interstitial.Value, false, new FullScreenEvents(context, format));
+                        context.interstitialAd.Load();
+                        break;
+
+                    case AdFormat.Rewarded:
+                        if (!HasUnitId(format, context.rewarded)) return;
+
+                        context.rewardedAd = LevelPlayFullScreenAd.Create(context.rewarded.Value, true, new FullScreenEvents(context, format));
+                        context.rewardedAd.Load();
+                        break;
+
+                    case AdFormat.RewardedInterstitial:
+                    case AdFormat.AppOpen:
+                    case AdFormat.NativeInFeed:
+                    case AdFormat.NativeMRec:
+                    case AdFormat.NativeCollapsible:
+                    case AdFormat.NativeInterstitial:
+                    case AdFormat.NativeAppOpen:
+                    case AdFormat.NativeEndCard:
+                        Debug.LogError($"{LogTag}: LevelPlay does not serve {format}; take it off the priority list");
+                        break;
+
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(format), format, null);
+                }
+            }
         }
 
         public string DebuggerName => "Test Suite";
@@ -148,51 +209,6 @@ namespace RiseOn.Ads.LevelPlay {
             IsInitialized  = false;
         }
 
-        private void StartFormat(AdFormat format) {
-            switch (format) {
-                case AdFormat.Banner:
-                    if (!HasUnitId(format, banner)) return;
-
-                    var bannerSettings = context.Formats.Banner;
-                    bannerAd = CreateBanner(format, banner.Value, bannerSettings.Adaptive ? LevelPlayAdSize.CreateAdaptiveAdSize() : LevelPlayAdSize.BANNER, bannerSettings.Position);
-                    break;
-
-                case AdFormat.MRec:
-                    if (!HasUnitId(format, mRec)) return;
-
-                    mRecAd = CreateBanner(format, mRec.Value, LevelPlayAdSize.MEDIUM_RECTANGLE, context.Formats.MRec.Position);
-                    break;
-
-                case AdFormat.Interstitial:
-                    if (!HasUnitId(format, interstitial)) return;
-
-                    interstitialAd = LevelPlayFullScreenAd.Create(interstitial.Value, false, new FullScreenEvents(this, format));
-                    interstitialAd.Load();
-                    break;
-
-                case AdFormat.Rewarded:
-                    if (!HasUnitId(format, rewarded)) return;
-
-                    rewardedAd = LevelPlayFullScreenAd.Create(rewarded.Value, true, new FullScreenEvents(this, format));
-                    rewardedAd.Load();
-                    break;
-
-                case AdFormat.RewardedInterstitial:
-                case AdFormat.AppOpen:
-                case AdFormat.NativeInFeed:
-                case AdFormat.NativeMRec:
-                case AdFormat.NativeCollapsible:
-                case AdFormat.NativeInterstitial:
-                case AdFormat.NativeAppOpen:
-                case AdFormat.NativeEndCard:
-                    Debug.LogError($"{LogTag}: LevelPlay does not serve {format}; take it off the priority list");
-                    break;
-
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(format), format, null);
-            }
-        }
-
         private static bool HasUnitId(AdFormat format, in AdUnitId unitId) {
             if (!unitId.IsEmpty) return true;
 
@@ -201,19 +217,6 @@ namespace RiseOn.Ads.LevelPlay {
         }
 
         // ---- Banner, MRec
-
-        private static LevelPlayBannerPosition ToLevelPlay(AdScreenPosition position) {
-            switch (position) {
-                case AdScreenPosition.TopLeft:     return LevelPlayBannerPosition.TopLeft;
-                case AdScreenPosition.Top:         return LevelPlayBannerPosition.TopCenter;
-                case AdScreenPosition.TopRight:    return LevelPlayBannerPosition.TopRight;
-                case AdScreenPosition.Center:      return LevelPlayBannerPosition.Center;
-                case AdScreenPosition.BottomLeft:  return LevelPlayBannerPosition.BottomLeft;
-                case AdScreenPosition.Bottom:      return LevelPlayBannerPosition.BottomCenter;
-                case AdScreenPosition.BottomRight: return LevelPlayBannerPosition.BottomRight;
-                default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
-            }
-        }
 
         public void ShowBanner() => bannerAd?.ShowAd();
         public void HideBanner() => bannerAd?.HideAd();
@@ -233,6 +236,19 @@ namespace RiseOn.Ads.LevelPlay {
             ad.OnAdImpressionDataReady += data => ReportPaid(format, data.AdNetwork, data.MediationAdUnitId, data.Revenue ?? 0);
             ad.LoadAd();
             return ad;
+
+            static LevelPlayBannerPosition ToLevelPlay(AdScreenPosition position) {
+                switch (position) {
+                    case AdScreenPosition.TopLeft:     return LevelPlayBannerPosition.TopLeft;
+                    case AdScreenPosition.Top:         return LevelPlayBannerPosition.TopCenter;
+                    case AdScreenPosition.TopRight:    return LevelPlayBannerPosition.TopRight;
+                    case AdScreenPosition.Center:      return LevelPlayBannerPosition.Center;
+                    case AdScreenPosition.BottomLeft:  return LevelPlayBannerPosition.BottomLeft;
+                    case AdScreenPosition.Bottom:      return LevelPlayBannerPosition.BottomCenter;
+                    case AdScreenPosition.BottomRight: return LevelPlayBannerPosition.BottomRight;
+                    default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
+                }
+            }
         }
 
         // ---- Full screen

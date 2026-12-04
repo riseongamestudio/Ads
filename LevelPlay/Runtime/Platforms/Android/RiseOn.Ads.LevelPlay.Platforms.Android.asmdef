@@ -1,21 +1,21 @@
 {
-    "name": "RiseOn.Ads.LevelPlay.Platforms.Android",
-    "rootNamespace": "RiseOn.Ads.LevelPlay",
-    "references": [
-        "RiseOn.Ads.LevelPlay"
-    ],
-    "includePlatforms": [
-        "Android",
-        "Editor"
-    ],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": true,
-    "defineConstraints": [
-        "ODIN_INSPECTOR"
-    ],
-    "versionDefines": [],
-    "noEngineReferences": false
+  "name": "RiseOn.Ads.LevelPlay.Platforms.Android",
+  "rootNamespace": "RiseOn.Ads.LevelPlay.Platforms.Android",
+  "references": [
+    "RiseOn.Ads.LevelPlay"
+  ],
+  "includePlatforms": [
+    "Android",
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "ODIN_INSPECTOR"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
 }
