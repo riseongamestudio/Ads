@@ -1,4 +1,5 @@
 ﻿using System;
+using RiseOn.Serializables;
 using System.Collections.Generic;
 using System.Linq;
 using RiseOn.Utils.Editor.SearchWindow;
@@ -37,7 +38,7 @@ namespace RiseOn.Ads.Editor {
             // The format whose list this is: the key of the format's entry, a few levels up.
             static AdFormat? Format(InspectorProperty property) {
                 for (var parent = property.Parent; parent != null; parent = parent.Parent) {
-                    if (parent.Children["key"]?.ValueEntry?.WeakSmartValue is AdFormat format) return format;
+                    if (parent.Children[nameof(EnumMapEntry<AdFormat, AdPlatformValue<AdPriorityList>>.key)]?.ValueEntry?.WeakSmartValue is AdFormat format) return format;
                 }
 
                 return null;

@@ -193,9 +193,11 @@ namespace RiseOn.Ads {
             DontDestroyOnLoad(ownEventSystem);
 #if ENABLE_INPUT_SYSTEM && ADS_SUPPORT_INPUTSYSTEM
             ownEventSystem.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
-#else
-            ownEventSystem.AddComponent<StandaloneInputModule>();
+            return;
 #endif
+#pragma warning disable CS0162 // Unreachable code detected
+            ownEventSystem.AddComponent<StandaloneInputModule>();
+#pragma warning restore CS0162 // Unreachable code detected
         }
 
         private static RectTransform Child(Transform parent, string name) {

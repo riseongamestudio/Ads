@@ -11,7 +11,7 @@ using UnityEngine;
 namespace RiseOn.Ads.Editor {
     /// <summary>
     /// A mediation's Networks section, which its Editor assembly draws under the mediation's settings: a row for each network the SDK lists, with the adapter's version in the project, the newest one, and Install, Update and Uninstall, as the SDK's own manager has them.<br/>
-    /// The list loads the first time the section opens, as it may ask a server; the bar's button loads it again.
+    /// The list loads when the Ads settings page opens, even with Networks folded, and may ask a server; the bar's button loads it again.
     /// </summary>
     public abstract class AdNetworkCatalog {
         // Every catalog of an installed adapter, so the Ads page reads them all as it opens, not each as its section opens.

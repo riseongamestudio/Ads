@@ -20,10 +20,10 @@ namespace RiseOn.Ads.Editor {
             var indent = EditorGUI.indentLevel;
             EditorGUI.indentLevel = 0;
             var remote = false;
+            var key = KeyRect(ref field);
 #if ADS_SUPPORT_REMOTECONFIG
             var id      = Property.Children[nameof(AdRemoteSetting<T>.key)].Children[nameof(AdRemoteKey.id)];
             var current = (int) id.ValueEntry.WeakSmartValue;
-            var key     = KeyRect(ref field);
             remote     = current != 0;
             // The pick lands after this draw, from the drop-down's window, so the page repaints to show it.
             var window = GUIHelper.CurrentWindow;
@@ -33,8 +33,6 @@ namespace RiseOn.Ads.Editor {
                 if (window) window.Repaint();
             }, search: false);
             GUI.Label(key, new GUIContent("", keyTooltip));
-#else
-            var key = KeyRect(ref field);
 #endif
             using (new EditorGUI.DisabledScope(remote)) Value(this, field);
 #if !ADS_SUPPORT_REMOTECONFIG

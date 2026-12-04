@@ -31,7 +31,7 @@ namespace RiseOn.Ads.Platforms.Editor {
         private const string Headline = "Test Ad";
         private const string Install  = "Install";
         // Five stars filled to the score in Google's yellow, then the score, as the pack's native ads draw the rating.
-        private const string Rating   = "<color=#FBBC04>★★★★★</color> 4.8";
+        private const string Rating   = "<Color=#FBBC04>★★★★★</Color> 4.8";
 
         // Ads in a device's light and dark appearance, as Material 3 colors them.
         private static readonly Palette light = new() {
@@ -99,6 +99,213 @@ namespace RiseOn.Ads.Platforms.Editor {
             }
 
             listener.OnDisplayed();
+
+            // The card's arrangement spread over the screen, the close disc in its top right corner.
+            static void Interstitial(RectTransform area, Content ad, EditorFullScreenPlaceholder holder, IAdShowListener listener) {
+                Card(area, ad, 0, 0, true);
+                var close = Close(area, colors.Surface);
+                holder.Begin(listener, 0, close.Button, null, close.Cross, null, null, null);
+            }
+
+            // An app's video ad as a store page: its icon and name, its ratings, the video, the pitch and a wide Install button in reach of the thumb;
+            // the reward counted down in a pill at the top right that closes it once earned; then the end card over the page.
+            static void Rewarded(RectTransform back, RectTransform area, Content ad, EditorFullScreenPlaceholder holder, IAdShowListener listener) {
+                back.GetComponent<Image>().color = colors.Page;
+                var column = new GameObject("Page", typeof(RectTransform)).GetComponent<RectTransform>();
+                column.SetParent(area, false);
+                var layout = column.gameObject.AddComponent<VerticalLayoutGroup>();
+                layout.childAlignment         = TextAnchor.UpperCenter;
+                layout.spacing                = 18 * Points();
+                layout.childControlWidth      = layout.childControlHeight = true;
+                layout.childForceExpandWidth  = true;
+                layout.childForceExpandHeight = false;
+
+                // The name and tagline centered together on the icon's middle.
+                var app = Fixed(column, 80);
+                Icon(app, ad.Icon, ad.Advertiser, new Vector2(0, .5f), new Vector2(20, 0), 80, 18);
+                Place(Label(app, Headline, 26, colors.Ink, FontStyle.Bold, TextAnchor.UpperLeft).rectTransform, new Vector2(0, 1), new Vector2(116, -12), new Vector2(228, 34));
+                Place(Label(app, $"{ad.Advertiser} · {FormatName(ad.Format)}", 14, colors.Gray, FontStyle.Normal, TextAnchor.UpperLeft).rectTransform, new Vector2(0, 1), new Vector2(116, -48), new Vector2(228, 20));
+
+                // The store's figures between two hairlines: the rating, the category, the developer.
+                var figures = Fixed(column, 66);
+                Hairline(figures, 16, true);
+                Hairline(figures, 16, false);
+                Figure(figures, 0, "RATINGS", "★ 4.8");
+                Figure(figures, 1, "CATEGORY", "Games");
+                Figure(figures, 2, "DEVELOPER", ad.Advertiser);
+
+                // The video, its pause and sound in a dark square flush on its bottom left corner as a video ad's player draws them, the Ad tag and the
+                // AdChoices flush on its top corners. On a tall screen its band takes the height
+                // the page leaves, the video across its middle on the creative's blurred copy, so the page has no dead gap; on a wide one the copy runs
+                // from the screen's left edge to the video's right, the screen's height.
+                var video = new GameObject("Video", typeof(RectTransform), typeof(RectMask2D), typeof(EditorAspectHeight)).GetComponent<RectTransform>();
+                video.SetParent(column, false);
+                var band = video.GetComponent<EditorAspectHeight>();
+                var stage = CreativeCopy(video, ad);
+                Stretch(stage);
+                var pane = CreativeCopy(back, ad);
+                var media = Media(video, ad);
+                CenterOn(stage, media);
+                CenterOn(pane, media);
+                media.anchorMin = new Vector2(0, .5f);
+                media.anchorMax = new Vector2(1, .5f);
+                media.offsetMin = media.offsetMax = Vector2.zero;
+                var across = media.gameObject.AddComponent<AspectRatioFitter>();
+                across.aspectMode  = AspectRatioFitter.AspectMode.WidthControlsHeight;
+                across.aspectRatio = 16 / 9f;
+                VideoControls(media, holder);
+                Marks(media);
+
+                var pitch = Fixed(column, 64);
+                var body  = Label(pitch, ad.Body, 15, colors.Gray, FontStyle.Normal, TextAnchor.UpperCenter);
+                Stretch(body.rectTransform);
+                body.rectTransform.offsetMin = new Vector2(28, 0) * Points();
+                body.rectTransform.offsetMax = new Vector2(-28, 0) * Points();
+
+                var install = Cta(area, 16, Install, colors.Primary, colors.OnPrimary, 24, ad.Url);
+
+                // A tall screen stacks the page down a column no wider than a store page on a tablet; a wide one puts the video at the left,
+                // as tall as fits under the pill, and the app, its figures, the pitch and Install down the right.
+                Responsive(area, size => {
+                    var wide = size.x > size.y;
+                    layout.spacing = (wide ? 6 : 18) * Points();
+                    band.Flexible = !wide;
+                    pane.gameObject.SetActive(wide);
+                    if (!wide) {
+                        video.SetParent(column, false);
+                        video.SetSiblingIndex(2);
+                        var margin = Mathf.Max(0, (size.x - 600) / 2);
+                        Span(column, margin, margin, 84, 56, true);
+                        margin = Mathf.Max(24, (size.x - 360) / 2);
+                        Span(install, margin, margin, 20, 48);
+                        return;
+                    }
+
+                    var width = Mathf.Min(size.x / 2 - 32, (size.y - 72) * 16 / 9);
+                    video.SetParent(area, false);
+                    Place(video, new Vector2(0, .5f), new Vector2(16, -8), new Vector2(width, width * 9 / 16));
+                    Place(pane, new Vector2(0, .5f), Vector2.zero, new Vector2(Screen.safeArea.xMin / Points() + 16 + width, back.rect.height / Points()));
+                    var left = 16 + width + 16;
+                    Span(column, left, 16, 76, 56, true);
+                    var actionMargin = Mathf.Max(8, (size.x - left - 16 - 360) / 2);
+                    Span(install, left + actionMargin, 16 + actionMargin, 16, 48);
+                });
+
+                var end = EndCard(area, ad);
+                var reward = RewardPill(area);
+                holder.Begin(listener, RewardSeconds, reward.Button, null, reward.Cross, reward.Text, null, end.Group, pageCopy: end.PageCopy);
+
+                // The player's controls as a video ad draws them: a translucent dark square flush on the picture's bottom left corner, the pause then the sound
+                // in it, white; sized as measured on a device.
+                static void VideoControls(Transform parent, EditorFullScreenPlaceholder holder) {
+                    // Black at 30%: the video under it keeps seven tenths of its light, as measured.
+                    var back = Box(parent, Shade(.3f));
+                    Place(back.rectTransform, Vector2.zero, Vector2.zero, new Vector2(72, 40));
+                    foreach (var (pause, x) in new[] { (true, 8f), (false, 40f) }) {
+                        var target = Box(back.transform, Color.clear);
+                        target.name          = pause ? "Pause" : "Sound";
+                        target.raycastTarget = true;
+                        Place(target.rectTransform, Vector2.zero, new Vector2(pause ? 0 : 36, 0), new Vector2(36, 40));
+                        var button = target.gameObject.AddComponent<Button>();
+                        button.transition = Selectable.Transition.None;
+                        var glyph = new GameObject("Glyph", typeof(RectTransform), typeof(CanvasRenderer), typeof(EditorVideoGlyphGraphic)).GetComponent<EditorVideoGlyphGraphic>();
+                        glyph.transform.SetParent(target.transform, false);
+                        glyph.Pause         = pause;
+                        glyph.raycastTarget = false;
+                        Place(glyph.rectTransform, Vector2.zero, new Vector2(x - (pause ? 0 : 36), 8), new Vector2(24, 24));
+                        button.onClick.AddListener(() => {
+                            if (pause) glyph.paused = holder.TogglePause();
+                            else glyph.muted = !glyph.muted;
+                            glyph.SetVerticesDirty();
+                        });
+                    }
+                }
+            }
+
+            // No cross, but a bar back to the game at the top, the theme's surface with its left end round, running off the right edge and as long as it holds:
+            // the game's icon and name, then in one slot a spinner while the close is held and Continue to app after. The bar says where the way out leads,
+            // which a cross does not; under it the card, the game dimmed around both.
+            static void AppOpen(RectTransform area, Content ad, EditorFullScreenPlaceholder holder, IAdShowListener listener) {
+                const float BarHeight = 48, IconSize = 26, NameLeft = 14 + IconSize + 10, NameGap = 24, ChevronSize = 18;
+                var back = Box(area, colors.Surface, BarHeight / 2);
+                back.raycastTarget = true;
+                var button = back.gameObject.AddComponent<Button>();
+                // Held without a sign, as AdMob holds it: no disabled tint.
+                button.transition = Selectable.Transition.None;
+                var bar = back.rectTransform;
+
+                var game = GameIcon();
+                var tile = Icon(bar, game.Length > 0 ? game[0] : null, Application.productName, new Vector2(0, .5f), new Vector2(14, 0), IconSize, 6, true);
+                if (game.Length > 1) {
+                    tile.GetComponentInChildren<RawImage>().uvRect = adaptiveVisible;
+                    var front = new GameObject("Foreground", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage)).GetComponent<RawImage>();
+                    front.transform.SetParent(tile, false);
+                    front.texture       = game[1];
+                    front.uvRect        = adaptiveVisible;
+                    front.raycastTarget = false;
+                    Stretch(front.rectTransform);
+                }
+
+                // A long name gives way first.
+                var title     = Label(bar, Application.productName, 15, colors.Ink, FontStyle.Normal, TextAnchor.MiddleLeft);
+                var nameWidth = Mathf.Min(title.preferredWidth / Points() + 2, 140);
+                Place(title.rectTransform, new Vector2(0, .5f), new Vector2(NameLeft, 0), new Vector2(nameWidth, 24));
+
+                // The slot is as wide as Continue to app, so the bar keeps its length when the spinner gives way to it.
+                var ready     = Group(bar);
+                var go        = Label(ready, "Continue to app", 15, colors.Ink, FontStyle.Normal, TextAnchor.MiddleLeft);
+                var goWidth   = go.preferredWidth / Points() + 2;
+                var slotLeft  = NameLeft + nameWidth + NameGap;
+                var slotWidth = goWidth + ChevronSize;
+                Place(go.rectTransform, new Vector2(0, .5f), new Vector2(slotLeft, 0), new Vector2(goWidth, 24));
+                var chevron = new GameObject("Chevron", typeof(RectTransform), typeof(CanvasRenderer), typeof(EditorChevronGraphic)).GetComponent<EditorChevronGraphic>();
+                chevron.transform.SetParent(ready, false);
+                chevron.color         = colors.Ink;
+                chevron.raycastTarget = false;
+                Place(chevron.rectTransform, new Vector2(0, .5f), new Vector2(slotLeft + goWidth, 0), new Vector2(ChevronSize, ChevronSize));
+
+                var waiting = Group(bar);
+                var spinner = new GameObject("Spinner", typeof(RectTransform), typeof(CanvasRenderer), typeof(EditorSpinnerGraphic)).GetComponent<EditorSpinnerGraphic>();
+                spinner.transform.SetParent(waiting, false);
+                spinner.color         = colors.Primary;
+                spinner.raycastTarget = false;
+                // At the slot's right end, turning about its own middle.
+                Place(spinner.rectTransform, new Vector2(0, .5f), new Vector2(slotLeft + slotWidth - 10, 0), new Vector2(20, 20));
+                spinner.rectTransform.pivot = new Vector2(.5f, .5f);
+
+                // Placed in the safe area, it runs on through the band right of it to the screen's edge.
+                var band = (Screen.width - Screen.safeArea.xMax) / Points();
+                Place(bar, Vector2.one, new Vector2(BarHeight / 2 + band, -8), new Vector2(slotLeft + slotWidth + 8 + band + BarHeight / 2, BarHeight));
+
+                Card(area, ad, 16, 8 + BarHeight + 16);
+                holder.Begin(listener, AppOpenCloseSeconds, button, null, ready.gameObject, null, null, null, waiting.gameObject);
+
+                // The game's icon as the build target's would ship, for the bar back to the game: the target's own icons first, a plain one before an adaptive one,
+                // then the Default Icon. One texture, or an adaptive icon's background and foreground; none when Player Settings has none.
+                static Texture[] GameIcon() {
+                    var target  = NamedBuildTarget.FromBuildTargetGroup(BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget));
+                    Texture[] layered = null;
+                    foreach (var kind in PlayerSettings.GetSupportedIconKinds(target)) {
+                        foreach (var icon in PlayerSettings.GetPlatformIcons(target, kind)) {
+                            var textures = icon.GetTextures();
+                            if (textures.Length == 1 && textures[0]) return textures;
+                            if (textures.Length > 1 && textures[0] && textures[1]) layered ??= new Texture[] { textures[0], textures[1] };
+                        }
+                    }
+
+                    if (layered != null) return layered;
+
+                    foreach (var icon in PlayerSettings.GetIcons(target, IconKind.Any)) {
+                        if (icon) return new Texture[] { icon };
+                    }
+
+                    foreach (var icon in PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any)) {
+                        if (icon) return new Texture[] { icon };
+                    }
+
+                    return Array.Empty<Texture>();
+                }
+            }
         });
 
         // An adaptive banner follows the safe area's width and the network's anchored height.
@@ -106,6 +313,41 @@ namespace RiseOn.Ads.Platforms.Editor {
             if (banner) Object.Destroy(banner);
             colors = Theme();
             banner = Banner(new Content(mediation, AdFormat.Banner), settings.Adaptive, settings.Position);
+
+            // A standard or adaptive box at its place in the safe area, framed by a hairline, 12 points in on both sides: the logo, the headline
+            // over the Ad tag and the advertiser with its rating, and the Install pill; the AdChoices in the top right corner, clear of the pill's round end.
+            static GameObject Banner(Content ad, bool adaptive, AdScreenPosition position) {
+                var box   = Slot("Banner Placeholder", new Vector2(320, 50), adaptive, position);
+                var inner = (RectTransform) box.GetChild(0);
+                if (adaptive) Responsive(box.parent, size => {
+                    var screenHeight = ((RectTransform) box.root).rect.height / Points();
+                    var height = AnchoredAdaptiveHeight(Mathf.FloorToInt(size.x), screenHeight);
+                    box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height * Points());
+                });
+
+                Icon(inner, ad.Icon, ad.Advertiser, new Vector2(0, .5f), new Vector2(12, 0), 36, 8);
+                var install = Cta(inner, 14, Install, colors.Primary, colors.OnPrimary, 16, ad.Url);
+                Place(install, new Vector2(1, .5f), new Vector2(-12, 0), new Vector2(88, 32));
+                AdChoices(inner, Vector2.one, Vector2.zero);
+                AppLines(inner, ad, 60, 112, 4, 14);
+                return box.root.gameObject;
+
+                // Google play-services-ads-api 25.5.0: AdSize -> internal.util.client.zzf.zzk (javap).
+                // https://developers.google.com/admob/unity/banner/anchored-adaptive
+                // MAX documents the same 50-point minimum and 15% cap; use Google's 90-point cap for both targets.
+                // https://support.applovin.com/en/max/unity/ad-formats/banner-and-mrec-ads
+                static float AnchoredAdaptiveHeight(int width, float screenHeight) {
+                    var height = width > 655 ? width / 728f * 90
+                               : width > 632 ? 81
+                               : width > 526 ? width / 468f * 60
+                               : width > 432 ? 68
+                               : width / 320f * 50;
+                    // Java Math.round rounds halves up, unlike Mathf.RoundToInt.
+                    var rounded = Mathf.FloorToInt(height + .5f);
+                    var cap = Mathf.Min(90, Mathf.FloorToInt(Mathf.FloorToInt(screenHeight + .5f) * .15f + .5f));
+                    return Mathf.Max(50, Mathf.Min(rounded, cap));
+                }
+            }
         });
 
         public void HideBanner() => EditorThread.Run(() => {
@@ -117,134 +359,33 @@ namespace RiseOn.Ads.Platforms.Editor {
             if (mRec) Object.Destroy(mRec);
             colors = Theme();
             mRec = MRec(new Content(mediation, AdFormat.MRec), settings.Position);
+
+            // The picture over the top part, the Ad tag and the AdChoices flush on its corners; under it the logo, the headline over the Ad tag and the advertiser,
+            // and the Install pill across the foot, the logo, the text and the pill on the same 12 point edges.
+            static GameObject MRec(Content ad, AdScreenPosition position) {
+                const float Under = 250 * .46f;
+                var box = Slot("MRec Placeholder", new Vector2(300, 250), false, position);
+                box.gameObject.AddComponent<RectMask2D>();
+                var picture = Media(box, ad);
+                picture.anchorMin = new Vector2(0, Under / 250);
+                picture.anchorMax = Vector2.one;
+                picture.offsetMin = picture.offsetMax = Vector2.zero;
+                Marks(picture);
+
+                var install = Cta(box, 16, Install, colors.Primary, colors.OnPrimary, 24, ad.Url);
+                Span(install, 12, 12, 12, 48);
+                // The logo and its lines centered in what the pill leaves under the picture.
+                var middle = (12 + 48 + Under) / 2;
+                Icon(box, ad.Icon, ad.Advertiser, Vector2.zero, new Vector2(12, middle - 20), 40, 9);
+                AppLines(box, ad, 64, 12, 250 - middle - 21, 16, false);
+                return box.root.gameObject;
+            }
         });
 
         public void HideMRec() => EditorThread.Run(() => {
             if (mRec) Object.Destroy(mRec);
             mRec = null;
         });
-
-        // The card's arrangement spread over the screen, the close disc in its top right corner.
-        private static void Interstitial(RectTransform area, Content ad, EditorFullScreenPlaceholder holder, IAdShowListener listener) {
-            Card(area, ad, 0, 0, true);
-            var close = Close(area, colors.Surface);
-            holder.Begin(listener, 0, close.Button, null, close.Cross, null, null, null);
-        }
-
-        // An app's video ad as a store page: its icon and name, its ratings, the video, the pitch and a wide Install button in reach of the thumb;
-        // the reward counted down in a pill at the top right that closes it once earned; then the end card over the page.
-        private static void Rewarded(RectTransform back, RectTransform area, Content ad, EditorFullScreenPlaceholder holder, IAdShowListener listener) {
-            back.GetComponent<Image>().color = colors.Page;
-            var column = new GameObject("Page", typeof(RectTransform)).GetComponent<RectTransform>();
-            column.SetParent(area, false);
-            var layout = column.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.childAlignment         = TextAnchor.UpperCenter;
-            layout.spacing                = 18 * Points();
-            layout.childControlWidth      = layout.childControlHeight = true;
-            layout.childForceExpandWidth  = true;
-            layout.childForceExpandHeight = false;
-
-            // The name and tagline centered together on the icon's middle.
-            var app = Fixed(column, 80);
-            Icon(app, ad.Icon, ad.Advertiser, new Vector2(0, .5f), new Vector2(20, 0), 80, 18);
-            Place(Label(app, Headline, 26, colors.Ink, FontStyle.Bold, TextAnchor.UpperLeft).rectTransform, new Vector2(0, 1), new Vector2(116, -12), new Vector2(228, 34));
-            Place(Label(app, $"{ad.Advertiser} · {FormatName(ad.Format)}", 14, colors.Gray, FontStyle.Normal, TextAnchor.UpperLeft).rectTransform, new Vector2(0, 1), new Vector2(116, -48), new Vector2(228, 20));
-
-            // The store's figures between two hairlines: the rating, the category, the developer.
-            var figures = Fixed(column, 66);
-            Hairline(figures, 16, true);
-            Hairline(figures, 16, false);
-            Figure(figures, 0, "RATINGS", "★ 4.8");
-            Figure(figures, 1, "CATEGORY", "Games");
-            Figure(figures, 2, "DEVELOPER", ad.Advertiser);
-
-            // The video, its pause and sound in a dark square flush on its bottom left corner as a video ad's player draws them, the Ad tag and the
-            // AdChoices flush on its top corners. On a tall screen its band takes the height
-            // the page leaves, the video across its middle on the creative's blurred copy, so the page has no dead gap; on a wide one the copy runs
-            // from the screen's left edge to the video's right, the screen's height.
-            var video = new GameObject("Video", typeof(RectTransform), typeof(RectMask2D), typeof(EditorAspectHeight)).GetComponent<RectTransform>();
-            video.SetParent(column, false);
-            var band = video.GetComponent<EditorAspectHeight>();
-            var stage = CreativeCopy(video, ad);
-            Stretch(stage);
-            var pane = CreativeCopy(back, ad);
-            var media = Media(video, ad);
-            CenterOn(stage, media);
-            CenterOn(pane, media);
-            media.anchorMin = new Vector2(0, .5f);
-            media.anchorMax = new Vector2(1, .5f);
-            media.offsetMin = media.offsetMax = Vector2.zero;
-            var across = media.gameObject.AddComponent<AspectRatioFitter>();
-            across.aspectMode  = AspectRatioFitter.AspectMode.WidthControlsHeight;
-            across.aspectRatio = 16 / 9f;
-            VideoControls(media, holder);
-            Marks(media);
-
-            var pitch = Fixed(column, 64);
-            var body  = Label(pitch, ad.Body, 15, colors.Gray, FontStyle.Normal, TextAnchor.UpperCenter);
-            Stretch(body.rectTransform);
-            body.rectTransform.offsetMin = new Vector2(28, 0) * Points();
-            body.rectTransform.offsetMax = new Vector2(-28, 0) * Points();
-
-            var install = Cta(area, 16, Install, colors.Primary, colors.OnPrimary, 24, ad.Url);
-
-            // A tall screen stacks the page down a column no wider than a store page on a tablet; a wide one puts the video at the left,
-            // as tall as fits under the pill, and the app, its figures, the pitch and Install down the right.
-            Responsive(area, size => {
-                var wide = size.x > size.y;
-                layout.spacing = (wide ? 6 : 18) * Points();
-                band.Flexible = !wide;
-                pane.gameObject.SetActive(wide);
-                if (!wide) {
-                    video.SetParent(column, false);
-                    video.SetSiblingIndex(2);
-                    var margin = Mathf.Max(0, (size.x - 600) / 2);
-                    Span(column, margin, margin, 84, 56, true);
-                    margin = Mathf.Max(24, (size.x - 360) / 2);
-                    Span(install, margin, margin, 20, 48);
-                    return;
-                }
-
-                var width = Mathf.Min(size.x / 2 - 32, (size.y - 72) * 16 / 9);
-                video.SetParent(area, false);
-                Place(video, new Vector2(0, .5f), new Vector2(16, -8), new Vector2(width, width * 9 / 16));
-                Place(pane, new Vector2(0, .5f), Vector2.zero, new Vector2(Screen.safeArea.xMin / Points() + 16 + width, back.rect.height / Points()));
-                var left = 16 + width + 16;
-                Span(column, left, 16, 76, 56, true);
-                var actionMargin = Mathf.Max(8, (size.x - left - 16 - 360) / 2);
-                Span(install, left + actionMargin, 16 + actionMargin, 16, 48);
-            });
-
-            var end = EndCard(area, ad);
-            var reward = RewardPill(area);
-            holder.Begin(listener, RewardSeconds, reward.Button, null, reward.Cross, reward.Text, null, end.Group, pageCopy: end.PageCopy);
-
-            // The player's controls as a video ad draws them: a translucent dark square flush on the picture's bottom left corner, the pause then the sound
-            // in it, white; sized as measured on a device.
-            static void VideoControls(Transform parent, EditorFullScreenPlaceholder holder) {
-                // Black at 30%: the video under it keeps seven tenths of its light, as measured.
-                var back = Box(parent, Shade(.3f));
-                Place(back.rectTransform, Vector2.zero, Vector2.zero, new Vector2(72, 40));
-                foreach (var (pause, x) in new[] { (true, 8f), (false, 40f) }) {
-                    var target = Box(back.transform, Color.clear);
-                    target.name          = pause ? "Pause" : "Sound";
-                    target.raycastTarget = true;
-                    Place(target.rectTransform, Vector2.zero, new Vector2(pause ? 0 : 36, 0), new Vector2(36, 40));
-                    var button = target.gameObject.AddComponent<Button>();
-                    button.transition = Selectable.Transition.None;
-                    var glyph = new GameObject("Glyph", typeof(RectTransform), typeof(CanvasRenderer), typeof(EditorVideoGlyphGraphic)).GetComponent<EditorVideoGlyphGraphic>();
-                    glyph.transform.SetParent(target.transform, false);
-                    glyph.Pause         = pause;
-                    glyph.raycastTarget = false;
-                    Place(glyph.rectTransform, Vector2.zero, new Vector2(x - (pause ? 0 : 36), 8), new Vector2(24, 24));
-                    button.onClick.AddListener(() => {
-                        if (pause) glyph.paused = holder.TogglePause();
-                        else glyph.muted = !glyph.muted;
-                        glyph.SetVerticesDirty();
-                    });
-                }
-            }
-        }
 
         // The pill a rewarded ad counts down in, at the top right, level with the Ad tag: its text, then, once the reward is earned, the close cross at its round end,
         // and the whole pill closes the ad. Colored as every format's close disc, over the page.
@@ -312,65 +453,6 @@ namespace RiseOn.Ads.Platforms.Editor {
             Place(divider, new Vector2(0, .5f), Vector2.zero, new Vector2(1, 30));
         }
 
-        // No cross, but a bar back to the game at the top, the theme's surface with its left end round, running off the right edge and as long as it holds:
-        // the game's icon and name, then in one slot a spinner while the close is held and Continue to app after. The bar says where the way out leads,
-        // which a cross does not; under it the card, the game dimmed around both.
-        private static void AppOpen(RectTransform area, Content ad, EditorFullScreenPlaceholder holder, IAdShowListener listener) {
-            const float barHeight = 48, iconSize = 26, nameLeft = 14 + iconSize + 10, nameGap = 24, chevronSize = 18;
-            var back = Box(area, colors.Surface, barHeight / 2);
-            back.raycastTarget = true;
-            var button = back.gameObject.AddComponent<Button>();
-            // Held without a sign, as AdMob holds it: no disabled tint.
-            button.transition = Selectable.Transition.None;
-            var bar = back.rectTransform;
-
-            var game = GameIcon();
-            var tile = Icon(bar, game.Length > 0 ? game[0] : null, Application.productName, new Vector2(0, .5f), new Vector2(14, 0), iconSize, 6, true);
-            if (game.Length > 1) {
-                tile.GetComponentInChildren<RawImage>().uvRect = adaptiveVisible;
-                var front = new GameObject("Foreground", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage)).GetComponent<RawImage>();
-                front.transform.SetParent(tile, false);
-                front.texture       = game[1];
-                front.uvRect        = adaptiveVisible;
-                front.raycastTarget = false;
-                Stretch(front.rectTransform);
-            }
-
-            // A long name gives way first.
-            var title     = Label(bar, Application.productName, 15, colors.Ink, FontStyle.Normal, TextAnchor.MiddleLeft);
-            var nameWidth = Mathf.Min(title.preferredWidth / Points() + 2, 140);
-            Place(title.rectTransform, new Vector2(0, .5f), new Vector2(nameLeft, 0), new Vector2(nameWidth, 24));
-
-            // The slot is as wide as Continue to app, so the bar keeps its length when the spinner gives way to it.
-            var ready     = Group(bar);
-            var go        = Label(ready, "Continue to app", 15, colors.Ink, FontStyle.Normal, TextAnchor.MiddleLeft);
-            var goWidth   = go.preferredWidth / Points() + 2;
-            var slotLeft  = nameLeft + nameWidth + nameGap;
-            var slotWidth = goWidth + chevronSize;
-            Place(go.rectTransform, new Vector2(0, .5f), new Vector2(slotLeft, 0), new Vector2(goWidth, 24));
-            var chevron = new GameObject("Chevron", typeof(RectTransform), typeof(CanvasRenderer), typeof(EditorChevronGraphic)).GetComponent<EditorChevronGraphic>();
-            chevron.transform.SetParent(ready, false);
-            chevron.color         = colors.Ink;
-            chevron.raycastTarget = false;
-            Place(chevron.rectTransform, new Vector2(0, .5f), new Vector2(slotLeft + goWidth, 0), new Vector2(chevronSize, chevronSize));
-
-            var waiting = Group(bar);
-            var spinner = new GameObject("Spinner", typeof(RectTransform), typeof(CanvasRenderer), typeof(EditorSpinnerGraphic)).GetComponent<EditorSpinnerGraphic>();
-            spinner.transform.SetParent(waiting, false);
-            spinner.color         = colors.Primary;
-            spinner.raycastTarget = false;
-            // At the slot's right end, turning about its own middle.
-            Place(spinner.rectTransform, new Vector2(0, .5f), new Vector2(slotLeft + slotWidth - 10, 0), new Vector2(20, 20));
-            spinner.rectTransform.pivot = new Vector2(.5f, .5f);
-
-            // Placed in the safe area, it runs on through the band right of it to the screen's edge.
-            var band = (Screen.width - Screen.safeArea.xMax) / Points();
-            Place(bar, Vector2.one, new Vector2(barHeight / 2 + band, -8), new Vector2(slotLeft + slotWidth + 8 + band + barHeight / 2, barHeight));
-
-            Card(area, ad, 16, 8 + barHeight + 16);
-            holder.Begin(listener, AppOpenCloseSeconds, button, null, ready.gameObject, null, null, null, waiting.gameObject);
-        }
-
         // The ad as one card, as the pack's native ads draw it, centered between the given points from the parent's bottom and top. A tall screen stacks the picture at the top,
         // as wide as the card and at most 60% of the room, over the logo, the headline, the advertiser, the pitch and an Install pill, all centered, the pill in reach of a
         // thumb; a wide screen puts the picture down the card's left. Short of room, the pitch goes first. The Ad tag and the AdChoices sit on the picture's top corners,
@@ -379,7 +461,7 @@ namespace RiseOn.Ads.Platforms.Editor {
         // advertiser, the pitch, the pill - no wider than 560 points; on a wide one the picture from the screen's left edge and the text's column keeps the close's
         // strip at its top.
         private static void Card(RectTransform parent, Content ad, float bottom, float top, bool spread = false) {
-            const float pad = 20, logoSize = 56, pill = 48, textMost = 560, controlColumn = 30 + 2 * 12;
+            const float Pad = 20, LogoSize = 56, Pill = 48, TextMost = 560, ControlColumn = 30 + 2 * 12;
             var card = Box(parent, colors.Surface);
             if (spread) card.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             var rect = card.rectTransform;
@@ -389,18 +471,18 @@ namespace RiseOn.Ads.Platforms.Editor {
             CenterOn(copy, picture);
             var logo    = new GameObject("Logo", typeof(RectTransform)).GetComponent<RectTransform>();
             logo.SetParent(rect, false);
-            Icon(logo, ad.Icon, ad.Advertiser, new Vector2(.5f, .5f), Vector2.zero, logoSize, 12);
+            Icon(logo, ad.Icon, ad.Advertiser, new Vector2(.5f, .5f), Vector2.zero, LogoSize, 12);
             var headline   = Label(rect, Headline, 20, colors.Ink, FontStyle.Bold, TextAnchor.UpperCenter);
             // The advertiser and its rating, a step under the headline and apart from the pitch, as the pack's native card writes them.
             var advertiser = Label(rect, $"{ad.Advertiser} · {Rating}", 13, new Color(colors.Ink.r, colors.Ink.g, colors.Ink.b, .7f), FontStyle.Normal, TextAnchor.UpperCenter);
             var body       = Label(rect, ad.Body, 14, colors.Gray, FontStyle.Normal, TextAnchor.UpperCenter);
-            var install    = Cta(rect, 16, Install, colors.Primary, colors.OnPrimary, pill / 2, ad.Url);
+            var install    = Cta(rect, 16, Install, colors.Primary, colors.OnPrimary, Pill / 2, ad.Url);
             // Only the marks clear the rounded corners, never the creative.
             var markIndex = picture.childCount;
             Marks(picture);
             var adTag = (RectTransform)picture.GetChild(markIndex);
             var choices = (RectTransform)picture.GetChild(markIndex + 1);
-            const float inset = 0f;
+            const float Inset = 0f;
 
             Responsive(parent, size => {
                 body.text = ad.Body;
@@ -412,90 +494,90 @@ namespace RiseOn.Ads.Platforms.Editor {
                 var room   = size.y - bottom - top;
                 var width  = spread ? size.x : Mathf.Min(size.x - 32, wide ? 760 : 440);
                 var height = spread ? room : Mathf.Min(room, 420);
-                var media  = wide ? Mathf.Min(width * .58f, (height - 2 * inset) * 16 / 9) : width;
-                var column = Mathf.Min(wide ? width - media - inset : width, spread ? textMost : float.MaxValue) - 2 * pad;
+                var media  = wide ? Mathf.Min(width * .58f, (height - 2 * Inset) * 16 / 9) : width;
+                var column = Mathf.Min(wide ? width - media - Inset : width, spread ? TextMost : float.MaxValue) - 2 * Pad;
                 var most   = body.fontSize * 3.5f / Points();
                 var three  = headline.fontSize * 3.6f / Points();
                 var lines  = Mathf.Min(Measure(headline, column), three) + 2 + Measure(advertiser, column);
                 var pitch  = Mathf.Min(Measure(body, column), most) + 12;
                 // The logo, the lines, the pitch and the pill with their gaps, inside the padding.
                 var actionGap = 24f;
-                var text = logoSize + 12 + lines + pitch + actionGap + pill;
+                var text = LogoSize + 12 + lines + pitch + actionGap + Pill;
                 // The close's strip: 12 points down, 30 tall, 4 under it.
-                const float strip = 46;
+                const float Strip = 46;
                 // Shrink the gap before giving up a whole body line.
-                if (wide ? text > height - pad - (spread ? strip : pad) : room - text - 2 * pad < 120) {
+                if (wide ? text > height - Pad - (spread ? Strip : Pad) : room - text - 2 * Pad < 120) {
                     text -= actionGap - 12;
                     actionGap = 12;
                 }
                 if (wide) {
-                    var free = height - pad - (spread ? strip : pad) - (text - pitch) - 12;
+                    var free = height - Pad - (spread ? Strip : Pad) - (text - pitch) - 12;
                     most = WholeTextHeight(body, column, Mathf.Max(0, free));
                     text += most + 12 - pitch;
                     pitch = most + 12;
                 }
-                body.enabled = wide ? most > 0 : room - (text + 2 * pad) >= 120;
+                body.enabled = wide ? most > 0 : room - (text + 2 * Pad) >= 120;
                 if (!body.enabled) text -= pitch;
 
                 if (spread && !wide) {
                     Place(rect, new Vector2(.5f, 0), new Vector2(0, bottom), new Vector2(width, room));
                     foreach (var label in new[] { headline, advertiser, body }) label.alignment = TextAnchor.UpperLeft;
                     // From the foot up: the pill, the pitch, the row of the logo beside the name and the advertiser, read from the left.
-                    var foot  = room - pad - 8 - pill;
+                    var foot  = room - Pad - 8 - Pill;
                     var left  = -column / 2;
-                    var name  = column - logoSize - 12;
+                    var name  = column - LogoSize - 12;
                     var two   = headline.fontSize * 2.4f / Points();
                     var named = Mathf.Min(Measure(headline, name), two) + 2 + Measure(advertiser, name);
-                    var row   = Mathf.Max(logoSize, named);
+                    var row   = Mathf.Max(LogoSize, named);
                     var told  = Mathf.Min(Measure(body, column), body.fontSize * 2.4f / Points());
-                    body.enabled = Picture(width, strip, Strip(foot, actionGap, told, row, true)).Height >= 120;
-                    var stripTop = Strip(foot, actionGap, told, row, body.enabled);
-                    var shot     = Picture(width, strip, stripTop);
+                    body.enabled = Picture(width, Strip, StripTop(foot, actionGap, told, row, true)).Height >= 120;
+                    var stripTop = StripTop(foot, actionGap, told, row, body.enabled);
+                    var shot     = Picture(width, Strip, stripTop);
                     Place(picture, new Vector2(.5f, 1), new Vector2(0, -(shot.Top + (stripTop - shot.Top - shot.Height) / 2)), new Vector2(shot.Width, Mathf.Max(0, shot.Height)));
                     // The stage: from the screen's top down to the app's strip.
                     Place(copy, new Vector2(.5f, 1), Vector2.zero, new Vector2(width, stripTop));
-                    Place(logo, new Vector2(.5f, 1), new Vector2(left + logoSize / 2, -(stripTop + pad + (row - logoSize) / 2)), new Vector2(logoSize, logoSize));
-                    var advertiserTop = Row(headline, left + logoSize + 12 + name / 2, stripTop + pad + (row - named) / 2, name, two) + 2;
-                    Row(advertiser, left + logoSize + 12 + name / 2, advertiserTop, name);
-                    if (body.enabled) Row(body, 0, stripTop + pad + row + 12, column, told);
-                    Place(install, new Vector2(.5f, 1), new Vector2(0, -foot), new Vector2(Mathf.Min(column, 360), pill));
+                    Place(logo, new Vector2(.5f, 1), new Vector2(left + LogoSize / 2, -(stripTop + Pad + (row - LogoSize) / 2)), new Vector2(LogoSize, LogoSize));
+                    var advertiserTop = Row(headline, left + LogoSize + 12 + name / 2, stripTop + Pad + (row - named) / 2, name, two) + 2;
+                    Row(advertiser, left + LogoSize + 12 + name / 2, advertiserTop, name);
+                    if (body.enabled) Row(body, 0, stripTop + Pad + row + 12, column, told);
+                    Place(install, new Vector2(.5f, 1), new Vector2(0, -foot), new Vector2(Mathf.Min(column, 360), Pill));
                     return;
                 }
 
                 if (wide) {
                     Place(rect, new Vector2(.5f, 0), new Vector2(0, bottom + (room - height) / 2), new Vector2(width, height));
-                    Place(picture, new Vector2(0, 1), new Vector2(inset, -inset), new Vector2(media, height - 2 * inset));
+                    Place(picture, new Vector2(0, 1), new Vector2(Inset, -Inset), new Vector2(media, height - 2 * Inset));
                     // From the card's left edge to the picture's right, the card's height.
-                    Place(copy, new Vector2(0, 1), Vector2.zero, new Vector2(inset + media, height));
+                    Place(copy, new Vector2(0, 1), Vector2.zero, new Vector2(Inset + media, height));
                 } else {
-                    media  = Mathf.Min((width - 2 * inset) * 9 / 16, room * .6f, room - inset - text - 2 * pad);
-                    height = inset + media + text + 2 * pad;
+                    media  = Mathf.Min((width - 2 * Inset) * 9 / 16, room * .6f, room - Inset - text - 2 * Pad);
+                    height = Inset + media + text + 2 * Pad;
                     Place(rect, new Vector2(.5f, 0), new Vector2(0, bottom + (room - height) / 2), new Vector2(width, height));
-                    Place(picture, new Vector2(.5f, 1), new Vector2(0, -inset), new Vector2(width - 2 * inset, media));
+                    Place(picture, new Vector2(.5f, 1), new Vector2(0, -Inset), new Vector2(width - 2 * Inset, media));
                     // From the card's top edge to the picture's foot, the card's width.
-                    Place(copy, new Vector2(.5f, 1), Vector2.zero, new Vector2(width, inset + media));
+                    Place(copy, new Vector2(.5f, 1), Vector2.zero, new Vector2(width, Inset + media));
                 }
 
                 // Down the column: under the picture on a tall screen, centered beside it on a wide one.
-                var x = wide ? (media + inset) / 2 : 0;
-                var y = wide ? Mathf.Max(spread ? strip : 0, (height - text) / 2) : inset + media + pad;
-                Place(logo, new Vector2(.5f, 1), new Vector2(x, -y), new Vector2(logoSize, logoSize));
-                y = Row(headline, x, y + logoSize + 12, column, three) + 2;
+                var x = wide ? (media + Inset) / 2 : 0;
+                var y = wide ? Mathf.Max(spread ? Strip : 0, (height - text) / 2) : Inset + media + Pad;
+                Place(logo, new Vector2(.5f, 1), new Vector2(x, -y), new Vector2(LogoSize, LogoSize));
+                y = Row(headline, x, y + LogoSize + 12, column, three) + 2;
                 y = Row(advertiser, x, y, column);
                 if (body.enabled) {
                     FitWholeText(body, column, most);
                     y = Row(body, x, y + 12, column, most);
                 }
-                Place(install, new Vector2(.5f, 1), new Vector2(x, -(y + actionGap)), new Vector2(Mathf.Min(column, 360), pill));
+                Place(install, new Vector2(.5f, 1), new Vector2(x, -(y + actionGap)), new Vector2(Mathf.Min(column, 360), Pill));
                 if (!spread) ApplyCardCoverage(card, copy);
             });
 
             // The picture, as large as it goes over the strip: under the controls' strip at the whole width, or up to the top between their columns.
-            static float Strip(float foot, float actionGap, float told, float row, bool pitch) => foot - actionGap - (pitch ? told + 12 : 0) - row - pad;
+            static float StripTop(float foot, float actionGap, float told, float row, bool pitch) => foot - actionGap - (pitch ? told + 12 : 0) - row - Pad;
 
             static (float Top, float Width, float Height) Picture(float width, float strip, float above) {
                 var under   = Mathf.Min(width * 9 / 16, above - strip);
-                var between = Mathf.Min((width - 2 * controlColumn) * 9 / 16, above);
+                var between = Mathf.Min((width - 2 * ControlColumn) * 9 / 16, above);
                 return between * between > under * under ? (0, between * 16 / 9, between) : (strip, Mathf.Min(width, under * 16 / 9), under);
             }
 
@@ -583,62 +665,6 @@ namespace RiseOn.Ads.Platforms.Editor {
             watcher.Check();
         }
 
-        // A standard or adaptive box at its place in the safe area, framed by a hairline, 12 points in on both sides: the logo, the headline
-        // over the Ad tag and the advertiser with its rating, and the Install pill; the AdChoices in the top right corner, clear of the pill's round end.
-        private static GameObject Banner(Content ad, bool adaptive, AdScreenPosition position) {
-            var box   = Slot("Banner Placeholder", new Vector2(320, 50), adaptive, position);
-            var inner = (RectTransform) box.GetChild(0);
-            if (adaptive) Responsive(box.parent, size => {
-                var screenHeight = ((RectTransform) box.root).rect.height / Points();
-                var height = AnchoredAdaptiveHeight(Mathf.FloorToInt(size.x), screenHeight);
-                box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height * Points());
-            });
-
-            Icon(inner, ad.Icon, ad.Advertiser, new Vector2(0, .5f), new Vector2(12, 0), 36, 8);
-            var install = Cta(inner, 14, Install, colors.Primary, colors.OnPrimary, 16, ad.Url);
-            Place(install, new Vector2(1, .5f), new Vector2(-12, 0), new Vector2(88, 32));
-            AdChoices(inner, Vector2.one, Vector2.zero);
-            AppLines(inner, ad, 60, 112, 4, 14);
-            return box.root.gameObject;
-
-            // Google play-services-ads-api 25.5.0: AdSize -> internal.util.client.zzf.zzk (javap).
-            // https://developers.google.com/admob/unity/banner/anchored-adaptive
-            // MAX documents the same 50-point minimum and 15% cap; use Google's 90-point cap for both targets.
-            // https://support.applovin.com/en/max/unity/ad-formats/banner-and-mrec-ads
-            static float AnchoredAdaptiveHeight(int width, float screenHeight) {
-                var height = width > 655 ? width / 728f * 90
-                           : width > 632 ? 81
-                           : width > 526 ? width / 468f * 60
-                           : width > 432 ? 68
-                           : width / 320f * 50;
-                // Java Math.round rounds halves up, unlike Mathf.RoundToInt.
-                var rounded = Mathf.FloorToInt(height + .5f);
-                var cap = Mathf.Min(90, Mathf.FloorToInt(Mathf.FloorToInt(screenHeight + .5f) * .15f + .5f));
-                return Mathf.Max(50, Mathf.Min(rounded, cap));
-            }
-        }
-
-        // The picture over the top part, the Ad tag and the AdChoices flush on its corners; under it the logo, the headline over the Ad tag and the advertiser,
-        // and the Install pill across the foot, the logo, the text and the pill on the same 12 point edges.
-        private static GameObject MRec(Content ad, AdScreenPosition position) {
-            const float under = 250 * .46f;
-            var box = Slot("MRec Placeholder", new Vector2(300, 250), false, position);
-            box.gameObject.AddComponent<RectMask2D>();
-            var picture = Media(box, ad);
-            picture.anchorMin = new Vector2(0, under / 250);
-            picture.anchorMax = Vector2.one;
-            picture.offsetMin = picture.offsetMax = Vector2.zero;
-            Marks(picture);
-
-            var install = Cta(box, 16, Install, colors.Primary, colors.OnPrimary, 24, ad.Url);
-            Span(install, 12, 12, 12, 48);
-            // The logo and its lines centered in what the pill leaves under the picture.
-            var middle = (12 + 48 + under) / 2;
-            Icon(box, ad.Icon, ad.Advertiser, Vector2.zero, new Vector2(12, middle - 20), 40, 9);
-            AppLines(box, ad, 64, 12, 250 - middle - 21, 16, false);
-            return box.root.gameObject;
-        }
-
         // The headline over the Ad tag, unless the ad carries it elsewhere, and the advertiser with its rating, left aligned, the given points from the
         // parent's sides and its top; the headline as large as given.
         private static void AppLines(RectTransform parent, Content ad, float left, float right, float top, float points, bool tagged = true) {
@@ -698,6 +724,19 @@ namespace RiseOn.Ads.Platforms.Editor {
             Stretch(inner);
 
             return rect;
+
+            static Vector2 Anchor(AdScreenPosition position) {
+                switch (position) {
+                    case AdScreenPosition.TopLeft:     return new Vector2(0, 1);
+                    case AdScreenPosition.Top:         return new Vector2(.5f, 1);
+                    case AdScreenPosition.TopRight:    return new Vector2(1, 1);
+                    case AdScreenPosition.Center:      return new Vector2(.5f, .5f);
+                    case AdScreenPosition.BottomLeft:  return new Vector2(0, 0);
+                    case AdScreenPosition.Bottom:      return new Vector2(.5f, 0);
+                    case AdScreenPosition.BottomRight: return new Vector2(1, 0);
+                    default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
+                }
+            }
         }
 
         // The creative in the advertiser's colors, the format's name on it over a smaller Test ad when labelled.
@@ -802,13 +841,13 @@ namespace RiseOn.Ads.Platforms.Editor {
             var text = Label(button.transform, label, points, color, FontStyle.Bold, TextAnchor.MiddleCenter);
             Stretch(text.rectTransform);
             return button.rectTransform;
-        }
 
-        // A press on the call to action opens the site, as a real ad's opens its store or page; the ad stays up.
-        private static void Opens(Button button, string url) {
-            if (string.IsNullOrEmpty(url)) return;
+            // A press on the call to action opens the site, as a real ad's opens its store or page; the ad stays up.
+            static void Opens(Button button, string url) {
+                if (string.IsNullOrEmpty(url)) return;
 
-            button.onClick.AddListener(() => Application.OpenURL(url));
+                button.onClick.AddListener(() => Application.OpenURL(url));
+            }
         }
 
         private static GameObject Cross(Transform parent, Color color) {
@@ -837,50 +876,11 @@ namespace RiseOn.Ads.Platforms.Editor {
             return (button, count, Cross(back.transform, ink));
         }
 
-        // The game's icon as the build target's would ship, for the bar back to the game: the target's own icons first, a plain one before an adaptive one,
-        // then the Default Icon. One texture, or an adaptive icon's background and foreground; none when Player Settings has none.
-        private static Texture[] GameIcon() {
-            var target  = NamedBuildTarget.FromBuildTargetGroup(BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget));
-            Texture[] layered = null;
-            foreach (var kind in PlayerSettings.GetSupportedIconKinds(target)) {
-                foreach (var icon in PlayerSettings.GetPlatformIcons(target, kind)) {
-                    var textures = icon.GetTextures();
-                    if (textures.Length == 1 && textures[0]) return textures;
-                    if (textures.Length > 1 && textures[0] && textures[1]) layered ??= new Texture[] { textures[0], textures[1] };
-                }
-            }
-
-            if (layered != null) return layered;
-
-            foreach (var icon in PlayerSettings.GetIcons(target, IconKind.Any)) {
-                if (icon) return new Texture[] { icon };
-            }
-
-            foreach (var icon in PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any)) {
-                if (icon) return new Texture[] { icon };
-            }
-
-            return Array.Empty<Texture>();
-        }
-
         private static string FormatName(AdFormat format) {
             switch (format) {
                 case AdFormat.RewardedInterstitial: return "Rewarded Interstitial";
                 case AdFormat.AppOpen:              return "App Open";
                 default:                            return format.ToString();
-            }
-        }
-
-        private static Vector2 Anchor(AdScreenPosition position) {
-            switch (position) {
-                case AdScreenPosition.TopLeft:     return new Vector2(0, 1);
-                case AdScreenPosition.Top:         return new Vector2(.5f, 1);
-                case AdScreenPosition.TopRight:    return new Vector2(1, 1);
-                case AdScreenPosition.Center:      return new Vector2(.5f, .5f);
-                case AdScreenPosition.BottomLeft:  return new Vector2(0, 0);
-                case AdScreenPosition.Bottom:      return new Vector2(.5f, 0);
-                case AdScreenPosition.BottomRight: return new Vector2(1, 0);
-                default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
             }
         }
 
@@ -1005,14 +1005,14 @@ namespace RiseOn.Ads.Platforms.Editor {
                 Body = $"This {FormatName(format)} test ad stands in for {Advertiser}'s. On a device, the real ad shows here.";
                 (From, To) = Brand(Advertiser);
                 Url        = Site(Advertiser);
-            }
 
-            private static string Site(string advertiser) {
-                switch (advertiser) {
-                    case "AdMob":     return "https://admob.google.com/home/";
-                    case "MAX":       return "https://www.applovin.com/en/monetization";
-                    case "LevelPlay": return "https://unity.com/products/levelplay";
-                    default:          return null;
+                static string Site(string advertiser) {
+                    switch (advertiser) {
+                        case "AdMob":     return "https://admob.google.com/home/";
+                        case "MAX":       return "https://www.applovin.com/en/monetization";
+                        case "LevelPlay": return "https://unity.com/products/levelplay";
+                        default:          return null;
+                    }
                 }
             }
 
@@ -1098,64 +1098,64 @@ namespace RiseOn.Ads.Platforms.Editor {
             if (waiting) waiting.SetActive(!done);
             if (pageCopy && !copying && left <= CopyLead) {
                 copying = true;
-                StartCoroutine(CopyPage());
-            }
-        }
-
-        // The screen at the end of a frame, shrunk and box-blurred as the device blurs a creative's copy. A frame that never ends - batch mode has
-        // none - leaves the end card on its veil alone.
-        private IEnumerator CopyPage() {
-            yield return new WaitForEndOfFrame();
-            var shot = ScreenCapture.CaptureScreenshotAsTexture();
-            Texture2D copy;
-            try {
-                copy = Blurred(shot);
-            } finally {
-                Destroy(shot);
-            }
-            if (!pageCopy) {
-                Destroy(copy);
-                yield break;
+                StartCoroutine(CopyPage(this));
             }
 
-            ReleaseCopy();
-            ownedPageCopy = copy;
-            pageCopy.texture = copy;
-            pageCopy.enabled = true;
-        }
+            // The screen at the end of a frame, shrunk and box-blurred as the device blurs a creative's copy. A frame that never ends - batch mode has
+            // none - leaves the end card on its veil alone.
+            static IEnumerator CopyPage(EditorFullScreenPlaceholder context) {
+                yield return new WaitForEndOfFrame();
+                var shot = ScreenCapture.CaptureScreenshotAsTexture();
+                Texture2D copy;
+                try {
+                    copy = Blurred(shot);
+                } finally {
+                    Destroy(shot);
+                }
+                if (!context.pageCopy) {
+                    Destroy(copy);
+                    yield break;
+                }
 
-        private static Texture2D Blurred(Texture2D shot) {
-            var scale  = Mathf.Min(1, 1 / (CopyPixelPoints * EditorPlaceholdersUI.Points()));
-            var width  = Mathf.Max(1, Mathf.RoundToInt(shot.width * scale));
-            var height = Mathf.Max(1, Mathf.RoundToInt(shot.height * scale));
-            var source = shot.GetPixels();
-            var pixels = new Color[width * height];
-            // Each small pixel the mean of the block it covers.
-            for (var y = 0; y < height; ++y) {
-                var fromY = y * shot.height / height;
-                var toY   = Mathf.Max(fromY + 1, (y + 1) * shot.height / height);
-                for (var x = 0; x < width; ++x) {
-                    var fromX = x * shot.width / width;
-                    var toX   = Mathf.Max(fromX + 1, (x + 1) * shot.width / width);
-                    var sum   = Color.clear;
-                    for (var sy = fromY; sy < toY; ++sy) {
-                        for (var sx = fromX; sx < toX; ++sx) sum += source[sy * shot.width + sx];
+                context.ReleaseCopy();
+                context.ownedPageCopy = copy;
+                context.pageCopy.texture = copy;
+                context.pageCopy.enabled = true;
+
+                static Texture2D Blurred(Texture2D shot) {
+                    var scale  = Mathf.Min(1, 1 / (CopyPixelPoints * EditorPlaceholdersUI.Points()));
+                    var width  = Mathf.Max(1, Mathf.RoundToInt(shot.width * scale));
+                    var height = Mathf.Max(1, Mathf.RoundToInt(shot.height * scale));
+                    var source = shot.GetPixels();
+                    var pixels = new Color[width * height];
+                    // Each small pixel the mean of the block it covers.
+                    for (var y = 0; y < height; ++y) {
+                        var fromY = y * shot.height / height;
+                        var toY   = Mathf.Max(fromY + 1, (y + 1) * shot.height / height);
+                        for (var x = 0; x < width; ++x) {
+                            var fromX = x * shot.width / width;
+                            var toX   = Mathf.Max(fromX + 1, (x + 1) * shot.width / width);
+                            var sum   = Color.clear;
+                            for (var sy = fromY; sy < toY; ++sy) {
+                                for (var sx = fromX; sx < toX; ++sx) sum += source[sy * shot.width + sx];
+                            }
+
+                            pixels[y * width + x] = sum / ((toX - fromX) * (toY - fromY));
+                        }
                     }
 
-                    pixels[y * width + x] = sum / ((toX - fromX) * (toY - fromY));
+                    var scratch = new Color[pixels.Length];
+                    for (var pass = 0; pass < BlurPasses; ++pass) {
+                        BoxBlur(pixels, scratch, width, height, 1, width);
+                        BoxBlur(scratch, pixels, height, width, width, 1);
+                    }
+
+                    var copy = new Texture2D(width, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                    copy.SetPixels(pixels);
+                    copy.Apply();
+                    return copy;
                 }
             }
-
-            var scratch = new Color[pixels.Length];
-            for (var pass = 0; pass < BlurPasses; ++pass) {
-                BoxBlur(pixels, scratch, width, height, 1, width);
-                BoxBlur(scratch, pixels, height, width, width, 1);
-            }
-
-            var copy = new Texture2D(width, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            copy.SetPixels(pixels);
-            copy.Apply();
-            return copy;
         }
 
         // One pass along each line: the mean of the pixels within the radius, the edge pixel standing in past the ends.

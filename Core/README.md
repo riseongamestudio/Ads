@@ -23,6 +23,7 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 - [Nền tảng khác](#nền-tảng-khác)
 - [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
 - [Consent của SDK](#consent-của-sdk)
+- [Thành phần](#thành-phần)
 - [Lịch sử thay đổi](#lịch-sử-thay-đổi)
 - [Giấy phép](#giấy-phép)
 
@@ -32,9 +33,9 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của trang cài đặt |
-| `com.riseon.consent` 2.1.0 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
-| `com.riseon.utils` 2.1.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
-| `com.riseon.serializables` 1.0.6 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
+| `com.riseon.consent` 3.0.0 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
+| `com.riseon.utils` 3.0.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
+| `com.riseon.serializables` 2.0.1 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
 | `com.cysharp.unitask` 2.5.11 | Tự cài theo `package.json`, từ OpenUPM | Các hàm `async` |
 | `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Màn che và ad mẫu trong Editor, cửa sổ `AdsDebugger` |
 | Ít nhất một adapter | `com.riseon.ads.admob`, `com.riseon.ads.max` hoặc `com.riseon.ads.levelplay` | Mediation chạy quảng cáo |
@@ -51,6 +52,7 @@ OpenUPM với scope `com.cysharp`, `com.google` (UniTask, External Dependency Ma
 của `com.riseon.consent`), vào `Packages/manifest.json`, rồi thêm package và adapter
 cần dùng:
 
+<!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
@@ -70,6 +72,7 @@ cần dùng:
   }
 }
 ```
+<!-- /riseon:self-install -->
 
 Mỗi adapter cần thêm registry của SDK nó dùng, xem README của adapter.
 
@@ -175,11 +178,15 @@ https://github.com/riseongamestudio/Ads.git?path=/Core
   vẽ ad giả ghi tên mediation sẽ phục vụ nó (xem dưới). Native vẫn dùng bản xem
   trước của mediation.
 
-Chi tiết từng khái niệm trong README của thư mục:
-[Chain](Runtime/Chain/README.md),
-[Cover](Runtime/Cover/README.md) (thứ tự lớp, pause),
-[Debugger](Runtime/Debugger/README.md),
-[Mediations](Runtime/Mediations/README.md).
+## Thành phần
+
+| Thành phần | Mục đích | Dành cho |
+|---|---|---|
+| [Chain](Runtime/Chain/README.md) | Nối ad full-screen và collapsible | Dev viết luồng hiển thị quảng cáo |
+| [Cover](Runtime/Cover/README.md) | Màn che, pause và thứ tự lớp native | Dev tích hợp hoặc bảo trì cầu nối native |
+| [Debugger](Runtime/Debugger/README.md) | Advertising ID và công cụ kiểm SDK | Dev kiểm quảng cáo trên thiết bị |
+| [Mediations](Runtime/Mediations/README.md) | Contract adapter và callback SDK | Dev viết adapter mediation |
+
 
 ## `AdsSdk`
 
@@ -481,16 +488,10 @@ safe area, cao 50–90pt và không quá 15% chiều cao; MRec chỉ có một b
 
 ## Nền tảng khác
 
-Trên mọi nền tảng ngoài Android và iOS (WebGL, bản build desktop), SDK của các mediation (AdMob, MAX, LevelPlay) không
-chạy. Game không phải gỡ pack hay bọc code gọi pack bằng `#if` để build cho các nền
-tảng này:
-
-- Lúc chạy, `AdsSdk` ghi một lỗi vào log rồi xong khởi động mà không khởi động mediation
-  nào: `WaitUntilInitializedAsync()` hoàn thành, `IsReady` của mọi format là `false`,
-  các hàm `Show...Async` trả `false` mà không hiện gì (rewarded không thưởng), banner
-  và MRec không hiện.
-- `DefaultAdsManager` chạy như khi không mediation nào có ad: không hiện gì; ad lúc mở
-  game thôi chờ khi game rời scene đầu, game không bị chặn.
+Dev build game dùng Ads Core chọn **Android hoặc iOS**. Dependency bắt buộc
+`com.riseon.consent` chặn build cho WebGL và desktop ở bước kiểm trước build.
+Dev kiểm luồng và giao diện quảng cáo trong Play mode của Unity Editor dùng
+[preview](#trong-editor); preview không mở hỗ trợ build desktop hoặc WebGL.
 
 ## Hướng dẫn nhanh
 

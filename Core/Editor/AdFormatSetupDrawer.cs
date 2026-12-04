@@ -1,4 +1,5 @@
 ﻿using System;
+using RiseOn.Serializables;
 using System.Collections.Generic;
 using System.Linq;
 using RiseOn.Utils.Editor;
@@ -34,8 +35,8 @@ namespace RiseOn.Ads.Editor {
         // Each format's section keeps its fold on its entry of the map, so an Alt+click on Formats folds them all; the natives start folded.
         protected override void Initialize() {
             Section.Restore(Property);
-            foreach (var entry in Property.Children[nameof(AdFormatSetup.priorities)].Children["entries"].Children) {
-                if (entry.Children["key"].ValueEntry.WeakSmartValue is AdFormat format) Section.Restore(entry, !format.IsNative());
+            foreach (var entry in Property.Children[nameof(AdFormatSetup.priorities)].Children[nameof(EnumMap<AdFormat, AdPlatformValue<AdPriorityList>>.entries)].Children) {
+                if (entry.Children[nameof(EnumMapEntry<AdFormat, AdPlatformValue<AdPriorityList>>.key)].ValueEntry.WeakSmartValue is AdFormat format) Section.Restore(entry, !format.IsNative());
             }
         }
 
@@ -44,7 +45,7 @@ namespace RiseOn.Ads.Editor {
             if (!section.Open) return;
 
             var priorities = Property.Children[nameof(AdFormatSetup.priorities)];
-            var entries    = priorities.Children["entries"].Children.ToDictionary(entry => entry.Children["key"].ValueEntry.WeakSmartValue as AdFormat? ?? (AdFormat) (-1));
+            var entries    = priorities.Children[nameof(EnumMap<AdFormat, AdPlatformValue<AdPriorityList>>.entries)].Children.ToDictionary(entry => entry.Children[nameof(EnumMapEntry<AdFormat, AdPlatformValue<AdPriorityList>>.key)].ValueEntry.WeakSmartValue as AdFormat? ?? (AdFormat) (-1));
             var formats    = Enum.GetValues(typeof(AdFormat)).Cast<AdFormat>().ToList();
             if (formats.Any(format => !entries.ContainsKey(format))) {
                 priorities.Draw(mediations);
@@ -66,7 +67,7 @@ namespace RiseOn.Ads.Editor {
                     ? Section.Foldout(entry, name, MediationsTip, barValue: true)
                     : new Section(name, MediationsTip, barValue: true, barOnly: true);
                 // The mediations' Remote Config key at the end of the line, locked without that pack.
-                AdPlatformValueRows.DrawOnBar(entry.Children["value"], (rect, row) => AdPriorityListDrawer.Draw(rect, settings, () => (AdPriorityList) row.ValueEntry.WeakSmartValue, format),
+                AdPlatformValueRows.DrawOnBar(entry.Children[nameof(EnumMapEntry<AdFormat, AdPlatformValue<AdPriorityList>>.value)], (rect, row) => AdPriorityListDrawer.Draw(rect, settings, () => (AdPriorityList) row.ValueEntry.WeakSmartValue, format),
                     settings ? rect => AdRemoteKeyDrawer.Draw(rect, settings, format) : null);
                 if (look == null || !sub.Open) continue;
 

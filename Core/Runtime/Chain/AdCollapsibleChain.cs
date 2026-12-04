@@ -40,7 +40,9 @@ namespace RiseOn.Ads {
 
         /// <summary>An ad that closes as the page's Formats section says.</summary>
         /// <param name="onDisplayed">Called on Unity's thread once this ad has slid in or swapped in.</param>
-        public AdCollapsibleChain Then(Action onDisplayed = null) => Then(host.CollapsibleClose, onDisplayed);
+        public AdCollapsibleChain Then(Action onDisplayed = null) {
+            return Then(host.CollapsibleClose, onDisplayed);
+        }
 
         /// <summary>An ad that closes as <paramref name="close"/> says.</summary>
         /// <param name="onDisplayed">Called on Unity's thread once this ad has slid in or swapped in.</param>

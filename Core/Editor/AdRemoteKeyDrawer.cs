@@ -34,12 +34,13 @@ namespace RiseOn.Ads.Editor {
                 EditorUtility.SetDirty(settings);
             });
             GUI.Label(rect, new GUIContent("", Tooltip));
-#else
-            DrawNoPack(rect);
+            return;
 #endif
+#pragma warning disable CS0162 // Unreachable code detected
+            DrawNoPack(rect);
+#pragma warning restore CS0162 // Unreachable code detected
         }
 
-#if !ADS_SUPPORT_REMOTECONFIG
         private static readonly GUIContent noRemoteConfig = new("No Remote Config", "The project lacks com.riseon.firebase.remoteconfig, so there is no Remote Config key to pick and the page's value holds. Install that pack to pick one.");
 
         /// <summary>A Remote Config key's drop-down in a project without that pack: locked, saying why.</summary>
@@ -47,7 +48,6 @@ namespace RiseOn.Ads.Editor {
             using (new EditorGUI.DisabledScope(true)) EditorGUI.DropdownButton(rect, noRemoteConfig, FocusType.Passive, EditorStyles.popup);
             GUI.Label(rect, new GUIContent("", noRemoteConfig.tooltip));
         }
-#endif
     }
 
     /// <summary>The Remote Config pack's keys by the type of their value: string keys name a format's mediations, float and bool keys a format's rule; none without the pack.</summary>

@@ -19,11 +19,9 @@ namespace RiseOn.Ads {
                     return (id, problem);
                 }
                 case RuntimePlatform.IPhonePlayer: {
-                    // UnityEngine.iOS is in the iOS player only.
-#if UNITY_IOS
-                    var id = UnityEngine.iOS.Device.advertisingIdentifier;
-#else
                     string id = null;
+#if UNITY_IOS
+                    id = UnityEngine.iOS.Device.advertisingIdentifier;
 #endif
                     if (string.IsNullOrEmpty(id) || id is Zeros) return (null, "No IDFA: this app is not allowed to track");
                     return (id, null);

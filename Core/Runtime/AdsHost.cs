@@ -144,7 +144,7 @@ namespace RiseOn.Ads {
                 }
 
                 // Side by side: Remote Config fetches while the player answers the consent form.
-                var resolving = ResolvePrioritiesAsync();
+                var resolving = ResolvePrioritiesAsync(this);
                 var consent   = await ConsentFlow.WaitUntilCompleteAsync();
                 await resolving;
                 cancellationToken.ThrowIfCancellationRequested();
@@ -161,6 +161,49 @@ namespace RiseOn.Ads {
                     initialized.TrySetResult();
                 }
             }
+
+            // Fixed before any mediation starts, so each loads the formats it serves from the start; a change published later shows from the next launch.
+            static async UniTask ResolvePrioritiesAsync(AdsHost context) {
+#if ADS_SUPPORT_REMOTECONFIG
+                if (!context.settings.HasRemoteKeys) return;
+
+                await RemoteConfigInit.WaitUntilCompleteAsync();
+                foreach (var (format, key) in context.settings.RemoteKeys) {
+                    if (key.Id == 0) continue;
+
+                    // The page reports a key removed from Remote Config, and stops the build.
+                    if (Parse(context.settings, format, ((RemoteKey) key.Id).Get<string>().Value) is { } ids) context.priorities[format] = ids;
+                }
+#endif
+                await UniTask.CompletedTask;
+
+#if ADS_SUPPORT_REMOTECONFIG
+                static string[] Parse(AdsSettings settings, AdFormat format, string text) {
+                    text = text?.Trim();
+                    if (string.IsNullOrEmpty(text)) return null;
+                    if (text == "off") return Array.Empty<string>();
+
+                    var ids = new List<string>();
+                    foreach (var part in text.Split(',')) {
+                        var id = part.Trim();
+                        if (id.Length == 0 || ids.Contains(id)) continue;
+
+                        if (IsListed(settings, id)) ids.Add(id);
+                        else Debug.LogWarning($"{nameof(AdsSdk)}: Remote Config names {id} for {format}, which the mediations list does not have; it is left out");
+                    }
+
+                    return ids.ToArray();
+
+                    static bool IsListed(AdsSettings settings, string id) {
+                        foreach (var mediation in settings.Mediations) {
+                            if (mediation.Id == id) return true;
+                        }
+
+                        return false;
+                    }
+                }
+#endif
+            }
         }
 
         // Side by side, so that an SDK slow to start, or one that never does, holds no other back.
@@ -169,7 +212,7 @@ namespace RiseOn.Ads {
             var starts = new List<UniTask>();
             foreach (var mediation in settings.Mediations) {
                 var formats = FormatsOf(priorities, mediation.Id);
-                if (formats.Count > 0) starts.Add(StartAsync(mediation, formats, consent, cancellationToken));
+                if (formats.Count > 0) starts.Add(StartAsync(this, mediation, formats, consent, cancellationToken));
             }
 
             return UniTask.WhenAll(starts);
@@ -182,49 +225,57 @@ namespace RiseOn.Ads {
 
                 return formats;
             }
-        }
 
-        private async UniTask StartAsync(IAdMediation mediation, HashSet<AdFormat> formats, ConsentState consent, CancellationToken cancellationToken) {
-            running.Add(mediation);
-            var       context = new MediationContext(mediation.Id, settings.Formats);
-            Exception failure = null;
-            try {
-                mediation.ApplyConsent(consent);
-                if (Application.isEditor) {
-                    // The pack's placeholders serve the rest; the SDK starts only for the native formats, which keep its own preview.
-                    var native = new HashSet<AdFormat>();
-                    foreach (var format in formats) {
-                        if (format.IsNative()) native.Add(format);
+            static async UniTask StartAsync(AdsHost context, IAdMediation mediation, HashSet<AdFormat> formats, ConsentState consent, CancellationToken cancellationToken) {
+                context.running.Add(mediation);
+                var       mediationContext = new MediationContext(mediation.Id, context.settings.Formats);
+                Exception failure = null;
+                try {
+                    mediation.ApplyConsent(consent);
+                    if (Application.isEditor) {
+                        // The pack's placeholders serve the rest; the SDK starts only for the native formats, which keep its own preview.
+                        var native = new HashSet<AdFormat>();
+                        foreach (var format in formats) {
+                            if (format.IsNative()) native.Add(format);
+                        }
+
+                        if (native.Count > 0) await mediation.InitializeAsync(mediationContext, native, cancellationToken);
+                    } else {
+                        await mediation.InitializeAsync(mediationContext, formats, cancellationToken);
                     }
-
-                    if (native.Count > 0) await mediation.InitializeAsync(context, native, cancellationToken);
-                } else {
-                    await mediation.InitializeAsync(context, formats, cancellationToken);
+                } catch (OperationCanceledException) {
+                    throw;
+                } catch (Exception exception) {
+                    failure = exception;
                 }
-            } catch (OperationCanceledException) {
-                throw;
-            } catch (Exception exception) {
-                failure = exception;
-            }
 
-            // The SDK may finish on its own thread; the lists are Unity's thread's.
-            await UniTask.SwitchToMainThread(cancellationToken);
-            if (failure != null) {
-                running.Remove(mediation);
-                Debug.LogError($"{nameof(AdsSdk)}: {mediation.Id} failed to start");
-                Debug.LogException(failure);
-                return;
-            }
+                // The SDK may finish on its own thread; the lists are Unity's thread's.
+                await UniTask.SwitchToMainThread(cancellationToken);
+                if (failure != null) {
+                    context.running.Remove(mediation);
+                    Debug.LogError($"{nameof(AdsSdk)}: {mediation.Id} failed to start");
+                    Debug.LogException(failure);
+                    return;
+                }
 
-            started.Add(mediation);
-            if (Application.isEditor) {
-                standIns[mediation] = new EditorStandIn(mediation, settings.Formats);
-                foreach (var format in formats) {
-                    if (!format.IsNative() && format.IsServedBy(mediation)) context.ReportLoaded(format);
+                context.started.Add(mediation);
+                if (Application.isEditor) {
+                    context.standIns[mediation] = new EditorStandIn(mediation, context.settings.Formats);
+                    foreach (var format in formats) {
+                        if (!format.IsNative() && format.IsServedBy(mediation)) mediationContext.ReportLoaded(format);
+                    }
+                }
+
+                ShowWanted(context);
+
+                // What the game wants on screen, on the best mediation now: one asked for before any mediation started, or
+                // moved to a better one that started since. A native rect waits for the launch's mediations, then takes one started later.
+                static void ShowWanted(AdsHost context) {
+                    if (context.bannerWanted) context.ShowBanner();
+                    if (context.mRecWanted) context.ShowMRec();
+                    if (context.IsInitialized) context.BindUnbound();
                 }
             }
-
-            ShowWanted();
         }
 
         // The player changed their choices in the privacy options form; a mediation still starting hears it too. Choices that allow ads
@@ -238,51 +289,9 @@ namespace RiseOn.Ads {
 
         #region Priorities
 
-        // Fixed before any mediation starts, so each loads the formats it serves from the start; a change published later shows from the next launch.
-        private async UniTask ResolvePrioritiesAsync() {
-#if ADS_SUPPORT_REMOTECONFIG
-            if (!settings.HasRemoteKeys) return;
-
-            await RemoteConfigInit.WaitUntilCompleteAsync();
-            foreach (var (format, key) in settings.RemoteKeys) {
-                if (key.Id == 0) continue;
-
-                // The page reports a key removed from Remote Config, and stops the build.
-                if (Parse(settings, format, ((RemoteKey) key.Id).Get<string>().Value) is { } ids) priorities[format] = ids;
-            }
-#else
-            await UniTask.CompletedTask;
-#endif
-
-#if ADS_SUPPORT_REMOTECONFIG
-            static string[] Parse(AdsSettings settings, AdFormat format, string text) {
-                text = text?.Trim();
-                if (string.IsNullOrEmpty(text)) return null;
-                if (text == "off") return Array.Empty<string>();
-
-                var ids = new List<string>();
-                foreach (var part in text.Split(',')) {
-                    var id = part.Trim();
-                    if (id.Length == 0 || ids.Contains(id)) continue;
-
-                    if (IsListed(settings, id)) ids.Add(id);
-                    else Debug.LogWarning($"{nameof(AdsSdk)}: Remote Config names {id} for {format}, which the mediations list does not have; it is left out");
-                }
-
-                return ids.ToArray();
-
-                static bool IsListed(AdsSettings settings, string id) {
-                    foreach (var mediation in settings.Mediations) {
-                        if (mediation.Id == id) return true;
-                    }
-
-                    return false;
-                }
-            }
-#endif
+        public bool Serves(AdFormat format) {
+            return priorities.TryGetValue(format, out var ids) && ids.Length > 0;
         }
-
-        public bool Serves(AdFormat format) => priorities.TryGetValue(format, out var ids) && ids.Length > 0;
 
         private List<TMediation> Candidates<TMediation>(AdFormat format) where TMediation : class, IAdMediation {
             var result = new List<TMediation>();
@@ -565,14 +574,6 @@ namespace RiseOn.Ads {
             }
 
             return null;
-        }
-
-        // What the game wants on screen, on the best mediation now: one asked for before any mediation started, or
-        // moved to a better one that started since. A native rect waits for the launch's mediations, then takes one started later.
-        private void ShowWanted() {
-            if (bannerWanted) ShowBanner();
-            if (mRecWanted) ShowMRec();
-            if (IsInitialized) BindUnbound();
         }
 
         #endregion

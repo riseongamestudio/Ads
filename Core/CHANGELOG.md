@@ -6,6 +6,15 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+### Cập nhật triển khai
+
+- Dev dùng Serializables tối thiểu 2.0.1 để Editor kiểm tên member EnumMap bằng `nameof`; giữ serialized keys và dữ liệu hiện có.
+- Dev build game chọn Android hoặc iOS theo dependency Consent 3.0.0; WebGL và desktop bị chặn trước build. Dev vẫn dùng preview trong Unity Editor.
+- Dev build Android bật Minify Release nhận consumer rules của cover qua androidlib.
+- Người bảo trì dùng generator được rebuild từ source, helper static local ở owner và const PascalCase; C# trong Git và archive giữ BOM + CRLF, không newline cuối.
+- Dev đọc README có bảng Thành phần và minimum khớp manifest; Create Own yêu cầu dev tự đổi caller, catalog tải khi mở trang Ads.
+- Người bảo trì dùng tooling và workflow ghim cùng revision đã duyệt, kiểm năm package trước phát hành; manifest có repository đúng thư mục và README có block cài đặt được đánh dấu.
+
 ### Đổi
 
 - Người bảo trì preview dùng helper static local tại hàm sở hữu và member nội bộ đúng phạm vi; các form, thao tác nút và nội dung preview giữ nguyên.
@@ -22,7 +31,7 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 - Ad giả: badge Ad và AdChoices vuông góc khi build target là Android, bo góc khi là
   iOS.
 
-- Dev nâng Utils tối thiểu lên 3.0.0, Serializables lên 2.0.0 và Consent lên 3.0.0 khi dùng Ads Core mới.
+- Dev nâng Utils tối thiểu lên 3.0.0, Serializables lên 2.0.1 và Consent lên 3.0.0 khi dùng Ads Core mới.
 - Dev nhận `AdChainSkip.Busy` khi một chain khác đang giữ lượt full-screen; lời gọi bị từ chối không thay listener hoặc cover của lượt đang chạy.
 - Sau khi dùng Create Own, dev tự sửa caller từ danh sách lỗi RISEONADS006; nút chỉ tạo file được chọn, không đổi script hoặc chuỗi khác.
 - Dev viết manager dùng class thường, partial, không generic/nested và có constructor public không tham số; record bị chặn bằng diagnostic Error. Generator hỗ trợ tên escaped C#.

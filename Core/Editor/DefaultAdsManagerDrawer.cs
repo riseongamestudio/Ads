@@ -9,7 +9,7 @@ namespace RiseOn.Ads.Editor {
     // Above Utils' drawer for [SectionReference], which it replaces for this one class.
     [DrawerPriority(2, 0, 0)]
     internal sealed class DefaultAdsManagerDrawer : OdinAttributeDrawer<SectionReferenceAttribute, DefaultAdsManager> {
-        private static readonly GUIContent create = new("Create Own", "Copies DefaultAdsManager into the game as its own class, with the values below, for rules the game changes, and points the game's scripts that call DefaultAdsManager at it; the pack then runs that class.");
+        private static readonly GUIContent create = new("Create Own", "Copies DefaultAdsManager into the game as its own class, with the values below, for rules the game changes. Update the game's DefaultAdsManager callers to use that class; the compiler lists them as RISEONADS006 errors.");
 
         protected override void Initialize() {
             Section.Restore(Property);

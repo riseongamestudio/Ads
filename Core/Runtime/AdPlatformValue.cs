@@ -49,9 +49,11 @@ namespace RiseOn.Ads {
             get {
 #if UNITY_EDITOR
                 return UnityEditor.EditorUserBuildSettings.activeBuildTarget is UnityEditor.BuildTarget.iOS;
-#else
-                return Application.platform is RuntimePlatform.IPhonePlayer;
 #endif
+
+#pragma warning disable CS0162 // Unreachable code detected
+                return Application.platform is RuntimePlatform.IPhonePlayer;
+#pragma warning restore CS0162 // Unreachable code detected
             }
         }
     }

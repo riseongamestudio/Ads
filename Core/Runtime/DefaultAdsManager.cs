@@ -195,11 +195,22 @@ namespace RiseOn.Ads {
                 Opportunity?.Invoke(format.ToFormat(), placement);
             }
 
-            var endCard = EndCardAfter(format) && !suppressed && Allows(AdFullScreenFormat.NativeEndCard);
+            var endCard = EndCardAfter(this, format) && !suppressed && Allows(AdFullScreenFormat.NativeEndCard);
             return AdsSdk.Chain().Then(format, placement).ThenIf(endCard, AdFullScreenFormat.NativeEndCard, placement).Run();
+
+            static bool EndCardAfter(DefaultAdsManager context, AdFullScreenFormat format) {
+                return format switch {
+                    AdFullScreenFormat.Interstitial       => context.endCardAfterInterstitial.Value
+                  , AdFullScreenFormat.Rewarded           => context.endCardAfterRewarded.Value
+                  , AdFullScreenFormat.NativeInterstitial => context.endCardAfterNativeInterstitial.Value
+                  , _                                     => false
+                };
+            }
         }
 
-        private async UniTask<bool> DisplayedAsync(AdFullScreenFormat format, string placement, int? level) => (await ShowAsync(format, placement, level)).AnyDisplayed;
+        private async UniTask<bool> DisplayedAsync(AdFullScreenFormat format, string placement, int? level) {
+            return (await ShowAsync(format, placement, level)).AnyDisplayed;
+        }
 
         /// <summary>The format's pacing allows a show now, and for an interstitial given the level, its From Level; the rewarded, which the player asks for, has no pacing.</summary>
         public bool Allows(AdFullScreenFormat format, int? level = null) {
@@ -213,13 +224,6 @@ namespace RiseOn.Ads {
               , _                                                                        => true
             };
         }
-
-        private bool EndCardAfter(AdFullScreenFormat format) => format switch {
-            AdFullScreenFormat.Interstitial       => endCardAfterInterstitial.Value
-          , AdFullScreenFormat.Rewarded           => endCardAfterRewarded.Value
-          , AdFullScreenFormat.NativeInterstitial => endCardAfterNativeInterstitial.Value
-          , _                                     => false
-        };
 
         #endregion
 
