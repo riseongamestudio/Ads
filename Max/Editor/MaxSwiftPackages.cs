@@ -31,9 +31,8 @@ namespace RiseOn.Ads.Max.Editor {
 
             yield return new SettingsIssue(BuildTarget.iOS, true, $"External Dependency Manager resolves the iOS libraries through Swift Package Manager, which cannot read the Swift package versions of {Names(unreadable)}, so the export stops without them; resolve them through CocoaPods.",
                                             "Use CocoaPods", () => Google.IOSResolver.SwiftPackageManagerEnabled = false);
-#else
-            yield break;
 #endif
+            yield break;
 
 #if ADS_MAX_SUPPORT_EDM_SPM
             static List<string> Unreadable() {

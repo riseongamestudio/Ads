@@ -84,9 +84,86 @@ namespace RiseOn.Ads.Max {
 
             await UniTask.SwitchToMainThread(cancellationToken);
 
-            Subscribe();
+            Subscribe(this);
             IsInitialized = true;
-            foreach (var format in formats) StartFormat(format);
+            foreach (var format in formats) StartFormat(this, format);
+
+            static void StartFormat(MaxMediation context, AdFormat format) {
+                switch (format) {
+                    case AdFormat.Banner:
+                        if (!HasUnitId(format, context.banner)) return;
+
+                        context.bannerId = context.banner.Value;
+                        var bannerSettings = context.context.Formats.Banner;
+                        MaxSdk.CreateBanner(context.bannerId, new MaxSdkBase.AdViewConfiguration(ToMax(bannerSettings.Position)) { IsAdaptive = bannerSettings.Adaptive });
+                        MaxSdk.HideBanner(context.bannerId);
+                        break;
+
+                    case AdFormat.MRec:
+                        if (!HasUnitId(format, context.mRec)) return;
+
+                        context.mRecId = context.mRec.Value;
+                        MaxSdk.CreateMRec(context.mRecId, new MaxSdkBase.AdViewConfiguration(ToMax(context.context.Formats.MRec.Position)));
+                        MaxSdk.HideMRec(context.mRecId);
+                        break;
+
+                    case AdFormat.Interstitial:
+                        context.StartFullScreen(format, context.interstitial);
+                        break;
+
+                    case AdFormat.Rewarded:
+                        context.StartFullScreen(format, context.rewarded);
+                        break;
+
+                    case AdFormat.AppOpen:
+                        context.StartFullScreen(format, context.appOpen);
+                        break;
+
+                    case AdFormat.RewardedInterstitial:
+                    case AdFormat.NativeInFeed:
+                    case AdFormat.NativeMRec:
+                    case AdFormat.NativeCollapsible:
+                    case AdFormat.NativeInterstitial:
+                    case AdFormat.NativeAppOpen:
+                    case AdFormat.NativeEndCard:
+                        Debug.LogError($"{LogTag}: MAX does not serve {format}; take it off the priority list");
+                        break;
+
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(format), format, null);
+                }
+            }
+
+            static void Subscribe(MaxMediation context) {
+                MaxSdkCallbacks.Banner.OnAdLoadedEvent += context.HandleBannerLoaded;
+                MaxSdkCallbacks.Banner.OnAdLoadFailedEvent += context.HandleBannerLoadFailed;
+                MaxSdkCallbacks.Banner.OnAdRevenuePaidEvent += context.HandleBannerPaid;
+                MaxSdkCallbacks.MRec.OnAdLoadedEvent += context.HandleMRecLoaded;
+                MaxSdkCallbacks.MRec.OnAdLoadFailedEvent += context.HandleMRecLoadFailed;
+                MaxSdkCallbacks.MRec.OnAdRevenuePaidEvent   += context.HandleMRecPaid;
+
+                MaxSdkCallbacks.Interstitial.OnAdLoadedEvent        += context.HandleLoaded;
+                MaxSdkCallbacks.Interstitial.OnAdLoadFailedEvent    += context.HandleLoadFailed;
+                MaxSdkCallbacks.Interstitial.OnAdDisplayedEvent     += context.HandleDisplayed;
+                MaxSdkCallbacks.Interstitial.OnAdDisplayFailedEvent += context.HandleDisplayFailed;
+                MaxSdkCallbacks.Interstitial.OnAdHiddenEvent        += context.HandleHidden;
+                MaxSdkCallbacks.Interstitial.OnAdRevenuePaidEvent   += context.HandleFullScreenPaid;
+
+                MaxSdkCallbacks.Rewarded.OnAdLoadedEvent         += context.HandleLoaded;
+                MaxSdkCallbacks.Rewarded.OnAdLoadFailedEvent     += context.HandleLoadFailed;
+                MaxSdkCallbacks.Rewarded.OnAdDisplayedEvent      += context.HandleDisplayed;
+                MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent  += context.HandleDisplayFailed;
+                MaxSdkCallbacks.Rewarded.OnAdHiddenEvent         += context.HandleHidden;
+                MaxSdkCallbacks.Rewarded.OnAdRevenuePaidEvent    += context.HandleFullScreenPaid;
+                MaxSdkCallbacks.Rewarded.OnAdReceivedRewardEvent += context.HandleRewarded;
+
+                MaxSdkCallbacks.AppOpen.OnAdLoadedEvent        += context.HandleLoaded;
+                MaxSdkCallbacks.AppOpen.OnAdLoadFailedEvent    += context.HandleLoadFailed;
+                MaxSdkCallbacks.AppOpen.OnAdDisplayedEvent     += context.HandleDisplayed;
+                MaxSdkCallbacks.AppOpen.OnAdDisplayFailedEvent += context.HandleDisplayFailed;
+                MaxSdkCallbacks.AppOpen.OnAdHiddenEvent        += context.HandleHidden;
+                MaxSdkCallbacks.AppOpen.OnAdRevenuePaidEvent   += context.HandleFullScreenPaid;
+            }
         }
 
         public string DebuggerName => "Mediation Debugger";
@@ -108,13 +185,44 @@ namespace RiseOn.Ads.Max {
 
             if (!IsInitialized) return;
 
-            Unsubscribe();
+            Unsubscribe(this);
             if (bannerId != null) MaxSdk.DestroyBanner(bannerId);
             if (mRecId != null) MaxSdk.DestroyMRec(mRecId);
             bannerId        = null;
             mRecId          = null;
             fullScreenUnits = null;
             IsInitialized   = false;
+
+            static void Unsubscribe(MaxMediation context) {
+                MaxSdkCallbacks.Banner.OnAdLoadedEvent -= context.HandleBannerLoaded;
+                MaxSdkCallbacks.Banner.OnAdLoadFailedEvent -= context.HandleBannerLoadFailed;
+                MaxSdkCallbacks.Banner.OnAdRevenuePaidEvent -= context.HandleBannerPaid;
+                MaxSdkCallbacks.MRec.OnAdLoadedEvent -= context.HandleMRecLoaded;
+                MaxSdkCallbacks.MRec.OnAdLoadFailedEvent -= context.HandleMRecLoadFailed;
+                MaxSdkCallbacks.MRec.OnAdRevenuePaidEvent   -= context.HandleMRecPaid;
+
+                MaxSdkCallbacks.Interstitial.OnAdLoadedEvent        -= context.HandleLoaded;
+                MaxSdkCallbacks.Interstitial.OnAdLoadFailedEvent    -= context.HandleLoadFailed;
+                MaxSdkCallbacks.Interstitial.OnAdDisplayedEvent     -= context.HandleDisplayed;
+                MaxSdkCallbacks.Interstitial.OnAdDisplayFailedEvent -= context.HandleDisplayFailed;
+                MaxSdkCallbacks.Interstitial.OnAdHiddenEvent        -= context.HandleHidden;
+                MaxSdkCallbacks.Interstitial.OnAdRevenuePaidEvent   -= context.HandleFullScreenPaid;
+
+                MaxSdkCallbacks.Rewarded.OnAdLoadedEvent         -= context.HandleLoaded;
+                MaxSdkCallbacks.Rewarded.OnAdLoadFailedEvent     -= context.HandleLoadFailed;
+                MaxSdkCallbacks.Rewarded.OnAdDisplayedEvent      -= context.HandleDisplayed;
+                MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent  -= context.HandleDisplayFailed;
+                MaxSdkCallbacks.Rewarded.OnAdHiddenEvent         -= context.HandleHidden;
+                MaxSdkCallbacks.Rewarded.OnAdRevenuePaidEvent    -= context.HandleFullScreenPaid;
+                MaxSdkCallbacks.Rewarded.OnAdReceivedRewardEvent -= context.HandleRewarded;
+
+                MaxSdkCallbacks.AppOpen.OnAdLoadedEvent        -= context.HandleLoaded;
+                MaxSdkCallbacks.AppOpen.OnAdLoadFailedEvent    -= context.HandleLoadFailed;
+                MaxSdkCallbacks.AppOpen.OnAdDisplayedEvent     -= context.HandleDisplayed;
+                MaxSdkCallbacks.AppOpen.OnAdDisplayFailedEvent -= context.HandleDisplayFailed;
+                MaxSdkCallbacks.AppOpen.OnAdHiddenEvent        -= context.HandleHidden;
+                MaxSdkCallbacks.AppOpen.OnAdRevenuePaidEvent   -= context.HandleFullScreenPaid;
+            }
         }
 
         private static MaxSdkBase.AdViewPosition ToMax(AdScreenPosition position) {
@@ -127,52 +235,6 @@ namespace RiseOn.Ads.Max {
                 case AdScreenPosition.Bottom:      return MaxSdkBase.AdViewPosition.BottomCenter;
                 case AdScreenPosition.BottomRight: return MaxSdkBase.AdViewPosition.BottomRight;
                 default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
-            }
-        }
-
-        private void StartFormat(AdFormat format) {
-            switch (format) {
-                case AdFormat.Banner:
-                    if (!HasUnitId(format, banner)) return;
-
-                    bannerId = banner.Value;
-                    var bannerSettings = context.Formats.Banner;
-                    MaxSdk.CreateBanner(bannerId, new MaxSdkBase.AdViewConfiguration(ToMax(bannerSettings.Position)) { IsAdaptive = bannerSettings.Adaptive });
-                    MaxSdk.HideBanner(bannerId);
-                    break;
-
-                case AdFormat.MRec:
-                    if (!HasUnitId(format, mRec)) return;
-
-                    mRecId = mRec.Value;
-                    MaxSdk.CreateMRec(mRecId, new MaxSdkBase.AdViewConfiguration(ToMax(context.Formats.MRec.Position)));
-                    MaxSdk.HideMRec(mRecId);
-                    break;
-
-                case AdFormat.Interstitial:
-                    StartFullScreen(format, interstitial);
-                    break;
-
-                case AdFormat.Rewarded:
-                    StartFullScreen(format, rewarded);
-                    break;
-
-                case AdFormat.AppOpen:
-                    StartFullScreen(format, appOpen);
-                    break;
-
-                case AdFormat.RewardedInterstitial:
-                case AdFormat.NativeInFeed:
-                case AdFormat.NativeMRec:
-                case AdFormat.NativeCollapsible:
-                case AdFormat.NativeInterstitial:
-                case AdFormat.NativeAppOpen:
-                case AdFormat.NativeEndCard:
-                    Debug.LogError($"{LogTag}: MAX does not serve {format}; take it off the priority list");
-                    break;
-
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(format), format, null);
             }
         }
 
@@ -308,68 +370,6 @@ namespace RiseOn.Ads.Max {
         }
 
         // ---- Events, on the SDK's thread
-
-        private void Subscribe() {
-            MaxSdkCallbacks.Banner.OnAdLoadedEvent += HandleBannerLoaded;
-            MaxSdkCallbacks.Banner.OnAdLoadFailedEvent += HandleBannerLoadFailed;
-            MaxSdkCallbacks.Banner.OnAdRevenuePaidEvent += HandleBannerPaid;
-            MaxSdkCallbacks.MRec.OnAdLoadedEvent += HandleMRecLoaded;
-            MaxSdkCallbacks.MRec.OnAdLoadFailedEvent += HandleMRecLoadFailed;
-            MaxSdkCallbacks.MRec.OnAdRevenuePaidEvent   += HandleMRecPaid;
-
-            MaxSdkCallbacks.Interstitial.OnAdLoadedEvent        += HandleLoaded;
-            MaxSdkCallbacks.Interstitial.OnAdLoadFailedEvent    += HandleLoadFailed;
-            MaxSdkCallbacks.Interstitial.OnAdDisplayedEvent     += HandleDisplayed;
-            MaxSdkCallbacks.Interstitial.OnAdDisplayFailedEvent += HandleDisplayFailed;
-            MaxSdkCallbacks.Interstitial.OnAdHiddenEvent        += HandleHidden;
-            MaxSdkCallbacks.Interstitial.OnAdRevenuePaidEvent   += HandleFullScreenPaid;
-
-            MaxSdkCallbacks.Rewarded.OnAdLoadedEvent         += HandleLoaded;
-            MaxSdkCallbacks.Rewarded.OnAdLoadFailedEvent     += HandleLoadFailed;
-            MaxSdkCallbacks.Rewarded.OnAdDisplayedEvent      += HandleDisplayed;
-            MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent  += HandleDisplayFailed;
-            MaxSdkCallbacks.Rewarded.OnAdHiddenEvent         += HandleHidden;
-            MaxSdkCallbacks.Rewarded.OnAdRevenuePaidEvent    += HandleFullScreenPaid;
-            MaxSdkCallbacks.Rewarded.OnAdReceivedRewardEvent += HandleRewarded;
-
-            MaxSdkCallbacks.AppOpen.OnAdLoadedEvent        += HandleLoaded;
-            MaxSdkCallbacks.AppOpen.OnAdLoadFailedEvent    += HandleLoadFailed;
-            MaxSdkCallbacks.AppOpen.OnAdDisplayedEvent     += HandleDisplayed;
-            MaxSdkCallbacks.AppOpen.OnAdDisplayFailedEvent += HandleDisplayFailed;
-            MaxSdkCallbacks.AppOpen.OnAdHiddenEvent        += HandleHidden;
-            MaxSdkCallbacks.AppOpen.OnAdRevenuePaidEvent   += HandleFullScreenPaid;
-        }
-
-        private void Unsubscribe() {
-            MaxSdkCallbacks.Banner.OnAdLoadedEvent -= HandleBannerLoaded;
-            MaxSdkCallbacks.Banner.OnAdLoadFailedEvent -= HandleBannerLoadFailed;
-            MaxSdkCallbacks.Banner.OnAdRevenuePaidEvent -= HandleBannerPaid;
-            MaxSdkCallbacks.MRec.OnAdLoadedEvent -= HandleMRecLoaded;
-            MaxSdkCallbacks.MRec.OnAdLoadFailedEvent -= HandleMRecLoadFailed;
-            MaxSdkCallbacks.MRec.OnAdRevenuePaidEvent   -= HandleMRecPaid;
-
-            MaxSdkCallbacks.Interstitial.OnAdLoadedEvent        -= HandleLoaded;
-            MaxSdkCallbacks.Interstitial.OnAdLoadFailedEvent    -= HandleLoadFailed;
-            MaxSdkCallbacks.Interstitial.OnAdDisplayedEvent     -= HandleDisplayed;
-            MaxSdkCallbacks.Interstitial.OnAdDisplayFailedEvent -= HandleDisplayFailed;
-            MaxSdkCallbacks.Interstitial.OnAdHiddenEvent        -= HandleHidden;
-            MaxSdkCallbacks.Interstitial.OnAdRevenuePaidEvent   -= HandleFullScreenPaid;
-
-            MaxSdkCallbacks.Rewarded.OnAdLoadedEvent         -= HandleLoaded;
-            MaxSdkCallbacks.Rewarded.OnAdLoadFailedEvent     -= HandleLoadFailed;
-            MaxSdkCallbacks.Rewarded.OnAdDisplayedEvent      -= HandleDisplayed;
-            MaxSdkCallbacks.Rewarded.OnAdDisplayFailedEvent  -= HandleDisplayFailed;
-            MaxSdkCallbacks.Rewarded.OnAdHiddenEvent         -= HandleHidden;
-            MaxSdkCallbacks.Rewarded.OnAdRevenuePaidEvent    -= HandleFullScreenPaid;
-            MaxSdkCallbacks.Rewarded.OnAdReceivedRewardEvent -= HandleRewarded;
-
-            MaxSdkCallbacks.AppOpen.OnAdLoadedEvent        -= HandleLoaded;
-            MaxSdkCallbacks.AppOpen.OnAdLoadFailedEvent    -= HandleLoadFailed;
-            MaxSdkCallbacks.AppOpen.OnAdDisplayedEvent     -= HandleDisplayed;
-            MaxSdkCallbacks.AppOpen.OnAdDisplayFailedEvent -= HandleDisplayFailed;
-            MaxSdkCallbacks.AppOpen.OnAdHiddenEvent        -= HandleHidden;
-            MaxSdkCallbacks.AppOpen.OnAdRevenuePaidEvent   -= HandleFullScreenPaid;
-        }
 
         private void HandleBannerLoaded(string unitId, MaxSdkBase.AdInfo info) => context?.ReportLoaded(AdFormat.Banner);
         private void HandleMRecLoaded(string unitId, MaxSdkBase.AdInfo info) => context?.ReportLoaded(AdFormat.MRec);

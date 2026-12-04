@@ -13,5 +13,10 @@
     "com.riseon.utils": "3.0.0",
     "com.applovin.mediation.ads": "8.6.5",
     "com.riseon.consent": "3.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/riseongamestudio/Ads.git",
+    "directory": "Max"
   }
 }

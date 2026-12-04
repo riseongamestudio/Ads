@@ -40,6 +40,7 @@ OpenUPM với scope `com.cysharp`, `com.google` (phụ thuộc của `com.riseon
 registry AppLovin với scope `com.applovin`, vào `Packages/manifest.json`, rồi thêm
 package:
 
+<!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
@@ -64,6 +65,7 @@ package:
   }
 }
 ```
+<!-- /riseon:self-install -->
 
 **Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần OpenUPM và
 registry AppLovin như ví dụ trên; `com.riseon.utils`, `com.riseon.consent`,
@@ -82,7 +84,7 @@ Dev tích hợp dùng adapter này qua Ads Core: Core chờ consent, chọn medi
 
 ## Hướng dẫn nhanh
 
-Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](../Core/README.md).
+Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md).
 
 ## Định dạng
 
@@ -121,7 +123,7 @@ form và popup ATT lần nữa. Khi nó bật, trang **RiseOn > Consent** báo l
 Swift package mà External Dependency Manager không đọc được, như `8.2.1.0.0` và
 `{IOS_ADAPTER_VERSION}`. Khi EDM bật Swift Package Manager (Assets > External
 Dependency Manager > iOS Resolver > Settings), bước resolve của nó lỗi sau khi export,
-và project Xcode thiếu thư viện iOS. Lúc đó, dưới mediation trên trang **RiseOn > Ads**
+và project Xcode thiếu thư viện iOS. Lúc đó, đầu trang **RiseOn > Ads**
 có lỗi kèm tên các package ấy và nút **Use CocoaPods** (tắt Swift Package Manager của
 EDM), và build iOS dừng.
 
@@ -171,7 +173,7 @@ trang mở hoặc khi thanh Networks hiện trên trang. Nút ↻ trên thanh đ
 |---|---|
 | [Runtime](Runtime) | Dev bảo trì adapter và callback SDK |
 | [Editor](Editor) | Dev cấu hình SDK, network và lỗi trước build |
-| [Core](../Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
+| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
 
 ## Lịch sử thay đổi
 

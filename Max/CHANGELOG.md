@@ -6,6 +6,15 @@ Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây.
 
 ## [Unreleased]
 
+### Cập nhật triển khai
+
+- Dev đọc hướng dẫn Core qua liên kết GitHub khi mở riêng package từ tarball.
+
+- Người bảo trì adapter dùng static local cho helper một owner, giữ đăng ký/hủy callback và khởi tạo format.
+- Dev tìm lỗi Swift Package Manager cùng nút Use CocoaPods ở đầu trang Ads.
+- Người bảo trì nhận source C# canonical trong Git và archive, không phụ thuộc core.autocrlf.
+- Người bảo trì dùng tooling và workflow ghim cùng revision đã duyệt, kiểm năm package trước phát hành; manifest có repository đúng thư mục và README có block cài đặt được đánh dấu.
+
 ### Sửa
 
 - Dev dùng MAX với Child Directed bật thấy lỗi ở đầu trang Ads, có nút mở Consent; prebuild chặn đúng target đang dùng MAX. Target hoặc mediation đang tắt không bị chặn bởi kiểm này.
