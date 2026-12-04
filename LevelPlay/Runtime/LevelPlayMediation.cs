@@ -307,7 +307,17 @@ namespace RiseOn.Ads.LevelPlay {
                 // 2, 4, 8... up to 32 seconds, timed on Unity's loop.
                 attempt = Math.Min(attempt + 1, 5);
                 var seconds = 1 << attempt;
-                UniTask.Post(() => mediation.RetryAsync(seconds, () => Ad?.Load()).Forget());
+                UniTask.Post(() => RetryAsync(mediation, seconds, () => Ad?.Load()).Forget());
+
+                static async UniTaskVoid RetryAsync(LevelPlayMediation context, int seconds, Action load) {
+                    var token = context.lifetime?.Token ?? CancellationToken.None;
+                    if (token.IsCancellationRequested) return;
+
+                    await UniTask.Delay(TimeSpan.FromSeconds(seconds), DelayType.Realtime, PlayerLoopTiming.Update, token).SuppressCancellationThrow();
+                    if (token.IsCancellationRequested) return;
+
+                    load();
+                }
             }
 
             public void OnDisplayed() => mediation.listener?.OnDisplayed();
@@ -315,16 +325,6 @@ namespace RiseOn.Ads.LevelPlay {
             public void OnRewarded() => mediation.HandleRewarded();
             public void OnClosed() => mediation.HandleClosed(() => Ad?.Load());
             public void OnPaid(string adNetwork, string adUnitId, double revenue) => mediation.ReportPaid(format, adNetwork, adUnitId, revenue);
-        }
-
-        private async UniTaskVoid RetryAsync(int seconds, Action load) {
-            var token = lifetime?.Token ?? CancellationToken.None;
-            if (token.IsCancellationRequested) return;
-
-            await UniTask.Delay(TimeSpan.FromSeconds(seconds), DelayType.Realtime, PlayerLoopTiming.Update, token).SuppressCancellationThrow();
-            if (token.IsCancellationRequested) return;
-
-            load();
         }
 
         private void HandleRewarded() {
@@ -352,16 +352,17 @@ namespace RiseOn.Ads.LevelPlay {
 
         private void ReportPaid(AdFormat format, string adNetwork, string adUnitId, double revenue) {
             // LevelPlay reports revenue in US dollars.
-            context?.ReportPaid(new AdImpression(format, MediationId, adNetwork, adUnitId, revenue, "USD", PlacementOf(format)));
+            context?.ReportPaid(new AdImpression(format, MediationId, adNetwork, adUnitId, revenue, "USD", PlacementOf(this, format)));
+
+            static string PlacementOf(LevelPlayMediation context, AdFormat format) {
+                if (!format.IsFullScreen()) return null;
+
+                lock (context.showPlacements) return context.showPlacements.TryGetValue(format, out var placement) ? placement : null;
+            }
         }
 
         // Each full-screen format's last show's placement; the paid event comes on the bridge's thread.
         private readonly Dictionary<AdFormat, string> showPlacements = new();
 
-        private string PlacementOf(AdFormat format) {
-            if (!format.IsFullScreen()) return null;
-
-            lock (showPlacements) return showPlacements.TryGetValue(format, out var placement) ? placement : null;
-        }
     }
 }

@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads.levelplay` được ghi ở 
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-05
+
+### Sửa
+
+- Người bảo trì dùng RetryAsync trong FullScreenEvents.OnLoadFailed và PlacementOf trong ReportPaid dưới dạng static local; giữ lifetime, khóa đọc placement và callback SDK.
+
 ## [1.2.1] - 2026-12-04
 
 ### Cập nhật triển khai
