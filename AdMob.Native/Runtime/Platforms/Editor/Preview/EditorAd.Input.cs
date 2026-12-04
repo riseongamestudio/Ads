@@ -17,6 +17,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private readonly List<PreviewAction> actions = new();
         private UIDocument inputDocument;
         private PanelSettings inputSettings;
+        private VisualElement slideBlocker;
 
         private void AddAction(RectTransform rect, Action invoke) {
             var action = new PreviewAction { rect = rect, invoke = invoke };
@@ -29,6 +30,17 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             if (index < 0) return;
             actions[index].button?.RemoveFromHierarchy();
             actions.RemoveAt(index);
+        }
+
+        // Retire a replaced subtree before Unity destroys its transforms.
+        private void RemoveActions(Transform parent) {
+            for (var i = actions.Count - 1; i >= 0; --i) {
+                var action = actions[i];
+                if (action.rect != null && (parent == null || !action.rect.IsChildOf(parent))) continue;
+                action.button?.RemoveFromHierarchy();
+                action.rect = null;
+                actions.RemoveAt(i);
+            }
         }
 
         private void CreateInput() {
@@ -48,13 +60,18 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             root.Clear();
             root.pickingMode = PickingMode.Ignore;
             root.StretchToParentSize();
+            slideBlocker = new VisualElement { name = "Sliding Panel", pickingMode = PickingMode.Position };
+            slideBlocker.style.position = Position.Absolute;
+            slideBlocker.style.display = DisplayStyle.None;
+            root.Add(slideBlocker);
+            RemoveActions(null);
             foreach (var action in actions) CreateAction(action);
             SyncInput();
         }
 
         private void CreateAction(PreviewAction action) {
             var button = new ToolkitButton(() => {
-                if (!dismissed && action.rect != null && action.rect.gameObject.activeInHierarchy) action.invoke();
+                if (!dismissed && canvasGroup.interactable && action.rect != null && action.rect.gameObject.activeInHierarchy) action.invoke();
             }) { name = action.rect.name, tooltip = action.rect.name };
             button.style.position = Position.Absolute;
             button.style.backgroundColor = Color.clear;
@@ -72,12 +89,17 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         // Keep input on the painted assets through slides, resizing, and safe-area changes.
         private void SyncInput() {
             if (inputDocument == null) return;
+            RemoveActions(null);
             var root = inputDocument.rootVisualElement;
-            if (root.childCount != actions.Count) {
+            if (root.childCount != actions.Count + 1) {
                 RebuildInput();
                 return;
             }
             if (root.panel == null) return;
+            // Moving panels retain touches over their visible area without activating assets.
+            var blocking = !dismissed && slide is not Slide.None && panel != null && panel.gameObject.activeInHierarchy;
+            slideBlocker.style.display = blocking ? DisplayStyle.Flex : DisplayStyle.None;
+            if (blocking) PlaceInput(slideBlocker, Intersection(ScreenRect(panel), new(0f, 0f, Screen.width, Screen.height)), root.panel);
             foreach (var action in actions) {
                 var rect = action.rect;
                 var visible = !dismissed && canvasGroup.interactable && rect != null && rect.gameObject.activeInHierarchy && rect.lossyScale.sqrMagnitude > .001f;
@@ -89,13 +111,17 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     bounds = Intersection(bounds, ScreenRect((RectTransform)parent));
                 }
                 bounds = Intersection(bounds, ScreenRect(panel));
-                var min = RuntimePanelUtils.ScreenToPanel(root.panel, new(bounds.xMin, Screen.height - bounds.yMax));
-                var max = RuntimePanelUtils.ScreenToPanel(root.panel, new(bounds.xMax, Screen.height - bounds.yMin));
-                action.button.style.left = min.x;
-                action.button.style.top = min.y;
-                action.button.style.width = Mathf.Max(0f, max.x - min.x);
-                action.button.style.height = Mathf.Max(0f, max.y - min.y);
+                PlaceInput(action.button, bounds, root.panel);
                 if (rect == closeButton || rect == appBar) action.button.BringToFront();
+            }
+
+            static void PlaceInput(VisualElement element, Rect bounds, IPanel panel) {
+                var min = RuntimePanelUtils.ScreenToPanel(panel, new(bounds.xMin, Screen.height - bounds.yMax));
+                var max = RuntimePanelUtils.ScreenToPanel(panel, new(bounds.xMax, Screen.height - bounds.yMin));
+                element.style.left = min.x;
+                element.style.top = min.y;
+                element.style.width = Mathf.Max(0f, max.x - min.x);
+                element.style.height = Mathf.Max(0f, max.y - min.y);
             }
 
             static Rect Intersection(Rect a, Rect b) {

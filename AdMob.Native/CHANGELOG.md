@@ -6,6 +6,14 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+## [4.0.2] - 2026-12-05
+
+### Sửa
+
+- Dev đổi hướng preview full-screen vẫn tương tác được với card mới; timer và resize không truy cập asset đã hủy.
+- Dev thấy phần panel còn hiện giữ chạm khi trượt, khóa action quảng cáo trong chuyển tiếp và trả input cho game khi panel ẩn.
+
+
 ## [4.0.1] - 2026-12-05
 
 ### Sửa

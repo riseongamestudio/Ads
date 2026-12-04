@@ -1438,10 +1438,10 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private void BeginSlide(Slide direction) {
             slide = direction;
             slideElapsed = 0f;
-            // Touches on the panel are swallowed while it moves: its graphics
-            // still catch the raycast, and nothing answers it.
+            // UI Toolkit retains touches on the moving panel without activating assets.
             canvasGroup.interactable = false;
             ApplySlideOffset();
+            SyncInput();
         }
 
         // A panel caught on its way in turns round where it stands.
@@ -1454,6 +1454,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             BeginSlide(Slide.Out);
             slideElapsed = turnedAt * SlideDurationSeconds;
             ApplySlideOffset();
+            SyncInput();
         }
 
         private float SlideProgress() {
@@ -1473,6 +1474,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
 
             ApplySlideOffset();
             canvasGroup.interactable = true;
+            SyncInput();
             var displayed = onDisplayed;
             onDisplayed = null;
             displayed?.Invoke();

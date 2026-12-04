@@ -424,6 +424,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             if (Screen.width > Screen.height != cardLandscape) {
                 // The arrangement itself turns: built again, as the device
                 // builds its face again for a new screen.
+                RemoveActions(card);
+                card.gameObject.SetActive(false);
                 Destroy(card.gameObject);
                 if (cardEdge != null) Destroy(cardEdge.gameObject);
                 content = CreateCard(panel, config);

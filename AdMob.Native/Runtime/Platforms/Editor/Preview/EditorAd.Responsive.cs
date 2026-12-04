@@ -124,7 +124,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 var bounds = ScreenRect(control);
                 var obstructed = false;
                 foreach (var action in actions) {
-                    if (action.rect == closeButton || !action.rect.gameObject.activeInHierarchy) continue;
+                    if (action.rect == null || action.rect == closeButton || !action.rect.gameObject.activeInHierarchy) continue;
                     if (bounds.Overlaps(ScreenRect(action.rect))) obstructed = true;
                 }
                 foreach (var text in panel.GetComponentsInChildren<Text>()) {

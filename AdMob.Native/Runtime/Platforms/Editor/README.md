@@ -47,7 +47,11 @@ hon. Chữ nhiều dòng chỉ hiện dòng trọn, chữ một dòng cuộn tro
 xuống dòng. Đồng hồ hết giờ trả chỗ cho nội dung; dấu/control tránh nhau.
 
 Dev bấm creative, icon hoặc CTA để mở trang AdMob, bấm AdChoices để mở trang giải thích.
-Nền và khoảng trống không nhận click; đây là thao tác kiểm tích hợp Editor,
+Nền và khoảng trống không kích hoạt quảng cáo. Khi panel đang trượt vào/ra,
+phần panel còn hiện giữ chạm để UI game bên dưới không nhận thao tác; các action
+quảng cáo chỉ hoạt động sau khi trượt vào xong. Khi panel ẩn, vùng giữ chạm được gỡ.
+Dev đổi hướng preview full-screen nhận vùng input mới theo card vừa dựng lại;
+control và thanh trở về app giữ vòng đời riêng. Đây là thao tác kiểm tích hợp Editor,
 không tạo impression quảng cáo thật.
 
 Người bảo trì giữ control tròn theo theme ở mọi form, kể cả trên blur.
