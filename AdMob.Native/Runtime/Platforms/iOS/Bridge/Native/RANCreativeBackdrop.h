@@ -41,6 +41,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, nullable) UIButton *callToAction;
 @property (nonatomic) CGSize panelSize;
 @property (nonatomic) CGFloat minimumTextTop;
+// Extend only the protection surface, without granting space to content.
+@property (nonatomic) CGFloat bottomSurfaceInset;
 @property (nonatomic, readonly) CGFloat textTop;
 @end
 

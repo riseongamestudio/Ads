@@ -48,6 +48,7 @@ project trước. Thiếu Odin thì project báo một lỗi từ
 OpenUPM với scope `com.google` (plugin Google Mobile Ads), vào `Packages/manifest.json`,
 rồi thêm package:
 
+<!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
@@ -67,6 +68,7 @@ rồi thêm package:
   }
 }
 ```
+<!-- /riseon:self-install -->
 
 **Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần OpenUPM như ví
 dụ trên. Rồi *Package Manager → + → Add package from git URL*:

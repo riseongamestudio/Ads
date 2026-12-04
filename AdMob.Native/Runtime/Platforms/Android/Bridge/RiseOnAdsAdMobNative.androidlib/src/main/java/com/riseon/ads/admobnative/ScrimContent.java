@@ -20,7 +20,8 @@ final class ScrimContent {
         int grey = 0xFFE6E6E6;
         block.setBackground(null);
         int pad = Math.round((height < 120 * density ? 8 : height < 200 * density ? 12 : 16) * density);
-        int gap = Math.round(12 * density);
+        if (height < 200 * density) pad = Math.round(8 * density);
+        int gap = Math.round((height < 200 * density ? 8 : 12) * density);
         int bodyGap = Math.round(8 * density);
         int inner = Math.max(1, width - 2 * pad);
         boolean wide = inner >= 480 * density;
@@ -92,33 +93,39 @@ final class ScrimContent {
             block.addView(action, ap);
         }
         Measure(block, width);
-        Grow(headline, block, width, height);
-        if (!wide && action != null && NativeLayoutRules.Truncated(headline)) {
+        if (HasText(body)) {
+            WhiteText(body, grey, 1);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+            bp.topMargin = bodyGap;
+            // In a wide scrim the complete listing wraps to the left of the
+            // action, which is centered beside the whole group.
+            if (wide) names.addView(body, bp);
+            else block.addView(body, 1, bp);
+        } else if (body != null) {
+            body.setVisibility(View.GONE);
+        }
+        NativeLayoutRules.Allocate(block, width, height, headline, advertiser, body);
+        if (!wide && action != null && (Incomplete(headline)
+                || Incomplete(advertiser) || Incomplete(body))) {
             LinearLayout.LayoutParams ap = (LinearLayout.LayoutParams) action.getLayoutParams();
             int minimumGap = Math.round(8 * density);
             if (ap.topMargin > minimumGap) {
                 ap.topMargin = minimumGap;
                 action.setLayoutParams(ap);
-                Grow(headline, block, width, height);
+                NativeLayoutRules.Allocate(block, width, height, headline, advertiser, body);
             }
         }
-        Grow(advertiser, block, width, height);
-        int free = height - block.getMeasuredHeight() - bodyGap;
-        if (HasText(body) && free >= body.getLineHeight()) {
-            WhiteText(body, grey, Math.max(1, free / Math.max(1, body.getLineHeight())));
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
-            bp.topMargin = bodyGap;
-            block.addView(body, 1, bp);
-        } else if (body != null) {
-            body.setVisibility(View.GONE);
-        }
-        NativeLayoutRules.Allocate(block, width, height, headline, advertiser, body);
         Measure(block, width);
     }
 
     // Buy whole lines from the parent before applying its final limit.
     static void Grow(TextView text, View block, int width, int height) {
         NativeLayoutRules.Grow(text, block, width, height);
+    }
+
+    private static boolean Incomplete(TextView text) {
+        return HasText(text) && (text.getVisibility() != View.VISIBLE
+                || NativeLayoutRules.Truncated(text));
     }
 
     private static boolean HasText(TextView text) {

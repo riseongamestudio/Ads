@@ -28,7 +28,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         // Five stars filled to the score in Google's yellow, then the score,
         // as the device draws the rating; 4.8 fills the fifth all but a
         // sliver, which a glyph cannot show.
-        private const string StarRatingText         = "<color=#FBBC04>★★★★★</color> 4.8";
+        private const string StarRatingText         = "<Color=#FBBC04>★★★★★</Color> 4.8";
         private string       bodySource               = "This native test ad stands in for AdMob's. On a device, the real ad shows here.";
         private string       callToActionSource       = "Install";
         // Where the pack keeps the advertiser's icon, from its folder.
@@ -203,23 +203,23 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 config.Mode is EditorAdMode.Collapsible
                 && creativeBackdrop != null
                 && creativeBackdrop.gameObject.activeSelf;
-        // A grey pill with white text, solid: Google's grey 700, as the
+        // A gray pill with white text, solid: Google's gray 700, as the
         // device draws it.
         private static readonly Color attributionColor =
                 new(.373f, .388f, .408f, 1f);
 
         // The device's light and dark appearance, the Ads placeholders'
-        // Material 3 colors: surface, ink, grey and the call to action.
+        // Material 3 colors: surface, ink, gray and the call to action.
         private sealed class Palette {
-            public Color Surface, Ink, Grey, Primary;
+            public Color Surface, Ink, Gray, Primary;
         }
 
         private static readonly Palette lightPalette = new() {
-            Surface = Color.white, Ink = new(.12f, .12f, .12f, 1f), Grey = new(.27f, .28f, .27f, 1f), Primary = new(.04f, .34f, .82f, 1f)
+            Surface = Color.white, Ink = new(.12f, .12f, .12f, 1f), Gray = new(.27f, .28f, .27f, 1f), Primary = new(.04f, .34f, .82f, 1f)
         };
 
         private static readonly Palette darkPalette = new() {
-            Surface = new(.16f, .16f, .17f, 1f), Ink = new(.89f, .89f, .89f, 1f), Grey = new(.77f, .78f, .77f, 1f), Primary = new(.1f, .45f, .91f, 1f)
+            Surface = new(.16f, .16f, .17f, 1f), Ink = new(.89f, .89f, .89f, 1f), Gray = new(.77f, .78f, .77f, 1f), Primary = new(.1f, .45f, .91f, 1f)
         };
 
         // The Editor's theme stands in for the device's.
@@ -483,9 +483,9 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
 
         // ring: only a band of that width along the edge.
         private static Sprite RoundedRectSprite(float radius, float ring = 0f) {
-            const int texelsPerUnit = 4;
-            var r = Mathf.Max(1, Mathf.RoundToInt(radius * texelsPerUnit));
-            var band = ring * texelsPerUnit;
+            const int TexelsPerUnit = 4;
+            var r = Mathf.Max(1, Mathf.RoundToInt(radius * TexelsPerUnit));
+            var band = ring * TexelsPerUnit;
             var key = (r, Mathf.RoundToInt(band));
             if (roundedRectSprites.TryGetValue(key, out var cached)
                     && cached != null) {
@@ -523,7 +523,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 texture
               , new Rect(0f, 0f, size, size)
               , new Vector2(.5f, .5f)
-              , texelsPerUnit
+              , TexelsPerUnit
               , 0
               , SpriteMeshType.FullRect
               , new Vector4(r, r, r, r));
@@ -674,7 +674,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     CreateIdentityRow(detailsObject.transform);
             // On the theme's surface, as the panel is.
             var primaryColor = Theme.Ink;
-            var secondaryColor = Theme.Grey;
+            var secondaryColor = Theme.Gray;
             var headlineFontSize = fullScreen
                     ? FullScreenHeadlineFontSize
                     : CompactHeadlineFontSize;
@@ -1175,11 +1175,11 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             if (closeGlyphSprite != null) return closeGlyphSprite;
 
             // Four texels per unit keeps the edge crisp at any preview scale.
-            const int texelsPerUnit = 4;
-            var size   = Mathf.RoundToInt(ControlSizeDp * texelsPerUnit);
+            const int TexelsPerUnit = 4;
+            var size   = Mathf.RoundToInt(ControlSizeDp * TexelsPerUnit);
             var center = new Vector2(size * .5f, size * .5f);
             var half   = size * CloseGlyphSpanRatio * .5f;
-            var radius = CloseGlyphStrokeDp * texelsPerUnit * .5f;
+            var radius = CloseGlyphStrokeDp * TexelsPerUnit * .5f;
             var a1 = center + new Vector2(-half, -half);
             var b1 = center + new Vector2( half,  half);
             var a2 = center + new Vector2(-half,  half);
@@ -1211,7 +1211,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 texture
               , new Rect(0f, 0f, size, size)
               , new Vector2(.5f, .5f)
-              , texelsPerUnit);
+              , TexelsPerUnit);
             closeGlyphSprite.hideFlags = HideFlags.HideAndDontSave;
             return closeGlyphSprite;
         }
@@ -1897,7 +1897,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     context.headlineText.alignment = TextAnchor.UpperLeft;
                     context.headlineText.horizontalOverflow = HorizontalWrapMode.Wrap;
                     context.halfMetadata.fontSize = 12;
-                    context.halfMetadata.color = scrim ? Color.white : Theme.Grey;
+                    context.halfMetadata.color = scrim ? Color.white : Theme.Gray;
                     context.halfMetadata.alignment = TextAnchor.UpperLeft;
                     context.halfMetadata.horizontalOverflow = HorizontalWrapMode.Wrap;
                     context.halfMetadata.gameObject.SetActive(true);
@@ -1907,7 +1907,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     context.panelMetadataSource = context.halfMetadata.text;
                     context.halfBodyText.text = context.bodySource;
                     context.halfBodyText.fontSize = width < 160f ? 11 : 13;
-                    context.halfBodyText.color = scrim ? Color.white : Theme.Grey;
+                    context.halfBodyText.color = scrim ? Color.white : Theme.Gray;
                     context.halfBodyText.alignment = TextAnchor.UpperLeft;
                     context.halfBodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
                     var titleLine = TextLineHeight(context.headlineText);
@@ -1949,10 +1949,10 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 }
 
                 static void TextOnlyStandard(EditorAd context, RectTransform details, float width, float height) {
-                    const float pad = 16f;
+                    const float Pad = 16f;
                     // The first line stands between the marks, without a separate band.
-                    var textLeft = Mathf.Max(pad, AttributionWidthDp + 4f);
-                    var textWidth = width - textLeft - Mathf.Max(pad, AdChoicesSizeDp + 4f);
+                    var textLeft = Mathf.Max(Pad, AttributionWidthDp + 4f);
+                    var textWidth = width - textLeft - Mathf.Max(Pad, AdChoicesSizeDp + 4f);
                     context.headlineText.text = context.headlineSource;
                     context.headlineText.fontSize = 15;
                     context.headlineText.fontStyle = FontStyle.Bold;
@@ -1961,7 +1961,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     context.headlineText.horizontalOverflow = HorizontalWrapMode.Wrap;
                     context.halfMetadata.text = context.advertiserSource + " · " + StarRatingText;
                     context.halfMetadata.fontSize = 12;
-                    context.halfMetadata.color = Theme.Grey;
+                    context.halfMetadata.color = Theme.Gray;
                     context.halfMetadata.alignment = TextAnchor.UpperLeft;
                     context.halfMetadata.horizontalOverflow = HorizontalWrapMode.Wrap;
                     context.halfMetadata.gameObject.SetActive(true);
@@ -1970,7 +1970,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     context.panelMetadataSource = context.halfMetadata.text;
                     context.halfBodyText.text = context.bodySource;
                     context.halfBodyText.fontSize = 13;
-                    context.halfBodyText.color = Theme.Grey;
+                    context.halfBodyText.color = Theme.Gray;
                     context.halfBodyText.alignment = TextAnchor.UpperLeft;
                     context.halfBodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
                     var room = height - 48f - 12f;
@@ -1978,7 +1978,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                             TextLinesHeight(context.headlineText, Mathf.Max(1, WholeLinesThatFit(context.headlineText, room - TextLineHeight(context.halfMetadata)))));
                     var meta = Mathf.Min(TextHeight(context.halfMetadata, textWidth) + 1f,
                             TextLinesHeight(context.halfMetadata, Mathf.Max(1, WholeLinesThatFit(context.halfMetadata, room - title))));
-                    var inner = width - 2f * pad;
+                    var inner = width - 2f * Pad;
                     var body = Mathf.Min(TextHeight(context.halfBodyText, inner) + 1f,
                             TextLinesHeight(context.halfBodyText, WholeLinesThatFit(context.halfBodyText, room - title - meta - 8f)));
                     context.halfBodyText.gameObject.SetActive(body > 0f);
@@ -1987,7 +1987,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     SetTopLeftRect(details, Vector2.zero, new(width, height));
                     SetTopLeftRect(context.headlineText.rectTransform, new(textLeft, -y), new(textWidth, title));
                     SetTopLeftRect(context.halfMetadata.rectTransform, new(textLeft, -(y + title)), new(textWidth, meta));
-                    SetTopLeftRect(context.halfBodyText.rectTransform, new(pad, -(y + title + meta + 8f)), new(inner, body));
+                    SetTopLeftRect(context.halfBodyText.rectTransform, new(Pad, -(y + title + meta + 8f)), new(inner, body));
                     var actionWidth = Mathf.Min(360f, inner);
                     ActionRect(context.callToActionLayoutElement.GetComponent<RectTransform>(), context.callToActionText,
                             (width - actionWidth) / 2f, y + block - 48f, actionWidth, 48f);
@@ -2007,13 +2007,13 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     context.headlineText.alignment = TextAnchor.UpperLeft;
                     context.headlineText.horizontalOverflow = HorizontalWrapMode.Wrap;
                     context.halfMetadata.fontSize = 12;
-                    context.halfMetadata.color = Theme.Grey;
+                    context.halfMetadata.color = Theme.Gray;
                     context.halfMetadata.text = context.advertiserSource + " \u00b7 " + StarRatingText;
                     context.halfMetadata.gameObject.SetActive(true);
                     if (context.halfMetadata.preferredWidth > textWidth) context.halfMetadata.text = context.advertiserSource + " \u00b7 4.8";
                     if (context.halfMetadata.preferredWidth > textWidth) context.halfMetadata.text = context.advertiserSource;
                     context.halfBodyText.fontSize = 13;
-                    context.halfBodyText.color = Theme.Grey;
+                    context.halfBodyText.color = Theme.Gray;
                     context.halfBodyText.text = context.bodySource;
                     var meta = TextLineHeight(context.halfMetadata);
                     var titleLine = TextLineHeight(context.headlineText);
@@ -2078,7 +2078,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     if (identityOnly && two) {
                         context.halfBodyText.text = context.bodySource;
                         context.halfBodyText.fontSize = 13;
-                        context.halfBodyText.color = Theme.Grey;
+                        context.halfBodyText.color = Theme.Gray;
                         context.halfBodyText.alignment = TextAnchor.UpperLeft;
                         context.halfBodyText.horizontalOverflow = HorizontalWrapMode.Wrap;
                         var bodyRoom = height - 16f - textHeight - 8f;
@@ -2111,7 +2111,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     context.halfMetadata.gameObject.SetActive(two);
                     context.halfMetadata.text = context.advertiserSource + " \u00b7 " + StarRatingText;
                     context.halfMetadata.fontSize = 12;
-                    context.halfMetadata.color = Theme.Grey;
+                    context.halfMetadata.color = Theme.Gray;
                     var metaWidth = Mathf.Max(1f, right - left - AttributionWidthDp - 4f);
                     if (context.halfMetadata.preferredWidth > metaWidth) context.halfMetadata.text = context.advertiserSource + " \u00b7 4.8";
                     if (context.halfMetadata.preferredWidth > metaWidth) context.halfMetadata.text = context.advertiserSource;
@@ -2394,7 +2394,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 SetTopLeftRect(context.headlineText.rectTransform, Vector2.zero, new(Mathf.Max(context.rowHeadlineClip.rect.width, context.headlineText.preferredWidth), titleHeight));
                 context.halfMetadata.gameObject.SetActive(twoLines);
                 context.halfMetadata.text = context.advertiserSource + " · " + StarRatingText;
-                context.halfMetadata.color = Theme.Grey;
+                context.halfMetadata.color = Theme.Gray;
                 context.halfMetadata.fontSize = height >= 80f ? 14 : AdvertiserFontSize;
                 var metadataWidth = Mathf.Max(1f, right - left - AttributionWidthDp - 4f);
                 if (context.halfMetadata.preferredWidth > metadataWidth) context.halfMetadata.text = context.advertiserSource + " · 4.8";
@@ -2472,7 +2472,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 context.headlineText.color = scrim ? Color.white : context.fallbackRail ? lightPalette.Ink : Theme.Ink;
                 context.halfMetadata.gameObject.SetActive(true);
                 context.halfMetadata.text = context.advertiserSource + " · " + (scrim ? "★★★★★ 4.8" : StarRatingText);
-                context.halfMetadata.color = scrim ? new Color(1f, 1f, 1f, .7f) : context.fallbackRail ? lightPalette.Grey : Theme.Grey;
+                context.halfMetadata.color = scrim ? new Color(1f, 1f, 1f, .7f) : context.fallbackRail ? lightPalette.Gray : Theme.Gray;
                 context.halfMetadata.alignment = TextAnchor.MiddleLeft;
                 context.halfMetadata.horizontalOverflow = HorizontalWrapMode.Overflow;
                 var headlineHeight = TextHeight(context.headlineText, textWidth);
@@ -2488,7 +2488,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 var bodyRoom = height - fixedHeight - (scrim ? AdChoicesSizeDp : 0f) - bodyGap;
                 context.halfBodyText.text = context.bodySource;
                 context.halfBodyText.alignment = TextAnchor.UpperLeft;
-                context.halfBodyText.color = scrim ? new Color(1f, 1f, 1f, .85f) : context.fallbackRail ? lightPalette.Grey : Theme.Grey;
+                context.halfBodyText.color = scrim ? new Color(1f, 1f, 1f, .85f) : context.fallbackRail ? lightPalette.Gray : Theme.Gray;
                 var bodyNatural = TextHeight(context.halfBodyText, inner);
                 var bodyLine = TextHeight(context.halfBodyText, 10000f);
                 var bodyHeight = Mathf.Min(bodyNatural, Mathf.Floor(Mathf.Max(0f, bodyRoom) / bodyLine) * bodyLine);
@@ -2522,7 +2522,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             identityRowRect.gameObject.SetActive(false);
             if (halfMetadata == null) {
                 halfMetadata = CreateOverlayText(details, advertiserSource + " · " + StarRatingText,
-                    AdvertiserFontSize, TextAnchor.MiddleLeft, Theme.Grey);
+                    AdvertiserFontSize, TextAnchor.MiddleLeft, Theme.Gray);
             }
             if (rowHeadlineClip != null) rowHeadlineClip.gameObject.SetActive(false);
             headlineText.gameObject.SetActive(true);

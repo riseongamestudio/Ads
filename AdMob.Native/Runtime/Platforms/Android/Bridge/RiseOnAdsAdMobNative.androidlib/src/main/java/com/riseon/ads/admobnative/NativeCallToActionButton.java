@@ -12,6 +12,13 @@ import android.widget.LinearLayout;
 class NativeCallToActionButton extends Button {
     boolean compact;
     private boolean wrapsLabel;
+    private int identityRowHeight;
+
+    void SetIdentityRowHeight(int height) {
+        if (identityRowHeight == height) return;
+        identityRowHeight = height;
+        requestLayout();
+    }
 
     NativeCallToActionButton(Context context) {
         super(context);
@@ -40,7 +47,10 @@ class NativeCallToActionButton extends Button {
         NativeTextLayout.Restore(this);
         float density = getResources().getDisplayMetrics().density;
         int standard = Math.round(48 * density);
-        int height = standard;
+        // The compact exception belongs to the final safe identity row, not
+        // to its ratio, orientation, label length or available button height.
+        boolean compactIdentity = identityRowHeight > 0 && identityRowHeight < 120 * density;
+        int height = compactIdentity ? Math.round(44 * density) : standard;
         ViewGroup.LayoutParams params = getLayoutParams();
         if (params != null && params.height > 0) height = Math.min(height, params.height);
         if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
@@ -74,6 +84,9 @@ class NativeCallToActionButton extends Button {
                 if (siblingParams instanceof LinearLayout.LayoutParams
                         && ((LinearLayout.LayoutParams) siblingParams).weight > 0) {
                     besideListing = true;
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) siblingParams;
+                    fixed += lp.leftMargin + lp.rightMargin
+                            + NativeLayoutRules.ListingOverhead(sibling);
                 } else {
                     fixed += sibling.getMeasuredWidth();
                     if (siblingParams instanceof LinearLayout.LayoutParams) {
@@ -104,7 +117,7 @@ class NativeCallToActionButton extends Button {
         int room = Math.max(1, height - getCompoundPaddingTop() - getCompoundPaddingBottom());
         int lines = Math.max(1, room / Math.max(1, getLineHeight()));
         if (getMaxLines() != lines) setMaxLines(lines);
-        int mode = compact ? MeasureSpec.AT_MOST : MeasureSpec.EXACTLY;
+        int mode = compact || compactIdentity ? MeasureSpec.AT_MOST : MeasureSpec.EXACTLY;
         super.onMeasure(MeasureSpec.makeMeasureSpec(cap, mode),
                 MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
         // Integer ink reserves only grow within bounded raster margins; measure until stable.

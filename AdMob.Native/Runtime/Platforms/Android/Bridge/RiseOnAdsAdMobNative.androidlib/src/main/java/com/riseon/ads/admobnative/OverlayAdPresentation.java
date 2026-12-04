@@ -143,13 +143,11 @@ public final class OverlayAdPresentation
               // The bottom slice has no full-screen arrangement to choose.
               , OverlayAdContentView.LAYOUT_INTERSTITIAL
               , this::CloseByPlayer);
+        panelHeightPx = contentView.FitPanelHeight(requestedPanelHeight);
+        if (!fullScreen && window != null) {
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, panelHeightPx);
+        }
         setContentView(contentView);
-        // The window keeps the height ConfigureWindow already gave it. It
-        // used to be re-sized here from a height the content had negotiated
-        // upward, which is how the ad ended up taller than a window built
-        // behind it from the same request. There is one panel height now,
-        // the one ResolvePanelHeight publishes, and the content fits inside
-        // it.
     }
 
     @Override

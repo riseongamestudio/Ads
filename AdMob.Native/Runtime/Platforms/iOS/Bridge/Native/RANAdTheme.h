@@ -31,6 +31,10 @@ static inline void RANShapeBadge(UIView *badge) {
 // One CTA geometry and type for every native layout.
 static const CGFloat kRANCTAHeight = 48;
 static const CGFloat kRANCTAMaxWidth = 360;
+// Compact content keeps the pill at 44pt even when 48pt would fit.
+static inline CGFloat RANCTAHeightForContent(CGFloat height) {
+    return MIN(height < 120 ? 44 : kRANCTAHeight, MAX(32, height - 16));
+}
 static inline void RANStyleCTA(UIButton *button, CGFloat height) {
     button.titleLabel.font = [UIFont systemFontOfSize:16 * MIN(1, height / 48)
                                              weight:UIFontWeightMedium];

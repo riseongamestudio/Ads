@@ -19,12 +19,78 @@ final class NativeLayoutRules {
                 available - gap - ListingFloor(contentWidth, density)));
     }
 
+    // A weighted listing can contain its own icon, margins or control reserve.
+    // The CTA must release those widths as well as the usable text floor.
+    static int ListingOverhead(View view) {
+        int fixed = view.getPaddingLeft() + view.getPaddingRight();
+        if (!(view instanceof android.widget.LinearLayout)) return fixed;
+        android.widget.LinearLayout row = (android.widget.LinearLayout) view;
+        if (row.getOrientation() != android.widget.LinearLayout.HORIZONTAL) {
+            // Follow the first text row: a compact identity puts its headline
+            // beside the inline badge rather than above that secondary row.
+            for (int index = 0; index < row.getChildCount(); ++index) {
+                View child = row.getChildAt(index);
+                if (child.getVisibility() == View.GONE) continue;
+                ViewGroup.LayoutParams params = child.getLayoutParams();
+                if (params instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+                    fixed += margins.leftMargin + margins.rightMargin;
+                }
+                return fixed + ListingOverhead(child);
+            }
+            return fixed;
+        }
+        for (int index = 0; index < row.getChildCount(); ++index) {
+            View child = row.getChildAt(index);
+            if (child.getVisibility() == View.GONE) continue;
+            ViewGroup.LayoutParams params = child.getLayoutParams();
+            if (params instanceof android.widget.LinearLayout.LayoutParams) {
+                android.widget.LinearLayout.LayoutParams lp =
+                        (android.widget.LinearLayout.LayoutParams) params;
+                fixed += lp.leftMargin + lp.rightMargin;
+                fixed += lp.weight > 0 ? ListingOverhead(child)
+                        : params.width > 0 ? params.width : child.getMeasuredWidth();
+            } else fixed += child.getMeasuredWidth();
+        }
+        return fixed;
+    }
+
     static boolean KeepIdentityIcon(TextView headline, int width, int icon, int gap) {
         float density = headline.getResources().getDisplayMetrics().density;
         int room = width - icon - gap;
         if (room < ListingFloor(width, density)) return false;
         Layout layout = NativeTextLayout.Measure(headline, room, headline.getPaint());
         return layout.getHeight() <= 2 * icon;
+    }
+
+    // Fit useful children inside both panel edges before choosing their size.
+    static int PanelInset(float density) { return Math.round(8 * density); }
+
+    static int PanelRoom(int height, float density) {
+        return Math.max(1, height - 2 * PanelInset(density));
+    }
+
+    static int PanelMinimum(float density, int safeBottom) {
+        return Math.round(32 * density) + 2 * PanelInset(density) + safeBottom;
+    }
+
+    // Requested panel height is a maximum when a width-bound creative and
+    // complete listing cannot spend it. Remove slack from the window itself;
+    // never move it to a top reserve, internal seam or phantom footer.
+    static int FittedPanelHeight(int requested, int unused) {
+        return Math.max(1, requested - Math.max(0, unused));
+    }
+
+    static android.view.WindowInsets HostInsets(android.content.Context context) {
+        while (context instanceof android.content.ContextWrapper
+                && !(context instanceof android.app.Activity)) {
+            android.content.Context base = ((android.content.ContextWrapper) context).getBaseContext();
+            if (base == context) return null;
+            context = base;
+        }
+        if (!(context instanceof android.app.Activity)) return null;
+        android.view.Window window = ((android.app.Activity) context).getWindow();
+        return window == null ? null : window.getDecorView().getRootWindowInsets();
     }
 
     static int SlotFloor(float density) { return (int) Math.ceil(120 * density); }
@@ -96,6 +162,44 @@ final class NativeLayoutRules {
             else Grow(body, block, width, height, bodyLines);
         }
         Measure(block, width);
+    }
+
+    // Re-evaluate after controls, insets and the shared CTA settle at final
+    // widths. Only a changed layout signature starts another allocation pass.
+    static void WatchAllocation(View block, View host, int heightLimit,
+            TextView headline, TextView advertiser, TextView body, View action) {
+        final int[] previous = { -1, -1, -1, -1 };
+        Runnable fit = () -> {
+            int width = block.getWidth();
+            int height = Math.min(heightLimit, host.getHeight());
+            if (width <= 0 || height <= 0) return;
+            int headlineWidth = headline == null ? 0 : headline.getWidth();
+            int advertiserWidth = advertiser == null ? 0 : advertiser.getWidth();
+            if (previous[0] == width && previous[1] == height
+                    && previous[2] == headlineWidth && previous[3] == advertiserWidth) return;
+            previous[0] = width; previous[1] = height;
+            previous[2] = headlineWidth; previous[3] = advertiserWidth;
+            android.widget.LinearLayout.LayoutParams gap =
+                    action.getLayoutParams() instanceof android.widget.LinearLayout.LayoutParams
+                    ? (android.widget.LinearLayout.LayoutParams) action.getLayoutParams() : null;
+            int standard = Math.round(12 * block.getResources().getDisplayMetrics().density);
+            int minimum = Math.round(8 * block.getResources().getDisplayMetrics().density);
+            boolean flexible = gap != null && gap.topMargin > 0;
+            if (flexible) { gap.topMargin = minimum; action.setLayoutParams(gap); }
+            Allocate(block, width, height, headline, advertiser, body);
+            if (flexible) {
+                // Keep the standard gap whenever the fully allocated copy fits.
+                gap.topMargin = standard;
+                action.setLayoutParams(gap);
+                if (Measure(block, width) > height) {
+                    gap.topMargin = minimum;
+                    action.setLayoutParams(gap);
+                    Measure(block, width);
+                }
+            }
+        };
+        block.getViewTreeObserver().addOnGlobalLayoutListener(fit::run);
+        block.post(fit);
     }
 
     static void Grow(TextView text, View block, int width, int height) {

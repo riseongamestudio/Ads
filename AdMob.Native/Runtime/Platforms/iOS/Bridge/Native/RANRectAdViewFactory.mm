@@ -162,6 +162,11 @@ static UIColor *RANRectAdARGB(uint32_t argb) {
 
 @implementation RANRectAdMediaView
 
+- (void)ran_layoutWithFrame:(CGRect)frame {
+    [super ran_layoutWithFrame:frame];
+    RANPrepareMediaSurface(self);
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     if (self.fallbackImageView == nil) return;
@@ -209,8 +214,9 @@ static UIColor *RANRectAdARGB(uint32_t argb) {
             && mode != UIViewContentModeScaleAspectFill) {
         CGFloat width = MIN(creative.size.width, creative.size.height * self.pictureAspect);
         CGFloat height = width / self.pictureAspect;
-        creative = CGRectMake(CGRectGetMidX(creative) - width / 2,
-                CGRectGetMidY(creative) - height / 2, width, height);
+        creative = RANPixelAlignedMediaRect(CGRectMake(
+                CGRectGetMidX(creative) - width / 2,
+                CGRectGetMidY(creative) - height / 2, width, height), self);
     }
     // Weighted media can change after the plan; marks follow the final pixels.
     if (drawn == media) {
@@ -479,8 +485,7 @@ static void RANRectAdCentreBlock(RANRectAdAssetViews *views) {
 }
 
 - (CGFloat)callToActionHeightForPlan:(RANRectAdLayoutPlan *)plan {
-    return _slotShortSide >= 120 ? kRANCTAHeight
-            : _slotShortSide < 80 ? 32 : MAX(32, MIN(44, _slotShortSide - 16));
+    return _slotShortSide < 80 ? 32 : RANCTAHeightForContent(_slotShortSide);
 }
 
 - (CGFloat)ran_iconSizeForTier:(RANRectAdTier)tier {

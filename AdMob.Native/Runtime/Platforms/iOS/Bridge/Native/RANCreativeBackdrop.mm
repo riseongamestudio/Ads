@@ -260,9 +260,10 @@ static void RANScrimPlace(UIView *view, CGRect frame) {
     _callToAction.layer.cornerRadius = ctaHeight / 2;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _protection.frame = self.bounds;
-    CGFloat stop = MAX(0, MIN(1, top / MAX(1, height)));
-    CGFloat start = MAX(0, (top - 48) / MAX(1, height));
+    CGFloat surfaceHeight = height + MAX(0, _bottomSurfaceInset);
+    _protection.frame = CGRectMake(0, 0, width, surfaceHeight);
+    CGFloat stop = MAX(0, MIN(1, top / MAX(1, surfaceHeight)));
+    CGFloat start = MAX(0, (top - 48) / MAX(1, surfaceHeight));
     _protection.locations = @[@0, @(start), @(stop), @1];
     [CATransaction commit];
 }

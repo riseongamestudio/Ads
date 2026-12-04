@@ -410,19 +410,12 @@ static CGFloat RANCurveDepth(CGFloat inFromSide, CGFloat radius) {
     _icon.frame = icon;
 
     // Stand-in marks belong to the blurred slot, regardless of icon size.
-    CGRect markCorners = self.bounds;
+    CGPoint leftOffset = CGPointZero;
+    CGPoint rightOffset = CGPointZero;
     if (_cell != nil && _cornerRadius > 0 && [self isDescendantOfView:_cell]) {
         CGRect slot = [self convertRect:self.bounds toView:_cell];
-        CGFloat inset = ceil(0.293 * _cornerRadius);
-        if (slot.origin.y < inset) {
-            CGFloat left = MAX(0, inset - slot.origin.x);
-            CGFloat right = MAX(0, CGRectGetMaxX(slot) - (_cell.bounds.size.width - inset));
-            if (left > 0 || right > 0) {
-                markCorners.origin.y += inset - slot.origin.y;
-                markCorners.origin.x += left;
-                markCorners.size.width -= left + right;
-            }
-        }
+        leftOffset = RANCreativeCornerOffset(slot, _cell.bounds, _cornerRadius, NO);
+        rightOffset = RANCreativeCornerOffset(slot, _cell.bounds, _cornerRadius, YES);
     }
     for (UIView *mark in self.subviews) {
         if (mark == _icon || mark.ran_gone) continue;
@@ -430,11 +423,13 @@ static CGFloat RANCurveDepth(CGFloat inFromSide, CGFloat radius) {
         UIEdgeInsets margins = mark.ran_layoutMargins;
         CGFloat markWidth = MAX(0, mark.ran_layoutWidth);
         CGFloat markHeight = MAX(0, mark.ran_layoutHeight);
-        CGFloat x = mark.ran_layoutGravity & RANGravityRight
-                ? CGRectGetMaxX(markCorners) - markWidth - margins.right
-                : CGRectGetMinX(markCorners) + margins.left;
+        BOOL right = (mark.ran_layoutGravity & RANGravityRight) != 0;
+        CGPoint offset = right ? rightOffset : leftOffset;
+        CGFloat x = right
+                ? CGRectGetMaxX(self.bounds) - offset.x - markWidth - margins.right
+                : CGRectGetMinX(self.bounds) + offset.x + margins.left;
         [mark ran_layoutWithFrame:CGRectMake(
-                x, CGRectGetMinY(markCorners) + margins.top, markWidth, markHeight)];
+                x, CGRectGetMinY(self.bounds) + offset.y + margins.top, markWidth, markHeight)];
     }
 }
 

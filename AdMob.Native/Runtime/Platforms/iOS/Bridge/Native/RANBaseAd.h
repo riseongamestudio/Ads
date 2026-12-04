@@ -17,6 +17,38 @@ static inline void RANLayoutDebug(NSString *message) {
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Align media edges in screen pixels, including fractional parent origins.
+static inline CGRect RANPixelAlignedMediaRect(CGRect frame, UIView *parent) {
+    CGFloat scale = MAX(1, UIScreen.mainScreen.scale);
+    CGRect screen = [parent convertRect:frame toView:nil];
+    CGFloat left = round(CGRectGetMinX(screen) * scale) / scale;
+    CGFloat top = round(CGRectGetMinY(screen) * scale) / scale;
+    CGFloat right = round(CGRectGetMaxX(screen) * scale) / scale;
+    CGFloat bottom = round(CGRectGetMaxY(screen) * scale) / scale;
+    return [parent convertRect:CGRectMake(left, top, right - left, bottom - top)
+                      fromView:nil];
+}
+
+static inline void RANPrepareMediaSurface(UIView *media) {
+    media.backgroundColor = UIColor.clearColor;
+    media.opaque = NO;
+    if (media.superview != nil) {
+        CGRect frame = RANPixelAlignedMediaRect(media.frame, media.superview);
+        if (!CGRectEqualToRect(frame, media.frame)) media.frame = frame;
+    }
+}
+
+// A creative seam is square unless it reaches this surface's rounded corner.
+static inline CGPoint RANCreativeCornerOffset(CGRect creative, CGRect surface,
+        CGFloat radius, BOOL right) {
+    CGFloat x = right ? CGRectGetMaxX(surface) - CGRectGetMaxX(creative)
+            : CGRectGetMinX(creative) - CGRectGetMinX(surface);
+    CGFloat y = CGRectGetMinY(creative) - CGRectGetMinY(surface);
+    if (radius <= 0 || x >= radius || y >= radius) return CGPointZero;
+    CGFloat inset = ceil(0.293 * radius);
+    return CGPointMake(MAX(0, inset - x), MAX(0, inset - y));
+}
+
 // One struct instead of Java's listener object: the function pointers arrive
 // together from C# and are swapped together, so a torn listener can never be
 // observed.

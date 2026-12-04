@@ -15,6 +15,12 @@ final class MediaFloorGeometry {
         this.top = top;
     }
 
+    // Work in doubled coordinates so an odd panel width keeps its half-pixel
+    // center without truncating either physical edge of the full interval.
+    static int CenteredWidth(int width, int left, int right) {
+        return Math.max(0, Math.min(width - 2 * left, 2 * right - width));
+    }
+
     static MediaFloorGeometry Floor(int minimum, float aspect) {
         if (!(aspect > 0f) || Float.isInfinite(aspect)) aspect = 1f;
         int height = Math.max(minimum, (int) Math.ceil(minimum / (double) aspect));
@@ -25,9 +31,13 @@ final class MediaFloorGeometry {
     static MediaFloorGeometry Fit(int width, int height, int minimum, float aspect) {
         MediaFloorGeometry floor = Floor(minimum, aspect);
         if (width < floor.width || height < floor.height) return null;
-        int fittedHeight = Math.max(floor.height,
-                Math.min(height, (int) Math.round(width / (double) aspect)));
-        int fittedWidth = Math.min(width, (int) Math.round(fittedHeight * (double) aspect));
+        // Keep the limiting pixel edge exact. Rounding height and multiplying
+        // it back into width used to strand a pixel outside the MediaView.
+        boolean widthBound = width / (double) aspect <= height;
+        int fittedHeight = widthBound
+                ? (int) Math.ceil(width / (double) aspect) : height;
+        int fittedWidth = widthBound
+                ? width : (int) Math.ceil(height * (double) aspect);
         return fittedWidth >= minimum && fittedHeight >= minimum
                 ? new MediaFloorGeometry(fittedWidth, fittedHeight) : null;
     }

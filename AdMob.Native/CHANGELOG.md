@@ -6,6 +6,13 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+### Cập nhật triển khai
+
+- Dev build Android bật Minify Release nhận consumer rules cho bridge JNI và listener từ androidlib.
+- Người bảo trì wrapper dùng static local tại OnShowCompleted, giữ lock, generation và thứ tự hoàn tất show; local const trong EditorAd dùng PascalCase.
+- Người bảo trì preview dùng PascalCase cho năm local const trong EditorAd.Card và dùng Gray thống nhất cho Palette, initializer, caller và comment; giá trị màu và hình học giữ nguyên.
+- Người bảo trì dùng tooling và workflow ghim cùng revision đã duyệt, kiểm năm package trước phát hành; manifest có repository đúng thư mục và README có block cài đặt được đánh dấu.
+
 ### Đổi
 
 - Người bảo trì preview dùng helper static local tại hàm sở hữu và member nội bộ đúng phạm vi; các form, thao tác nút và nội dung preview giữ nguyên.

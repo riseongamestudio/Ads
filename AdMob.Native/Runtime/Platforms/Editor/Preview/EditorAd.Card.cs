@@ -5,11 +5,9 @@ using Screen = UnityEngine.Device.Screen;
 namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
     // The full-screen card, as the device draws it: OverlayAdContentView's
     // BuildCard and FitCard on Android, ran_arrangeCard and ran_fitCard on
-    // iOS. The interstitial over the whole screen: the picture as large as it
-    // goes in the middle, the app's strip at the foot. The end card as the
-    // app's store page: the picture as a banner over its blurred copy, then the
-    // listing and the button at the foot. The app open ad a rounded card in
-    // the middle of the dimmed game. In landscape the picture takes the left.
+    // iOS. In portrait the creative, listing and action stay together,
+    // centered in the safe area. The app open card keeps its rounded surface
+    // over the dimmed game. In landscape the picture takes the left.
     // The picture yields first when the screen is short, then the body's
     // lines, then the icon.
     internal sealed partial class EditorAd {
@@ -216,15 +214,11 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             }
             var bodyGap = CardSpacer(cardInfo, 0f).GetComponent<LayoutElement>();
             bodyGap.minHeight = bodyGap.preferredHeight = 8f;
-            cardBodyText = CardText(cardInfo, bodySource, 14, Theme.Grey);
+            cardBodyText = CardText(cardInfo, bodySource, 14, Theme.Gray);
             cardBodyText.lineSpacing = 1.15f;
             if (cardStrip) cardBodyText.alignment = TextAnchor.UpperLeft;
             cardBody = cardBodyText.GetComponent<LayoutElement>();
             CardCallToAction(cardInfo, config.AdUnitId);
-            if (!cardLandscape) {
-                CardSpacer(card, 1f).SetSiblingIndex(cardInfo.GetSiblingIndex());
-                CardSpacer(card, 1f);
-            }
 
             // The badges on the card's corners, over its picture: the card
             // is the ad and the panel around it is not.
@@ -344,7 +338,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             cardIcon = CardIcon(info, iconSize);
             CardIdentity(info, true);
 
-            CardText(info, StarRatingText, 13, Theme.Grey);
+            CardText(info, StarRatingText, 13, Theme.Gray);
 
         }
 
@@ -372,12 +366,12 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             headlineText.fontStyle = FontStyle.Bold;
             cardHeadline = headlineText.GetComponent<LayoutElement>();
             // The advertiser a step under the headline and over the body: the
-            // ink at 70%, where the body is the grey.
+            // ink at 70%, where the body is the gray.
             var advertiserColor = Theme.Ink;
             advertiserColor.a = .7f;
             cardAdvertiser = CardText(parent, advertiserSource, 13, advertiserColor);
             // The end card adds its rating after the identity.
-            if (!endCard) CardText(parent, StarRatingText, 13, Theme.Grey);
+            if (!endCard) CardText(parent, StarRatingText, 13, Theme.Gray);
         }
 
         private static Text CardText(
@@ -462,14 +456,15 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             // portrait face lets them stand over its picture's corners or
             // beside it. Only the app open card without its bar keeps the
             // strip.
-            const float controlColumn = ControlSizeDp + 2 * CardControlInsetDp;
-            var sideReserve = cardLandscape && !hasAppBar && !bleeds ? controlColumn : 0f;
+            const float ControlColumn = ControlSizeDp + 2 * CardControlInsetDp;
+            var sideReserve = cardLandscape && !hasAppBar && !bleeds ? ControlColumn : 0f;
             var topReserve = safeTop + (hasAppBar
                     ? AppBarHeightDp + 2 * AppBarGapDp
                     : cardLandscape || bleeds
                             ? 0f
                             : ControlSizeDp + 2 * CardControlTopDp);
             var margin = bleeds ? 0f : CardMarginDp;
+            if (!cardLandscape) topReserve += margin;
             var bottomReserve = safeBottom + margin;
             var availableWidth = Mathf.Max(
                 0f, width - safeLeft - safeRight - 2 * Mathf.Max(margin, sideReserve));
@@ -552,7 +547,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 var mediaFrame = bleeds
                         ? null
                         : cardMedia.transform.parent.GetComponent<HorizontalLayoutGroup>();
-                var frameTop = 0;
+                var frameTop = bleeds ? 0 : CardPaddingDp;
                 // The end card's picture gives the app the middle; the
                 // interstitial's is the face.
                 var mediaCap = maxHeight * (!bleeds
@@ -562,13 +557,16 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 // either keeps under the strip they stand in, at the face's
                 // whole width, or rises to the face's top between the columns
                 // they stand in; the larger picture wins.
-                const float strip = 0f;
+                const float Strip = 0f;
                 var cardGroup = card.GetComponent<EditorAdaptiveLayoutGroup>();
                 var mediaHeight = 0f;
                 var top = 0;
                 for (var step = 0; ; ++step) {
                     cardGroup.padding.top = 0;
-                    if (mediaFrame != null) mediaFrame.padding.top = 0;
+                    if (mediaFrame != null) {
+                        frameTop = cardInfo.GetComponent<VerticalLayoutGroup>().padding.bottom;
+                        mediaFrame.padding.top = frameTop;
+                    }
                     cardMedia.minHeight = cardMedia.preferredHeight = 0f;
                     card.sizeDelta = new(cardWidth, maxHeight);
                     LayoutRebuilder.ForceRebuildLayoutImmediate(card);
@@ -579,11 +577,11 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     var room = maxHeight - cardGroup.preferredHeight;
                     mediaHeight = Mathf.Min(
                         naturalMediaHeight
-                      , Mathf.Min(mediaCap, room - (bleeds ? strip : 0f)));
-                    top = bleeds ? (int) strip : 0;
+                      , Mathf.Min(mediaCap, room - (bleeds ? Strip : 0f)));
+                    top = bleeds ? (int) Strip : 0;
                     if (bleeds) {
                         var between = Mathf.Min(
-                            (cardWidth - 2 * controlColumn) / CardMediaAspect
+                            (cardWidth - 2 * ControlColumn) / CardMediaAspect
                           , Mathf.Min(mediaCap, room));
                         var underWidth = Mathf.Min(cardWidth, mediaHeight * CardMediaAspect);
                         if (between * CardMediaAspect * between > underWidth * mediaHeight) {
@@ -592,7 +590,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                         }
                     } else {
                         // App-open controls live in the app bar above the card.
-                        frameTop = 0;
+                        frameTop = cardInfo.GetComponent<VerticalLayoutGroup>().padding.bottom;
                     }
                     if (mediaHeight >= MediaMinSizeDp || !GiveFaceSpace(this, step)) {
                         break;
@@ -606,11 +604,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 cardMedia.minWidth = cardMedia.preferredWidth =
                         Mathf.Min(cardWidth, mediaHeight * CardMediaAspect);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(card);
-                cardHeight = bleeds
-                        ? maxHeight
-                        : Mathf.Min(
-                              maxHeight
-                            , cardGroup.preferredHeight);
+                // Center the complete creative/listing/action block, not its parts.
+                cardHeight = Mathf.Min(maxHeight, cardGroup.preferredHeight);
             }
 
             card.sizeDelta = new(cardWidth, cardHeight);
@@ -678,8 +673,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     context.missingCreativeIcon = context.CreateIcon(context.missingCreativeContent, EndCardIconDp).GetComponent<RectTransform>();
                     context.missingHeadline = CreateOverlayText(context.missingCreativeContent, context.headlineSource, 24, TextAnchor.MiddleCenter, Theme.Ink);
                     context.missingHeadline.fontStyle = FontStyle.Bold;
-                    context.missingMetadata = CreateOverlayText(context.missingCreativeContent, context.advertiserSource + " · " + StarRatingText, AdvertiserFontSize, TextAnchor.MiddleCenter, Theme.Grey);
-                    context.missingBody = CreateOverlayText(context.missingCreativeContent, context.bodySource, 14, TextAnchor.MiddleCenter, Theme.Grey);
+                    context.missingMetadata = CreateOverlayText(context.missingCreativeContent, context.advertiserSource + " · " + StarRatingText, AdvertiserFontSize, TextAnchor.MiddleCenter, Theme.Gray);
+                    context.missingBody = CreateOverlayText(context.missingCreativeContent, context.bodySource, 14, TextAnchor.MiddleCenter, Theme.Gray);
                     context.missingCta = context.CreateCallToAction(context.missingCreativeContent, context.config.AdUnitId, CardCallToActionHeightDp, 16, out var label).GetComponent<RectTransform>();
                 }
                 LayoutMissingFace(context, uiScale);
@@ -700,7 +695,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     var textWidth = side ? width - slotSize - 2f * pad : width - 2f * pad;
                     context.missingHeadline.fontSize = 20;
                     var titleLine = TextLineHeight(context.missingHeadline);
-                    var listingRoom = height - (side ? 0f : slotSize) - 2f * pad;
+                    var creativeGap = context.previewIcon && !side ? 24f : 0f;
+                    var listingRoom = height - (side ? 0f : slotSize + creativeGap) - 2f * pad;
                     var textRoom = listingRoom - 8f - 12f - 48f;
                     var title = Mathf.Min(TextHeight(context.missingHeadline, textWidth) + 1f,
                             TextLinesHeight(context.missingHeadline, Mathf.Max(1, WholeLinesThatFit(context.missingHeadline, textRoom - TextLineHeight(context.missingMetadata)))));
@@ -713,13 +709,15 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     body = Mathf.Min(body, TextLinesHeight(context.missingBody, WholeLinesThatFit(context.missingBody, listingRoom - title - 8f - metadata - 12f - actionGap - 48f)));
                     context.missingBody.gameObject.SetActive(body >= bodyLine);
                     var listing = title + 8f + metadata + (body >= bodyLine ? 12f + body : 0f) + actionGap + 48f;
-                    var contentHeight = side ? Mathf.Max(slotSize, listing + 2f * pad) : slotSize + listing + 2f * pad;
+                    var blockHeight = slotSize + creativeGap + listing;
+                    var contentHeight = side ? Mathf.Max(slotSize, listing + 2f * pad) : blockHeight + 2f * pad;
                     var faceHeight = bleeds ? height : Mathf.Min(height, contentHeight);
                     context.card.sizeDelta = new(width, faceHeight);
                     context.card.anchoredPosition = new((safe.x - (context.panel.rect.width - safe.xMax)) / 2f, (context.panel.rect.height - safe.yMax - safe.y - barHeight) / 2f);
                     Stretch(context.missingCreativeContent);
                     var textX = side ? slotSize + pad : pad;
-                    var y = side ? (faceHeight - listing) / 2f : slotSize + (faceHeight - slotSize - listing) / 2f;
+                    var blockTop = (faceHeight - blockHeight) / 2f;
+                    var y = side ? (faceHeight - listing) / 2f : blockTop + slotSize + creativeGap;
                     if (!context.previewIcon) y = (faceHeight - listing) / 2f;
                     SetTopLeftRect(context.missingHeadline.rectTransform, new(textX, -y), new(textWidth, title));
                     y += title + 8f;
@@ -737,7 +735,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                     }
                     context.missingMediaSlot.gameObject.SetActive(context.previewIcon);
                     if (context.previewIcon) {
-                        SetTopLeftRect(context.missingMediaSlot, new(side ? 0f : (width - slotSize) / 2f, side ? -(faceHeight - slotSize) / 2f : 0f), new(slotSize, slotSize));
+                        SetTopLeftRect(context.missingMediaSlot, new(side ? 0f : (width - slotSize) / 2f, side ? -(faceHeight - slotSize) / 2f : -blockTop), new(slotSize, slotSize));
                         context.missingCreativeIcon.SetParent(context.missingMediaSlot, false);
                         var sharp = Mathf.Min(slotSize, CreativeIconLimit());
                         SetTopLeftRect(context.missingCreativeIcon, new((slotSize - sharp) / 2f, -(slotSize - sharp) / 2f), new(sharp, sharp));
@@ -751,8 +749,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                         copy.Creative = context.missingCreativeIcon;
                         copy.IconCopy = true;
                         var backdropSize = bleeds
-                                ? side ? new Vector2(safe.x + slotSize, context.panel.rect.height) : new Vector2(context.panel.rect.width, safe.y + slotSize)
-                                : side ? new Vector2(slotSize, faceHeight) : new Vector2(width, slotSize);
+                                ? side ? new Vector2(safe.x + slotSize, context.panel.rect.height) : new Vector2(context.panel.rect.width, safe.y + blockTop + slotSize)
+                                : side ? new Vector2(slotSize, faceHeight) : new Vector2(width, blockTop + slotSize);
                         SetTopLeftRect(context.missingCreativeBackdrop, Vector2.zero, backdropSize);
                         context.PlaceBadgesOnPicture(context.card, context.missingMediaSlot);
                         if (!bleeds) context.InsetCardMarks();
@@ -796,7 +794,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             static bool GiveFaceSpace(EditorAd context, int step) {
                 if (step == 0) {
                     var group = context.cardInfo.GetComponent<VerticalLayoutGroup>();
-                    group.padding.top = group.padding.bottom = 12;
+                    group.padding.top = 12;
+                    group.padding.bottom = context.cardLandscape || !Bleeds(context.config) ? 12 : 0;
                     group.spacing = Mathf.Min(group.spacing, 12f);
                     var gap = context.cardInfo.Find("Gap")?.GetComponent<LayoutElement>();
                     if (gap != null) gap.minHeight = gap.preferredHeight = 12f;
@@ -923,7 +922,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
 
         private void ResetCardGiveWay() {
             var group = cardInfo.GetComponent<VerticalLayoutGroup>();
-            group.padding.top = group.padding.bottom = cardLandscape ? 12 : CardPaddingDp;
+            group.padding.top = cardLandscape ? 12 : 24;
+            group.padding.bottom = cardLandscape ? 12 : Bleeds(config) ? 0 : CardPaddingDp;
             faceBodyLines = 1000;
             faceHeadlineLines = faceAdvertiserLines = 1000;
             cardBodyText.gameObject.SetActive(true);
@@ -1188,25 +1188,25 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private static Sprite ArcSprite() {
             if (arcSprite != null) return arcSprite;
 
-            const int size = 64;
-            const float outer = size * .5f - 1f;
-            const float stroke = 7f;
-            var pixels = new Color32[size * size];
-            for (var y = 0; y < size; ++y) {
-                for (var x = 0; x < size; ++x) {
-                    var p = new Vector2(x + .5f - size * .5f, y + .5f - size * .5f);
+            const int Size = 64;
+            const float Outer = Size * .5f - 1f;
+            const float Stroke = 7f;
+            var pixels = new Color32[Size * Size];
+            for (var y = 0; y < Size; ++y) {
+                for (var x = 0; x < Size; ++x) {
+                    var p = new Vector2(x + .5f - Size * .5f, y + .5f - Size * .5f);
                     var angle = Mathf.Atan2(p.y, p.x) * Mathf.Rad2Deg;
                     if (angle < 0f) angle += 360f;
-                    var ring = Mathf.Abs(p.magnitude - (outer - stroke * .5f));
+                    var ring = Mathf.Abs(p.magnitude - (Outer - Stroke * .5f));
                     var alpha = angle <= 270f
-                            ? Mathf.Clamp01(stroke * .5f + .5f - ring)
+                            ? Mathf.Clamp01(Stroke * .5f + .5f - ring)
                             : 0f;
-                    pixels[y * size + x] = new Color32(
+                    pixels[y * Size + x] = new Color32(
                         255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
                 }
             }
 
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) {
+            var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false) {
                 wrapMode   = TextureWrapMode.Clamp
               , filterMode = FilterMode.Bilinear
               , hideFlags  = HideFlags.HideAndDontSave
@@ -1214,7 +1214,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             texture.SetPixels32(pixels);
             texture.Apply();
             arcSprite = Sprite.Create(
-                texture, new Rect(0f, 0f, size, size), new Vector2(.5f, .5f));
+                texture, new Rect(0f, 0f, Size, Size), new Vector2(.5f, .5f));
             arcSprite.hideFlags = HideFlags.HideAndDontSave;
             return arcSprite;
         }
