@@ -6,6 +6,10 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+### Sửa
+
+- Dev chỉnh Remove Ads đọc đủ tên định dạng và dùng checkbox ở trang Ads rộng 300–360 điểm; cột nhãn của riêng bảng có đủ chỗ cho Rewarded Interstitial, thao tác sửa và Undo giữ nguyên.
+
 ### Đổi
 
 - Dev chạy ad full-screen trong Editor nhận hai handle pause gameplay/audio từ `com.riseon.utils.pause` 1.0.1; handle giữ hết chuỗi, Dispose trên thread Unity khi đóng, SDK báo lỗi, exception hoặc host bị Dispose. Pause của menu vẫn có hiệu lực sau khi ad đóng. Ngoài Editor, Pause tự trả handle no-op.

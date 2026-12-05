@@ -19,7 +19,7 @@ namespace RiseOn.Ads {
         // named for it and in the order of AdFormat (Banner, Interstitial, App Open, Native Collapsible, Native End Card).
 
         // Every format but the rewarding ones, which would otherwise grant their reward with no ad.
-        [SerializeField, LabelText("Remove Ads")]
+        [SerializeField, LabelText("Remove Ads"), LabelWidth(180)]
         [Tooltip("The formats a remove-ads purchase takes away, ticked; SetAdsRemoved suppresses them.")]
         private EnumMap<AdFormat, bool> removeAds = new() {
             [AdFormat.Banner]               = true
