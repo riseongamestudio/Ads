@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob` được ghi ở đâ
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-05
+
 ### Thay đổi
 
 - Dev dùng AdMob cài Ads Core từ 6.0.0, Native AdMob từ 5.0.0 và Utils từ 5.0.0 để nhận tích hợp RemoteConfig mới cùng hỗ trợ build desktop/WebGL không chạy SDK.
