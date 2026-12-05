@@ -14,6 +14,9 @@ static const uint32_t kRANThemeAttribution = 0xFF5F6368;
 // The Ad tag's corners: a small rounding, not round ends.
 static const CGFloat kRANThemeBadgeCorner = 4;
 
+// The return pill's 26 pt app icon: the corner iOS draws on app icons, about 22% of the side.
+static const CGFloat kRANAppIconCorner = 6;
+
 // The close and timer control, alike over any picture, panel or theme:
 // a dark disc with white strokes, 5.7:1 even where the disc sits on white.
 // Strokes a tenth of the 30 pt disc, as Google's own close measures.

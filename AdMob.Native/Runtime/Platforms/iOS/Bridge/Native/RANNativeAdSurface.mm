@@ -114,6 +114,8 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     NSDictionary *icons=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleIcons"];
     NSString *file=[icons[@"CFBundlePrimaryIcon"][@"CFBundleIconFiles"] lastObject];
     _appIcon=[[UIImageView alloc] initWithImage:file ? [UIImage imageNamed:file] : nil];_appIcon.contentMode=UIViewContentModeScaleAspectFit;[_returnPill addSubview:_appIcon];
+    // The app icon wears the corners iOS gives every app icon.
+    _appIcon.layer.cornerRadius=kRANAppIconCorner;_appIcon.layer.cornerCurve=kCACornerCurveContinuous;_appIcon.clipsToBounds=YES;
     _chevron=[CAShapeLayer layer];[_returnPill.layer addSublayer:_chevron];
     _spinner=[CAShapeLayer layer];[_returnPill.layer addSublayer:_spinner];
     UIBezierPath *arc=[UIBezierPath bezierPathWithArcCenter:CGPointMake(10,10) radius:7 startAngle:0 endAngle:M_PI*1.5 clockwise:YES];

@@ -44,6 +44,8 @@ static UIEdgeInsets Insets(void) {
     input->InsetTop=fullScreen?safe.top:MAX(0,safe.top-(screen.height-height));
     input->Control=remaining>0?NativeControl_Timer:NativeControl_Close;input->ControlLeft=remaining>0?timerOnLeft:closeOnLeft;
     _surface=[[RANNativeAdSurface alloc] initWithAd:nativeAd input:input];_nativeAdView=_surface.adView;
+    // The timer reads its full count on the way in, before the countdown starts.
+    [_surface countdown:_countDownRemainingMs];
     _resolvedPanelHeight=height-_surface.top;_layoutUnrenderable=!_surface.result->Renderable;
     _surface.frame=CGRectMake(0,0,screen.width,_resolvedPanelHeight);[self addSubview:_surface];
     if(form==NativeForm_AppOpen) self.backgroundColor=[UIColor colorWithWhite:0 alpha:.5];

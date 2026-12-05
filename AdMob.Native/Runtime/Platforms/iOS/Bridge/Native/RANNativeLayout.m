@@ -50,10 +50,10 @@ static NativeLayoutResult *Background(NativeLayoutInput *input, id<INativeTextMe
 static NativeLayoutResult *Plain(NativeLayoutInput *input, id<INativeTextMeasure> measure, Recipe recipe, NativeLayoutResult *shell);
 static bool PlaceControl(NativeLayoutInput *input, Recipe recipe, NativeLayoutResult *result);
 static void Marks(NativeLayoutResult *result, NativeRect anchor, double radius, bool anchorIsRounded);
-static double ListingHeight(NativeLayoutInput *input, id<INativeTextMeasure> measure, double width, int sizes, double actionGap);
+static double ListingHeight(NativeLayoutInput *input, id<INativeTextMeasure> measure, double width, int sizes, double actionGap, bool tight);
 static double Names(NativeLayoutInput *input, id<INativeTextMeasure> measure, int sizes, double width, int lines);
 static bool Listing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, bool column, bool iconOptional);
-static bool TryListing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, int style, int shed, bool withIcon);
+static bool TryListing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, int style, int shed, bool withIcon, bool smallIcon);
 static NativeLayoutResult *Better(NativeLayoutResult *side, NativeLayoutResult *stack, NativeRect frame);
 static NativeRect Corner(NativeRect area, bool left);
 static NativeRect Grow(NativeRect r, double by);
@@ -62,6 +62,8 @@ static bool Positive(double v);
 static bool Size(double v);
 static bool Near(double a, double b);
 static double CurveInset(double radius);
+static NativeRect Whole(NativeRect region, double aspect, double radius, NativeRect frame);
+static bool Cut(double dx, double dy, double r);
 static NativeLayoutResult *Fail(NativeLayoutResult *result, NSString *reason);
 static NativeLayoutResult *Clone(NativeLayoutResult *shell);
         static NativeLayoutResult *Layout(NativeLayoutInput *input, id<INativeTextMeasure> measure) {
@@ -122,7 +124,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
                 if (media <= 0) return nil;
                 result->Media = NativeRectMake(frame.X, frame.Y, media, frame.H);
                 result->Info = NativeRectMake(frame.X + media, frame.Y, frame.W - media, frame.H);
-                result->Creative = Fit(Intersect(result->Media, safe), aspect);
+                result->Creative = Whole(Intersect(result->Media, safe), aspect, recipe.Radius, frame);
                 if (!Fits(result->Creative, kind == NativeCreative_Icon ? IconFloor : MediaFloor)) return nil;
                 Marks(result, result->Creative, recipe.Radius, false);
                 // The control takes the info region's top corner on its side->
@@ -144,7 +146,10 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
                 if (Overlaps(Fit(NativeRectMake(safe.X, safe.Y, safe.W, safe.W / aspect), aspect), Grow(result->Control, ControlInset))) strip = Bottom(result->Control) + ControlInset - safe.Y;
             }
 
-            double listing = ListingHeight(input, measure, safe.W - 2 * recipe.Pad, recipe.Sizes, recipe.ActionGap) + 2 * recipe.Pad;
+            double listing = ListingHeight(input, measure, safe.W - 2 * recipe.Pad, recipe.Sizes, recipe.ActionGap, false) + 2 * recipe.Pad;
+            // Full copy first; a creative that would fall under its floor tries again above a one-line headline.
+            if (!Fits(Fit(NativeRectMake(safe.X, safe.Y, safe.W, fmax(0, safe.H - strip - listing)), aspect), kind == NativeCreative_Icon ? IconFloor : MediaFloor))
+                listing = ListingHeight(input, measure, safe.W - 2 * recipe.Pad, recipe.Sizes, recipe.ActionGap, true) + 2 * recipe.Pad;
             double available = safe.H - strip - listing;
             double height = fmin(safe.W / aspect, available);
             if (height <= 0) return nil;
@@ -155,7 +160,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
             mediaBottom += (InfoArea(frame, safe, recipe.Pad, mediaBottom).H - result->Listing.H) / 2;
             result->Media = NativeRectMake(frame.X, frame.Y, frame.W, mediaBottom - frame.Y);
             result->Info = NativeRectMake(frame.X, mediaBottom, frame.W, Bottom(frame) - mediaBottom);
-            result->Creative = Fit(NativeRectMake(safe.X, safe.Y + strip, safe.W, mediaBottom - safe.Y - strip), aspect);
+            result->Creative = Whole(NativeRectMake(safe.X, safe.Y + strip, safe.W, mediaBottom - safe.Y - strip), aspect, recipe.Radius, frame);
             if (!Fits(result->Creative, kind == NativeCreative_Icon ? IconFloor : MediaFloor)) return nil;
             Marks(result, result->Creative, recipe.Radius, false);
             return Listing(input, measure, result, InfoArea(frame, safe, recipe.Pad, mediaBottom), recipe.Sizes, recipe.ActionGap, false, true, false) ? result : nil;
@@ -165,7 +170,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
         static NativeRect InfoArea(NativeRect frame, NativeRect safe, double pad, double top) { return InsetAll(Intersect(NativeRectMake(frame.X, top, frame.W, Bottom(frame) - top), safe), pad);
         }
 
-        // Whole-frame image under a uniform veil, listing at the bottom; marks take the frame corners.
+        // Whole-frame image under a uniform veil, listing at the bottom; marks take the sharp image's corners, as in every arrangement.
         static NativeLayoutResult *Background(NativeLayoutInput *input, id<INativeTextMeasure> measure, Recipe recipe, NativeLayoutResult *shell, double aspect) {
             __auto_type result = Clone(shell);
             result->Arrangement = NativeArrangement_Background;
@@ -173,12 +178,11 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
             result->HasMedia = true;
             result->Veil = true;
             result->Media = result->Frame;
-            Marks(result, result->Frame, recipe.Radius, false);
-            __auto_type area = Below(InsetAll(result->Safe, recipe.Pad), Bottom(result->Badge) + MarkGap);
             if (!PlaceControl(input, recipe, result)) return nil;
-            // The sharp image sits under the marks, never beneath them.
-            result->Creative = Fit(Below(result->Safe, Bottom(result->Badge) + MarkGap), aspect);
+            result->Creative = Whole(result->Safe, aspect, recipe.Radius, result->Frame);
             if (!Fits(result->Creative, MediaFloor)) return nil;
+            Marks(result, result->Creative, recipe.Radius, false);
+            __auto_type area = Below(InsetAll(result->Safe, recipe.Pad), Bottom(result->Badge) + MarkGap);
             // The listing may cover at most the lower half; beyond that the image is no longer what the viewer sees.
             return Listing(input, measure, result, area, recipe.Sizes, recipe.ActionGap, true, false, false) && result->Listing.H <= result->Safe.H / 2 ? result : nil;
         }
@@ -238,17 +242,18 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
             result->Choices = NativeRectMake(fmin(Right(anchor) - right, Right(safe)) - ChoicesWidth, y, ChoicesWidth, MarkHeight);
         }
 
-        /// <summary>Smallest listing a stacked layout must keep: headline, advertiser and CTA as a column, rail or row, before body lines.</summary>
-        static double ListingHeight(NativeLayoutInput *input, id<INativeTextMeasure> measure, double width, int sizes, double actionGap) {
+        /// <summary>Smallest listing a stacked layout must keep: headline, advertiser and CTA as a column, rail or row, before body lines.
+        /// Tight counts a one-line headline, the room a listing has once it sheds for its creative.</summary>
+        static double ListingHeight(NativeLayoutInput *input, id<INativeTextMeasure> measure, double width, int sizes, double actionGap, bool tight) {
             bool icon = input->IconAspect > 0;
             double action = input->Action.length > 0 ? actionGap + ActionHeight : 0;
-            double column = (icon ? IconColumn + 12 : 0) + Names(input, measure, sizes, width, 3) + action;
-            double rail = fmax(icon ? IconRail : 0, Names(input, measure, sizes, width - (icon ? IconRail + 12 : 0), 2)) + action;
+            double column = (icon ? IconColumn + 12 : 0) + Names(input, measure, sizes, width, tight ? 1 : 3) + action;
+            double rail = fmax(icon ? IconRail : 0, Names(input, measure, sizes, width - (icon ? IconRail + 12 : 0), tight ? 1 : 2)) + action;
             // A row puts the CTA inline: the shortest listing, when the names still get a usable width beside icon and CTA.
             double actionWidth = input->Action.length > 0 ? fmin(ActionMax, [measure Width:NativeTextRole_Action size:textSizes[sizes][3] text:input->Action] + 2 * ActionPadding) + 8 : 0;
             double rowText = width - (icon ? IconRowMin + 8 : 0) - actionWidth;
             double row = rowText >= fmin(120, width * .4)
-                ? fmax(fmax(icon ? IconRowMin : 0, input->Action.length > 0 ? ActionHeight : 0), Names(input, measure, sizes, rowText, 2))
+                ? fmax(fmax(icon ? IconRowMin : 0, input->Action.length > 0 ? ActionHeight : 0), Names(input, measure, sizes, rowText, tight ? 1 : 2))
                 : DBL_MAX;
             return fmin(column, fmin(rail, row));
 
@@ -274,7 +279,9 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
                     for (int index = 0; index < styleCount; index++) {
                     int style = styles[index];
                         if (sizes == 2 && style != NativeListingStyle_Row) continue;
-                        if (TryListing(input, measure, result, area, sizes, actionGap, bottom, style, shed, pass == 0)) return true;
+                        if (TryListing(input, measure, result, area, sizes, actionGap, bottom, style, shed, pass == 0, false)) return true;
+                        // A row tries its smallest icon before giving up content: the names may need the width it frees.
+                        if (style == NativeListingStyle_Row && pass == 0 && TryListing(input, measure, result, area, sizes, actionGap, bottom, style, shed, true, true)) return true;
                     }
                 }
             }
@@ -282,7 +289,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
             return false;
         }
 
-        static bool TryListing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, int style, int shed, bool withIcon) {
+        static bool TryListing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, int style, int shed, bool withIcon, bool smallIcon) {
             double headSize = textSizes[sizes][0], adSize = textSizes[sizes][1], bodySize = textSizes[sizes][2], actSize = textSizes[sizes][3];
             bool icon = withIcon && input->IconAspect > 0, action = input->Action.length > 0, advertiser = input->Advertiser.length > 0 && shed < 3;
             double gap = shed >= 2 ? 8 : actionGap;
@@ -294,6 +301,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
             double iconSize = !icon ? 0
                 : style == NativeListingStyle_Column ? IconColumn
                 : style == NativeListingStyle_Rail ? IconRail
+                : smallIcon ? IconRowMin
                 : fmax(IconRowMin, floor(fmin(fmin(IconColumn, area.H), area.W - (action ? actionWidth + 8 : 0) - fmin(120, area.W * .4) - 8)));
             if (iconSize > area.H) return false;
             double textX = style == NativeListingStyle_Column ? area.X : area.X + (iconSize > 0 ? iconSize + (style == NativeListingStyle_Rail ? 12 : 8) : 0);
@@ -384,6 +392,21 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
         static bool Near(double a, double b) { return fabs(a - b) < .5; }
 
         static double CurveInset(double radius) { return ceil(.293 * radius); }
+
+        // A sharp creative is never clipped by the frame's rounding. When a fitted corner falls outside a curve,
+        // every side of the region keeps at least the curve inset from the frame, which clears all four curves,
+        // and the blur fills the corners.
+        static NativeRect Whole(NativeRect region, double aspect, double radius, NativeRect frame) {
+            NativeRect fit = Fit(region, aspect);
+            if (!Cut(fit.X - frame.X, fit.Y - frame.Y, radius) && !Cut(Right(frame) - Right(fit), fit.Y - frame.Y, radius)
+                && !Cut(fit.X - frame.X, Bottom(frame) - Bottom(fit), radius) && !Cut(Right(frame) - Right(fit), Bottom(frame) - Bottom(fit), radius)) return fit;
+            double c = CurveInset(radius);
+            return Fit(Inset(region, fmax(0, c - (region.X - frame.X)), fmax(0, c - (region.Y - frame.Y)),
+                fmax(0, c - (Right(frame) - Right(region))), fmax(0, c - (Bottom(frame) - Bottom(region)))), aspect);
+        }
+
+        // A corner this far from the two sides of a frame corner rounded by r falls outside its curve.
+        static bool Cut(double dx, double dy, double r) { return dx < r && dy < r && (r - dx) * (r - dx) + (r - dy) * (r - dy) > r * r + .001; }
 
         static NativeLayoutResult *Fail(NativeLayoutResult *result, NSString *reason) {
             result->Renderable = false;

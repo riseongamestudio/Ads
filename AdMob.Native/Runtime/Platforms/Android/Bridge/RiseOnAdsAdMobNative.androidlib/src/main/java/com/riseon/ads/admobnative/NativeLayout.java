@@ -145,7 +145,7 @@ public final class NativeLayout {
                 if (media <= 0) return null;
                 result.Media = new NativeRect(frame.X, frame.Y, media, frame.H);
                 result.Info = new NativeRect(frame.X + media, frame.Y, frame.W - media, frame.H);
-                result.Creative = result.Media.Intersect(safe).Fit(aspect);
+                result.Creative = Whole(result.Media.Intersect(safe), aspect, recipe.Radius, frame);
                 if (!Fits(result.Creative, kind == NativeCreative.Icon ? IconFloor : MediaFloor)) return null;
                 Marks(result, result.Creative, recipe.Radius, false);
                 // The control takes the info region's top corner on its side.
@@ -167,7 +167,10 @@ public final class NativeLayout {
                 if (new NativeRect(safe.X, safe.Y, safe.W, safe.W / aspect).Fit(aspect).Overlaps(Grow(result.Control, ControlInset))) strip = result.Control.Bottom() + ControlInset - safe.Y;
             }
 
-            double listing = ListingHeight(input, measure, safe.W - 2 * recipe.Pad, recipe.Sizes, recipe.ActionGap) + 2 * recipe.Pad;
+            double listing = ListingHeight(input, measure, safe.W - 2 * recipe.Pad, recipe.Sizes, recipe.ActionGap, false) + 2 * recipe.Pad;
+            // Full copy first; a creative that would fall under its floor tries again above a one-line headline.
+            if (!Fits(new NativeRect(safe.X, safe.Y, safe.W, Math.max(0, safe.H - strip - listing)).Fit(aspect), kind == NativeCreative.Icon ? IconFloor : MediaFloor))
+                listing = ListingHeight(input, measure, safe.W - 2 * recipe.Pad, recipe.Sizes, recipe.ActionGap, true) + 2 * recipe.Pad;
             double available = safe.H - strip - listing;
             double height = Math.min(safe.W / aspect, available);
             if (height <= 0) return null;
@@ -178,7 +181,7 @@ public final class NativeLayout {
             mediaBottom += (InfoArea(frame, safe, recipe.Pad, mediaBottom).H - result.Listing.H) / 2;
             result.Media = new NativeRect(frame.X, frame.Y, frame.W, mediaBottom - frame.Y);
             result.Info = new NativeRect(frame.X, mediaBottom, frame.W, frame.Bottom() - mediaBottom);
-            result.Creative = new NativeRect(safe.X, safe.Y + strip, safe.W, mediaBottom - safe.Y - strip).Fit(aspect);
+            result.Creative = Whole(new NativeRect(safe.X, safe.Y + strip, safe.W, mediaBottom - safe.Y - strip), aspect, recipe.Radius, frame);
             if (!Fits(result.Creative, kind == NativeCreative.Icon ? IconFloor : MediaFloor)) return null;
             Marks(result, result.Creative, recipe.Radius, false);
             return Listing(input, measure, result, InfoArea(frame, safe, recipe.Pad, mediaBottom), recipe.Sizes, recipe.ActionGap, false, true, false) ? result : null;
@@ -188,7 +191,7 @@ public final class NativeLayout {
         private static NativeRect InfoArea(NativeRect frame, NativeRect safe, double pad, double top) { return new NativeRect(frame.X, top, frame.W, frame.Bottom() - top).Intersect(safe).Inset(pad);
         }
 
-        // Whole-frame image under a uniform veil, listing at the bottom; marks take the frame corners.
+        // Whole-frame image under a uniform veil, listing at the bottom; marks take the sharp image's corners, as in every arrangement.
         private static NativeLayoutResult Background(NativeLayoutInput input, INativeTextMeasure measure, Recipe recipe, NativeLayoutResult shell, double aspect) {
             NativeLayoutResult result = Clone(shell);
             result.Arrangement = NativeArrangement.Background;
@@ -196,12 +199,11 @@ public final class NativeLayout {
             result.HasMedia = true;
             result.Veil = true;
             result.Media = result.Frame;
-            Marks(result, result.Frame, recipe.Radius, false);
-            NativeRect area = result.Safe.Inset(recipe.Pad).Below(result.Badge.Bottom() + MarkGap);
             if (!PlaceControl(input, recipe, result)) return null;
-            // The sharp image sits under the marks, never beneath them.
-            result.Creative = result.Safe.Below(result.Badge.Bottom() + MarkGap).Fit(aspect);
+            result.Creative = Whole(result.Safe, aspect, recipe.Radius, result.Frame);
             if (!Fits(result.Creative, MediaFloor)) return null;
+            Marks(result, result.Creative, recipe.Radius, false);
+            NativeRect area = result.Safe.Inset(recipe.Pad).Below(result.Badge.Bottom() + MarkGap);
             // The listing may cover at most the lower half; beyond that the image is no longer what the viewer sees.
             return Listing(input, measure, result, area, recipe.Sizes, recipe.ActionGap, true, false, false) && result.Listing.H <= result.Safe.H / 2 ? result : null;
         }
@@ -261,17 +263,18 @@ public final class NativeLayout {
             result.Choices = new NativeRect(Math.min(anchor.Right() - right, safe.Right()) - ChoicesWidth, y, ChoicesWidth, MarkHeight);
         }
 
-        /// <summary>Smallest listing a stacked layout must keep: headline, advertiser and CTA as a column, rail or row, before body lines.</summary>
-        private static double ListingHeight(NativeLayoutInput input, INativeTextMeasure measure, double width, int sizes, double actionGap) {
+        /// <summary>Smallest listing a stacked layout must keep: headline, advertiser and CTA as a column, rail or row, before body lines.
+        /// Tight counts a one-line headline, the room a listing has once it sheds for its creative.</summary>
+        private static double ListingHeight(NativeLayoutInput input, INativeTextMeasure measure, double width, int sizes, double actionGap, boolean tight) {
             boolean icon = input.IconAspect > 0;
             double action = input.Action.length() > 0 ? actionGap + ActionHeight : 0;
-            double column = (icon ? IconColumn + 12 : 0) + Names(input, measure, sizes, width, 3) + action;
-            double rail = Math.max(icon ? IconRail : 0, Names(input, measure, sizes, width - (icon ? IconRail + 12 : 0), 2)) + action;
+            double column = (icon ? IconColumn + 12 : 0) + Names(input, measure, sizes, width, tight ? 1 : 3) + action;
+            double rail = Math.max(icon ? IconRail : 0, Names(input, measure, sizes, width - (icon ? IconRail + 12 : 0), tight ? 1 : 2)) + action;
             // A row puts the CTA inline: the shortest listing, when the names still get a usable width beside icon and CTA.
             double actionWidth = input.Action.length() > 0 ? Math.min(ActionMax, measure.Width(NativeTextRole.Action, textSizes[sizes][3], input.Action) + 2 * ActionPadding) + 8 : 0;
             double rowText = width - (icon ? IconRowMin + 8 : 0) - actionWidth;
             double row = rowText >= Math.min(120, width * .4)
-                ? Math.max(Math.max(icon ? IconRowMin : 0, input.Action.length() > 0 ? ActionHeight : 0), Names(input, measure, sizes, rowText, 2))
+                ? Math.max(Math.max(icon ? IconRowMin : 0, input.Action.length() > 0 ? ActionHeight : 0), Names(input, measure, sizes, rowText, tight ? 1 : 2))
                 : Double.MAX_VALUE;
             return Math.min(column, Math.min(rail, row));
 
@@ -295,7 +298,9 @@ public final class NativeLayout {
                 for (int shed = bottom ? 1 : 0; shed <= 5; shed++) {
                     for (int style : styles) {
                         if (sizes == 2 && style != NativeListingStyle.Row) continue;
-                        if (TryListing(input, measure, result, area, sizes, actionGap, bottom, style, shed, pass == 0)) return true;
+                        if (TryListing(input, measure, result, area, sizes, actionGap, bottom, style, shed, pass == 0, false)) return true;
+                        // A row tries its smallest icon before giving up content: the names may need the width it frees.
+                        if (style == NativeListingStyle.Row && pass == 0 && TryListing(input, measure, result, area, sizes, actionGap, bottom, style, shed, true, true)) return true;
                     }
                 }
             }
@@ -303,7 +308,7 @@ public final class NativeLayout {
             return false;
         }
 
-        private static boolean TryListing(NativeLayoutInput input, INativeTextMeasure measure, NativeLayoutResult result, NativeRect area, int sizes, double actionGap, boolean bottom, int style, int shed, boolean withIcon) {
+        private static boolean TryListing(NativeLayoutInput input, INativeTextMeasure measure, NativeLayoutResult result, NativeRect area, int sizes, double actionGap, boolean bottom, int style, int shed, boolean withIcon, boolean smallIcon) {
             double headSize = textSizes[sizes][0], adSize = textSizes[sizes][1], bodySize = textSizes[sizes][2], actSize = textSizes[sizes][3];
             boolean icon = withIcon && input.IconAspect > 0, action = input.Action.length() > 0, advertiser = input.Advertiser.length() > 0 && shed < 3;
             double gap = shed >= 2 ? 8 : actionGap;
@@ -315,6 +320,7 @@ public final class NativeLayout {
             double iconSize = !icon ? 0
                 : style == NativeListingStyle.Column ? IconColumn
                 : style == NativeListingStyle.Rail ? IconRail
+                : smallIcon ? IconRowMin
                 : Math.max(IconRowMin, Math.floor(Math.min(Math.min(IconColumn, area.H), area.W - (action ? actionWidth + 8 : 0) - Math.min(120, area.W * .4) - 8)));
             if (iconSize > area.H) return false;
             double textX = style == NativeListingStyle.Column ? area.X : area.X + (iconSize > 0 ? iconSize + (style == NativeListingStyle.Rail ? 12 : 8) : 0);
@@ -405,6 +411,21 @@ public final class NativeLayout {
         private static boolean Near(double a, double b) { return Math.abs(a - b) < .5; }
 
         private static double CurveInset(double radius) { return Math.ceil(.293 * radius); }
+
+        // A sharp creative is never clipped by the frame's rounding. When a fitted corner falls outside a curve,
+        // every side of the region keeps at least the curve inset from the frame, which clears all four curves,
+        // and the blur fills the corners.
+        private static NativeRect Whole(NativeRect region, double aspect, double radius, NativeRect frame) {
+            NativeRect fit = region.Fit(aspect);
+            if (!Cut(fit.X - frame.X, fit.Y - frame.Y, radius) && !Cut(frame.Right() - fit.Right(), fit.Y - frame.Y, radius)
+                && !Cut(fit.X - frame.X, frame.Bottom() - fit.Bottom(), radius) && !Cut(frame.Right() - fit.Right(), frame.Bottom() - fit.Bottom(), radius)) return fit;
+            double c = CurveInset(radius);
+            return region.Inset(Math.max(0, c - (region.X - frame.X)), Math.max(0, c - (region.Y - frame.Y)),
+                Math.max(0, c - (frame.Right() - region.Right())), Math.max(0, c - (frame.Bottom() - region.Bottom()))).Fit(aspect);
+        }
+
+        // A corner this far from the two sides of a frame corner rounded by r falls outside its curve.
+        private static boolean Cut(double dx, double dy, double r) { return dx < r && dy < r && (r - dx) * (r - dx) + (r - dy) * (r - dy) > r * r + .001; }
 
         private static NativeLayoutResult Fail(NativeLayoutResult result, String reason) {
             result.Renderable = false;

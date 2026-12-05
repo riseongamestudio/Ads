@@ -105,37 +105,58 @@ chữ và nút theo theme sáng/tối của máy; Editor dùng theme của Edito
 |---|---|
 | Interstitial | Creative và nhóm thông tin/CTA dùng phần màn hình trong safe area. Màn dọc có ảnh đã rộng hết chỗ thì cả khối căn giữa theo chiều dọc; màn ngang đặt ảnh cạnh thông tin. |
 | End card | Trang giới thiệu app gồm creative, icon, headline, nhà quảng cáo/sao và các thông tin SDK cung cấp; CTA đi cùng nhóm chữ. Màn ngang dành chiều cao cho các dòng chữ trước khi rút gọn. |
-| App open | Thẻ trên nền game tối. Khi không redirect lúc đóng, thanh game đếm chờ rồi hiện “Continue to app”; khi redirect, pack dùng nút đóng và đồng hồ. Creative và thông tin nằm trong safe area. |
+| App open | Người chơi thấy thẻ trên nền game tối, thanh “Continue to app” và control đồng hồ/nút đóng theo thời gian chờ. Dev dùng `RedirectOnClose` để chọn hành vi khi bấm đóng. Creative và thông tin nằm trong safe area. |
 | Panel nửa màn hình | Panel ở đáy. Đủ cao thì ảnh trên, thông tin và CTA dưới; body có thể dùng hai dòng khi ảnh vẫn đạt sàn 120dp/pt. Panel chật dùng ảnh nền với lớp bảo vệ đen sau chữ (scrim), hoặc hàng identity khi không đủ chỗ cho media. |
-| Hàng panel thấp | Icon cạnh headline và nhà quảng cáo/sao, CTA dạng viên bên cạnh; hàng dùng chiều cao còn lại với lề 8dp/pt. CTA thu nhỏ khi cần, không kéo thành khối cao bằng hàng. |
-| Ô hình chữ nhật | Ảnh/video cạnh hoặc trên dải thông tin theo cỡ ô; video chọn hướng cho diện tích video lớn hơn. Thiếu chỗ cho media thì dùng icon ở cỡ identity, chữ và CTA. Không có ảnh lẫn icon thì nhóm chữ căn giữa. |
+| Hàng panel thấp | Icon cạnh headline và nhà quảng cáo/sao, CTA dạng viên bên cạnh; hàng dùng chiều cao còn lại với lề 8dp/pt. Icon thu dần tới 32dp/pt để giữ bề rộng cho tên; hàng thử icon nhỏ trước khi bớt nội dung. CTA thu nhỏ khi cần, không kéo thành khối cao bằng hàng. |
+| Ô hình chữ nhật | Người chơi thấy ảnh/video cạnh hoặc trên nhóm thông tin theo cỡ ô. Với ảnh tĩnh, khi cách xếp cạnh/trên không vừa và vùng an toàn cao ít nhất 120 dp/pt, pack thử ảnh nền có scrim; nếu vẫn không vừa thì thử icon thay ảnh rồi bố cục identity/chữ/CTA. Không có ảnh lẫn icon thì nhóm chữ căn giữa. Video phải vừa vùng media; nếu không vừa thì bố cục bị từ chối. |
 
-Người chơi thấy phần trống quanh ảnh/video là bản mờ của cùng creative, giữ độ
-sáng; video dùng ảnh tĩnh SDK gửi kèm, hoặc icon khi thiếu ảnh tĩnh. Icon đứng thay
-ảnh giữ tỉ lệ và fit theo slot, safe area và góc bo, không bị chặn bởi độ phân
-giải bitmap; icon nằm giữa bản mờ của chính nó. Chỉ nền/blur phủ dưới notch và góc màn hình; creative,
-chữ, CTA, attribution và control được bố trí trong safe area ngay từ đầu.
+Người chơi thấy phần trống quanh ảnh/video là nền mờ của ảnh được chọn, giữ độ
+sáng. Với video, nền dùng ảnh tĩnh SDK cung cấp; khi thiếu ảnh tĩnh, nền dùng màu
+theo theme. Icon đứng thay ảnh giữ tỉ lệ, có sàn 72 dp/pt mỗi chiều (media có sàn
+120 dp/pt) và fit theo slot,
+safe area, không bị chặn bởi độ phân giải bitmap; icon nằm giữa bản mờ của chính nó.
+Creative sắc nét giữ trọn hình, các góc không bị khung bo cắt, kể cả khi dùng ảnh nền.
+Chỉ nền/blur phủ dưới notch và góc màn hình; creative, chữ, CTA, attribution và control
+được bố trí trong safe area ngay từ đầu.
 
-Pack dành chỗ cho headline trước, rồi nhà quảng cáo/sao, rồi body. Chữ nhiều dòng
-chỉ vẽ dòng trọn, rút gọn ở cuối dòng cuối khi hết chiều cao; chữ một dòng chỉ cuộn
-ngang khi không còn chỗ xuống dòng. CTA chuẩn cao 48dp/pt, chữ 16sp/pt, đệm ngang
-24dp/pt, rộng tối đa 360dp/pt và căn giữa; hàng chật thu còn 32–44dp/pt. Khoảng
-cách chữ–CTA là 24dp/pt trên form toàn màn hình, 12dp/pt ở ô/panel/rail, có thể giảm
-đến 8dp/pt khi thiếu chiều cao. Cột chữ giữ tối thiểu min(120dp/pt, 40% bề rộng
-nội dung); nhãn CTA có thể rút gọn để giữ chỗ đó.
+Người chơi thấy bố cục dành chỗ cho headline trước, rồi nhà quảng cáo/sao, rồi body.
+Khi form xếp chồng chật, headline có thể bị giới hạn còn một dòng để dành chỗ
+cho creative.
+Chữ nhiều dòng giữ các dòng trọn; nhãn bị giới hạn dòng rút gọn bằng dấu … khi vượt
+khung. CTA cao 48 dp/pt; khi thiếu chiều cao có thể thu theo diện tích còn lại, với
+sàn 32 dp/pt. Chữ CTA 16 sp/pt trên form toàn màn hình, 15 sp/pt ở panel/ô và
+14 sp/pt ở hàng compact. CTA rộng tối đa 360 dp/pt; bề rộng mong muốn gồm bề rộng
+nhãn và tổng đệm 48 dp/pt. Khi chạm giới hạn bề rộng, phần đệm thực tế có thể nhỏ hơn
+24 dp/pt mỗi bên. Bố cục cột
+(Column) căn giữa CTA, rail đặt ở mép trái và row đặt ở cuối hàng. Trong column/rail,
+khoảng cách dọc chữ–CTA là 24 dp/pt ở form toàn màn hình, 12 dp/pt ở panel/ô và có thể
+giảm còn 8 dp/pt khi thiếu chiều cao. Row dùng khoảng cách ngang 8 dp/pt trước CTA.
+Cột chữ giữ tối thiểu min(120 dp/pt, 40% bề rộng nội dung). Hàng có thể thử icon
+nhỏ hơn; nếu vẫn thiếu bề rộng thì pack thử bố cục hoặc mức rút gọn nội dung khác.
 
-Người chơi thấy đúng một badge **Ad** và AdChoices do SDK cung cấp. Hai dấu theo
-hai góc trên creative đang vẽ; icon đứng thay ảnh dùng góc của slot chứa bản mờ,
-form identity dùng Ad cạnh nhà quảng cáo và AdChoices ở góc panel/ô. Khi hoàn toàn
-không có creative, hai dấu theo góc mặt nền. Android dùng dấu vuông, iOS bo góc;
-Editor theo build target. Góc nền bo bán kính r đẩy dấu vào cả hai trục
-ceil(0,293 × r) để dấu không bị cắt. Badge chuẩn cao 18dp/pt, chỉ thu nhỏ khi cần
-và giữ sàn chính sách 15px mỗi cạnh.
+Người chơi thấy đúng một badge **Ad** và AdChoices do SDK cung cấp. Khi có
+creative sắc nét, hai dấu theo hai góc trên creative, kể cả icon đứng thay ảnh
+và bố cục ảnh nền. Hàng panel thấp không có creative sắc nét đặt dấu theo góc
+khung; form cao hơn chỉ có nhóm thông tin/CTA đặt dấu
+phía trên nhóm này, không vẽ thẻ riêng. Dấu tại góc khung bo được lùi vào để không
+bị cắt. Badge Ad vuông trên Android, bo góc trên iOS, có kích thước cố định
+26×18 dp/pt.
 
-Control cách mép dấu đang vẽ 4dp/pt. Đồng hồ chỉ giữ chỗ khi đang hiện; hết giờ
-hoặc control chuyển vị trí thì nội dung xếp lại ngay. Video thật dùng nút pause/
-sound của SDK. Editor dùng creative tổng hợp để dev kiểm bố cục, theme, chữ dài,
-safe area và lớp canvas; preview không chứng nhận creative mà mạng sẽ phân phối.
+Người chơi thấy nút đóng và đồng hồ giống nhau trên Android và iOS, trên mọi
+nền và theme: đĩa đường kính 30 dp/pt đen 60%, nét trắng dày 3 dp/pt, cánh X 5 dp/pt;
+đồng hồ là cung 270° bán kính 12 dp/pt từ 12 giờ theo chiều kim đồng hồ, đầu tròn,
+chữ số 15 sp/pt. Số đếm đúng ngay khi hiện và giữ qua mỗi lần xếp lại. Đồng hồ chỉ
+giữ chỗ khi đang hiện; hết giờ hoặc control chuyển vị trí thì nội dung xếp lại ngay.
+Video thật dùng nút pause/sound của SDK.
+
+Người chơi thấy icon app trên thanh “Continue to app” của iOS bo 6 pt kiểu continuous.
+
+Dev dùng preview trong Editor để kiểm tra bố cục, theme, chữ dài, safe area và lớp
+canvas ở các cỡ Game view; preview dùng creative tổng hợp. Badge Ad trong Editor
+luôn vuông, AdChoices là glyph tổng hợp. Icon trên thanh “Continue to app” bo 6 pt
+với target iOS, tròn với target khác; spinner dùng màu chữ của theme. Chữ giữ các
+dòng trọn trong khung ở tỉ lệ pixel của canvas. Preview không chứng nhận creative
+mà mạng sẽ phân phối.
 
 ## Build và khởi tạo
 
