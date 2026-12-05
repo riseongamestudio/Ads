@@ -50,6 +50,8 @@ final class OverlayAdContentView extends FrameLayout {
         setClipChildren(false);
         setBackgroundColor(form==NativeLayout.NativeForm.AppOpen ? AdTheme.Panel(context,true,LAYOUT_APP_OPEN) : android.graphics.Color.TRANSPARENT);
         surface=new NativeAdSurface(context,nativeAd,input);
+        // The timer reads its full count on the way in, before the countdown starts.
+        surface.Countdown(countDownRemainingMs);
         nativeAdContainer=surface; nativeAdView=surface.adView;
         addView(surface,new LayoutParams(-1,surface.HeightPx()));
         // Close redirects keep the SDK's click path and the bounded close state machine.

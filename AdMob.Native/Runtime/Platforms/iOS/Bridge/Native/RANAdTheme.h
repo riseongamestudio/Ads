@@ -14,6 +14,16 @@ static const uint32_t kRANThemeAttribution = 0xFF5F6368;
 // The Ad tag's corners: a small rounding, not round ends.
 static const CGFloat kRANThemeBadgeCorner = 4;
 
+// The close and timer control, alike over any picture, panel or theme:
+// a dark disc with white strokes, 5.7:1 even where the disc sits on white.
+// Strokes a tenth of the 30 pt disc, as Google's own close measures.
+// Android (AdTheme.java) and the Editor draw the same numbers.
+static const uint32_t kRANControlDisc = 0x99000000;
+static const CGFloat kRANControlStroke = 3;
+static const CGFloat kRANCloseArm = 5;
+static const CGFloat kRANTimerRing = 12;
+static const CGFloat kRANTimerDigit = 15;
+
 // The Ad tag's shape: all four corners slightly round wherever it stands,
 // flush in a corner too.
 static inline void RANShapeBadge(UIView *badge) {

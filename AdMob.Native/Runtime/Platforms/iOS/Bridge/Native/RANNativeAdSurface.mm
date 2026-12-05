@@ -75,6 +75,7 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     GADAdChoicesView *_choices;
     CAShapeLayer *_glyph,*_chevron;
     CAShapeLayer *_spinner;
+    int64_t _remaining;
 }
 + (NativeLayoutInput *)Input:(GADNativeAd *)ad form:(int)form width:(double)width height:(double)height {
     NativeLayoutInput *i=[NativeLayoutInput new]; i->Form=form; i->Width=width; i->Height=height;
@@ -101,7 +102,8 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     _badge.backgroundColor=Color(kRANThemeAttribution);_badge.textColor=UIColor.whiteColor;RANShapeBadge(_badge);
     _choices=[RANAdChoicesReserve new];((RANAdChoicesReserve *)_choices).hugsCorner=YES;[_frame addSubview:_choices];_adView.adChoicesView=_choices;
     _tab=[UIView new];_tab.layer.cornerRadius=6;[_adView addSubview:_tab];
-    _control=[UIButton buttonWithType:UIButtonTypeCustom];_control.titleLabel.font=[UIFont systemFontOfSize:15];_control.layer.cornerRadius=15;[_adView addSubview:_control];
+    _control=[UIButton buttonWithType:UIButtonTypeCustom];_control.titleLabel.font=[UIFont systemFontOfSize:kRANTimerDigit];
+    _control.backgroundColor=Color(kRANControlDisc);[_control setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];[_adView addSubview:_control];
     _glyph=[CAShapeLayer layer];[_control.layer addSublayer:_glyph];
     _returnPill=[UIButton buttonWithType:UIButtonTypeCustom];_returnPill.layer.cornerRadius=24;
     _returnPill.layer.maskedCorners=kCALayerMinXMinYCorner|kCALayerMinXMaxYCorner;[_adView addSubview:_returnPill];
@@ -160,13 +162,16 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     [self place:_tab rect:r->Tab visible:r->HasTab origin:origin];_tab.backgroundColor=Color(RANThemeSurface());
     [self place:_control rect:r->Control visible:r->HasControl origin:origin];
     BOOL timer=_input->Control==NativeControl_Timer;
-    UIColor *ink=r->Veil ? UIColor.whiteColor : Color(RANThemeInk());
-    _control.backgroundColor=r->Veil ? [UIColor colorWithWhite:0 alpha:.6] : Color(RANThemeIsDark()?0x24FFFFFF:0x14000000);
-    [_control setTitle:timer ? @"1" : @"" forState:UIControlStateNormal];[_control setTitleColor:ink forState:UIControlStateNormal];
+    _control.layer.cornerRadius=r->Control.W/2;
+    [self countdown:_remaining];
+    CGFloat c=r->Control.W/2;
     UIBezierPath *path=[UIBezierPath bezierPath];
-    if(timer) [path addArcWithCenter:CGPointMake(15,15) radius:12 startAngle:-M_PI_2 endAngle:M_PI clockwise:YES];
-    else { [path moveToPoint:CGPointMake(10,10)];[path addLineToPoint:CGPointMake(20,20)];[path moveToPoint:CGPointMake(20,10)];[path addLineToPoint:CGPointMake(10,20)]; }
-    _glyph.path=path.CGPath;_glyph.strokeColor=ink.CGColor;_glyph.fillColor=UIColor.clearColor.CGColor;_glyph.lineWidth=3;_glyph.lineCap=kCALineCapRound;
+    if(timer) [path addArcWithCenter:CGPointMake(c,c) radius:kRANTimerRing startAngle:-M_PI_2 endAngle:M_PI clockwise:YES];
+    else {
+        [path moveToPoint:CGPointMake(c-kRANCloseArm,c-kRANCloseArm)];[path addLineToPoint:CGPointMake(c+kRANCloseArm,c+kRANCloseArm)];
+        [path moveToPoint:CGPointMake(c+kRANCloseArm,c-kRANCloseArm)];[path addLineToPoint:CGPointMake(c-kRANCloseArm,c+kRANCloseArm)];
+    }
+    _glyph.path=path.CGPath;_glyph.strokeColor=UIColor.whiteColor.CGColor;_glyph.fillColor=UIColor.clearColor.CGColor;_glyph.lineWidth=kRANControlStroke;_glyph.lineCap=kCALineCapRound;
     [self place:_returnPill rect:r->ReturnPill visible:r->HasReturnPill origin:origin];_returnPill.backgroundColor=Color(RANThemeSurface());
     double rightInset=_input->InsetRight;
     _appIcon.frame=CGRectMake(12,11,26,26);_returnText.frame=CGRectMake(46,0,MAX(0,r->ReturnPill.W-rightInset-82),48);_returnText.textColor=Color(RANThemeInk());
@@ -175,6 +180,12 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     _chevron.path=chevron.CGPath;_chevron.strokeColor=Color(RANThemeInk()).CGColor;_chevron.fillColor=UIColor.clearColor.CGColor;_chevron.lineWidth=2;_chevron.hidden=timer;
     _spinner.frame=CGRectMake(x-10,14,20,20);_spinner.hidden=!timer;_spinner.strokeColor=Color(RANThemeInk()).CGColor;
 }
-- (void)countdown:(int64_t)remaining { [_control setTitle:[NSString stringWithFormat:@"%ld",(long)ceil(remaining/1000.0)] forState:UIControlStateNormal]; }
+// The digit belongs to the timer; the close it turns into keeps a bare cross.
+// Kept across layouts, so a relayout never flashes a stale digit.
+- (void)countdown:(int64_t)remaining {
+    _remaining=remaining;
+    NSString *digit=_input->Control==NativeControl_Timer ? [NSString stringWithFormat:@"%ld",(long)ceil(remaining/1000.0)] : @"";
+    [_control setTitle:digit forState:UIControlStateNormal];
+}
 - (void)releaseContent { _adView.nativeAd=nil;[self removeFromSuperview]; }
 @end

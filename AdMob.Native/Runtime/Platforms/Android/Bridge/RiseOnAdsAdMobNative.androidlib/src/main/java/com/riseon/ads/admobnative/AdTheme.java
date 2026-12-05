@@ -42,6 +42,16 @@ final class AdTheme {
     // Behind the app open ad's card: the game dimmed, as AdMob's own.
     private static final int APP_OPEN_BACKDROP = 0x80000000;
 
+    // The close and timer control, alike over any picture, panel or theme:
+    // a dark disc with white strokes, 5.7:1 even where the disc sits on white.
+    // Strokes a tenth of the 30 dp disc, as Google's own close measures.
+    // The Editor and iOS draw the same numbers.
+    static final int CONTROL_DISC = 0x99000000;
+    static final float CONTROL_STROKE_DP = 3f;
+    static final float CLOSE_ARM_DP = 5f;
+    static final float TIMER_RING_DP = 12f;
+    static final float TIMER_DIGIT_SP = 15f;
+
     private AdTheme() {}
 
     static boolean IsDark(Context context) {

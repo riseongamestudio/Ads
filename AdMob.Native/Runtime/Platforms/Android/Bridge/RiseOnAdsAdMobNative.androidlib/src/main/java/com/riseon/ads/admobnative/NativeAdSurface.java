@@ -31,6 +31,7 @@ final class NativeAdSurface extends FrameLayout {
     private final Drawable mediaImage, iconImage;
     private boolean clicked;
     private double top;
+    private long remaining;
 
     NativeAdSurface(Context context, NativeAd ad, NativeLayoutInput input) {
         super(context);
@@ -76,7 +77,8 @@ final class NativeAdSurface extends FrameLayout {
         adView.setAdChoicesView(choices);
         tab = new View(context); tab.setBackground(Shape(AdTheme.Surface(context), 6)); addView(tab);
         control = new TextView(context); control.setGravity(Gravity.CENTER);
-        control.setIncludeFontPadding(false); control.setTextSize(15); addView(control);
+        control.setIncludeFontPadding(false); control.setTextSize(AdTheme.TIMER_DIGIT_SP);
+        control.setTextColor(Color.WHITE); addView(control);
         returnPill = new TextView(context); returnPill.setGravity(Gravity.CENTER);
         returnPill.setText(getContext().getApplicationInfo().loadLabel(getContext().getPackageManager())+"   Continue to app");
         returnPill.setTypeface(NativeTextMeasure.Font(NativeTextRole.Advertiser));
@@ -177,9 +179,8 @@ final class NativeAdSurface extends FrameLayout {
         Place(tab, result.Tab, result.HasTab, 0, top);
         Place(control, result.Control, result.HasControl, 0, top);
         boolean timer = input.Control == NativeControl.Timer;
-        control.setText(timer ? "1" : "");
-        control.setTextColor(AdTheme.Ink(getContext()));
-        control.setBackground(new VectorControl(getContext(), timer, result.Veil));
+        Countdown(remaining);
+        control.setBackground(new VectorControl(timer, density));
         Place(returnPill, result.ReturnPill, result.HasReturnPill, 0, top);
         Drawable chevron=new VectorChevron(getContext(),timer);
         int edge=Math.round(20*density);chevron.setBounds(0,0,edge,edge);
@@ -207,7 +208,12 @@ final class NativeAdSurface extends FrameLayout {
 
     int HeightPx() { return (int) Math.ceil((input.Height - top) * density); }
     double TabOverhang() { return -Math.min(0, top); }
-    void Countdown(long remaining) { control.setText(String.valueOf((int) Math.ceil(remaining / 1000.0))); }
+    // The digit belongs to the timer; the close it turns into keeps a bare cross.
+    // Kept across Apply, so a relayout never flashes a stale digit.
+    void Countdown(long remaining) {
+        this.remaining = remaining;
+        control.setText(input.Control == NativeControl.Timer ? String.valueOf((int) Math.ceil(remaining / 1000.0)) : "");
+    }
     TextView ControlView() { return control; }
     void RedirectClose(Runnable arm) {
         control.setOnClickListener(null);control.setClickable(false);
@@ -258,18 +264,17 @@ final class NativeAdSurface extends FrameLayout {
 
     private static final class VectorControl extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final boolean timer, dark;
-        VectorControl(Context context, boolean timer, boolean veil) {
-            this.timer = timer; dark = veil || AdTheme.IsDark(context);
-        }
+        private final boolean timer;
+        private final float density;
+        VectorControl(boolean timer, float density) { this.timer = timer; this.density = density; }
         @Override public void draw(Canvas canvas) {
             Rect b = getBounds(); float x=b.exactCenterX(), y=b.exactCenterY(), r=Math.min(b.width(),b.height())/2f;
-            paint.setStyle(Paint.Style.FILL); paint.setColor(dark ? 0x99000000 : 0x14000000);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(AdTheme.CONTROL_DISC);
             canvas.drawCircle(x,y,r,paint);
-            paint.setColor(dark ? Color.WHITE : 0xFF444746); paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(r*.2f); paint.setStrokeCap(Paint.Cap.ROUND);
-            if (timer) canvas.drawArc(x-r*.84f,y-r*.84f,x+r*.84f,y+r*.84f,-90,270,false,paint);
-            else { float d=r*.34f; canvas.drawLine(x-d,y-d,x+d,y+d,paint); canvas.drawLine(x+d,y-d,x-d,y+d,paint); }
+            paint.setColor(Color.WHITE); paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(AdTheme.CONTROL_STROKE_DP * density); paint.setStrokeCap(Paint.Cap.ROUND);
+            if (timer) { float ring = AdTheme.TIMER_RING_DP * density; canvas.drawArc(x-ring,y-ring,x+ring,y+ring,-90,270,false,paint); }
+            else { float arm = AdTheme.CLOSE_ARM_DP * density; canvas.drawLine(x-arm,y-arm,x+arm,y+arm,paint); canvas.drawLine(x+arm,y-arm,x-arm,y+arm,paint); }
         }
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
         @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); }

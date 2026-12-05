@@ -20,7 +20,7 @@ static NativeRect Intersect(NativeRect r,NativeRect other) { double x=fmax(r.X,o
 static bool Overlaps(NativeRect r,NativeRect other) { return !Empty(r) && !Empty(other) && r.X<Right(other) && other.X<Right(r) && r.Y<Bottom(other) && other.Y<Bottom(r); }
 static NativeRect Fit(NativeRect r,double aspect) { double w=fmin(r.W,r.H*aspect),h=w/aspect; return NativeRectMake(r.X+(r.W-w)/2,r.Y+(r.H-h)/2,w,h); }
         // Kept value for value in the Java and Objective-C ports.
-        static const double MediaFloor = 120, CompactHeight = 120, Disc = 30, ControlInset = 8, MarkHeight = 18, BadgeWidth = 26,
+        static const double MediaFloor = 120, IconFloor = 72, CompactHeight = 120, Disc = 30, ControlInset = 8, MarkHeight = 18, BadgeWidth = 26,
             ChoicesWidth = 18, MarkGap = 4, TabWidth = 46, TabHeight = 40, ReturnHeight = 48, IconColumn = 56,
             IconRail = 40, IconRowMin = 32, ActionMax = 360, ActionPadding = 24, ActionHeight = 48, ActionMin = 32, ArrangementBias = 1.2;
 
@@ -52,12 +52,12 @@ static bool PlaceControl(NativeLayoutInput *input, Recipe recipe, NativeLayoutRe
 static void Marks(NativeLayoutResult *result, NativeRect anchor, double radius, bool anchorIsRounded);
 static double ListingHeight(NativeLayoutInput *input, id<INativeTextMeasure> measure, double width, int sizes, double actionGap);
 static double Names(NativeLayoutInput *input, id<INativeTextMeasure> measure, int sizes, double width, int lines);
-static bool Listing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, bool column);
-static bool TryListing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, int style, int shed);
+static bool Listing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, bool column, bool iconOptional);
+static bool TryListing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, int style, int shed, bool withIcon);
 static NativeLayoutResult *Better(NativeLayoutResult *side, NativeLayoutResult *stack, NativeRect frame);
 static NativeRect Corner(NativeRect area, bool left);
 static NativeRect Grow(NativeRect r, double by);
-static bool Fits(NativeRect creative);
+static bool Fits(NativeRect creative, double floor);
 static bool Positive(double v);
 static bool Size(double v);
 static bool Near(double a, double b);
@@ -123,7 +123,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
                 result->Media = NativeRectMake(frame.X, frame.Y, media, frame.H);
                 result->Info = NativeRectMake(frame.X + media, frame.Y, frame.W - media, frame.H);
                 result->Creative = Fit(Intersect(result->Media, safe), aspect);
-                if (!Fits(result->Creative)) return nil;
+                if (!Fits(result->Creative, kind == NativeCreative_Icon ? IconFloor : MediaFloor)) return nil;
                 Marks(result, result->Creative, recipe.Radius, false);
                 // The control takes the info region's top corner on its side->
                 __auto_type area = Intersect(result->Info, safe);
@@ -133,7 +133,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
                     area = Below(area, Bottom(result->Control));
                 }
 
-                return Listing(input, measure, result, InsetAll(area, recipe.Pad), recipe.Sizes, recipe.ActionGap, false, true) ? result : nil;
+                return Listing(input, measure, result, InsetAll(area, recipe.Pad), recipe.Sizes, recipe.ActionGap, false, true, false) ? result : nil;
             }
 
             // Stacked: the control takes a frame corner; a blur strip keeps it off the creative when they would touch.
@@ -151,14 +151,14 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
             // The listing first takes all spare height to keep as much copy as it can; what it leaves is shared,
             // half widening the blur around the creative, half staying around the listing.
             double mediaBottom = safe.Y + strip + height;
-            if (!Listing(input, measure, result, InfoArea(frame, safe, recipe.Pad, mediaBottom), recipe.Sizes, recipe.ActionGap, false, true)) return nil;
+            if (!Listing(input, measure, result, InfoArea(frame, safe, recipe.Pad, mediaBottom), recipe.Sizes, recipe.ActionGap, false, true, false)) return nil;
             mediaBottom += (InfoArea(frame, safe, recipe.Pad, mediaBottom).H - result->Listing.H) / 2;
             result->Media = NativeRectMake(frame.X, frame.Y, frame.W, mediaBottom - frame.Y);
             result->Info = NativeRectMake(frame.X, mediaBottom, frame.W, Bottom(frame) - mediaBottom);
             result->Creative = Fit(NativeRectMake(safe.X, safe.Y + strip, safe.W, mediaBottom - safe.Y - strip), aspect);
-            if (!Fits(result->Creative)) return nil;
+            if (!Fits(result->Creative, kind == NativeCreative_Icon ? IconFloor : MediaFloor)) return nil;
             Marks(result, result->Creative, recipe.Radius, false);
-            return Listing(input, measure, result, InfoArea(frame, safe, recipe.Pad, mediaBottom), recipe.Sizes, recipe.ActionGap, false, true) ? result : nil;
+            return Listing(input, measure, result, InfoArea(frame, safe, recipe.Pad, mediaBottom), recipe.Sizes, recipe.ActionGap, false, true, false) ? result : nil;
 
         }
 
@@ -178,9 +178,9 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
             if (!PlaceControl(input, recipe, result)) return nil;
             // The sharp image sits under the marks, never beneath them.
             result->Creative = Fit(Below(result->Safe, Bottom(result->Badge) + MarkGap), aspect);
-            if (!Fits(result->Creative)) return nil;
+            if (!Fits(result->Creative, MediaFloor)) return nil;
             // The listing may cover at most the lower half; beyond that the image is no longer what the viewer sees.
-            return Listing(input, measure, result, area, recipe.Sizes, recipe.ActionGap, true, false) && result->Listing.H <= result->Safe.H / 2 ? result : nil;
+            return Listing(input, measure, result, area, recipe.Sizes, recipe.ActionGap, true, false, false) && result->Listing.H <= result->Safe.H / 2 ? result : nil;
         }
 
         // No creative: one row on compact frames; elsewhere the copy is centred with the marks on its top corners,
@@ -197,7 +197,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
                 double left = fmax(safe.X, Right(result->Badge) + MarkGap);
                 __auto_type row = NativeRectMake(left, safe.Y, fmin(Right(safe), result->Choices.X - MarkGap) - left, safe.H);
                 if (!PlaceControl(input, recipe, result)) return nil;
-                return Listing(input, measure, result, row, 2, recipe.ActionGap, false, false) ? result : nil;
+                return Listing(input, measure, result, row, 2, recipe.ActionGap, false, false, true) ? result : nil;
             }
 
             __auto_type area = InsetAll(result->Safe, recipe.Pad);
@@ -209,7 +209,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
 
             // The listing is centred below a line for the marks, which centres the two together.
             double line = MarkHeight + MarkGap;
-            if (!Listing(input, measure, result, Inset(area, 0, line, 0, 0), recipe.Sizes, recipe.ActionGap, false, true)) return nil;
+            if (!Listing(input, measure, result, Inset(area, 0, line, 0, 0), recipe.Sizes, recipe.ActionGap, false, true, true)) return nil;
             Marks(result, NativeRectMake(result->Listing.X, result->Listing.Y - line, result->Listing.W, MarkHeight), recipe.Radius, false);
             return result;
         }
@@ -259,34 +259,42 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
         }
 
         // Changes style before dropping content: every allowed style is tried before the next shed step
-        // (body lines, the wide CTA gap, the advertiser, CTA height, the second headline line).
-        static bool Listing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, bool column) {
+        // (body lines, the wide CTA gap, the advertiser, CTA height, the second headline line). Without a creative a listing
+        // that cannot fit its identity icon at all is laid out again without it, so a tight slot still shows the ad;
+        // beside a stand-in the icon stays, the stand-in never replaces it.
+        static bool Listing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, bool column, bool iconOptional) {
             if (Empty(area)) return false;
             int styles[3] = {NativeListingStyle_Rail, NativeListingStyle_Row, 0};
             int styleCount = 2;
             if (bottom) { styles[0] = NativeListingStyle_Row; styles[1] = NativeListingStyle_Rail; }
             else if (column && sizes < 2) { styles[0] = NativeListingStyle_Column; styles[1] = NativeListingStyle_Rail; styles[2] = NativeListingStyle_Row; styleCount = 3; }
             // A listing over the veiled image is the most compact one and never carries body lines, so the image stays visible.
-            for (int shed = bottom ? 1 : 0; shed <= 5; shed++) {
-                for (int index = 0; index < styleCount; index++) {
+            for (int pass = 0; pass < (iconOptional && input->IconAspect > 0 ? 2 : 1); pass++) {
+                for (int shed = bottom ? 1 : 0; shed <= 5; shed++) {
+                    for (int index = 0; index < styleCount; index++) {
                     int style = styles[index];
-                    if (sizes == 2 && style != NativeListingStyle_Row) continue;
-                    if (TryListing(input, measure, result, area, sizes, actionGap, bottom, style, shed)) return true;
+                        if (sizes == 2 && style != NativeListingStyle_Row) continue;
+                        if (TryListing(input, measure, result, area, sizes, actionGap, bottom, style, shed, pass == 0)) return true;
+                    }
                 }
             }
 
             return false;
         }
 
-        static bool TryListing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, int style, int shed) {
+        static bool TryListing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, int style, int shed, bool withIcon) {
             double headSize = textSizes[sizes][0], adSize = textSizes[sizes][1], bodySize = textSizes[sizes][2], actSize = textSizes[sizes][3];
-            bool icon = input->IconAspect > 0, action = input->Action.length > 0, advertiser = input->Advertiser.length > 0 && shed < 3;
+            bool icon = withIcon && input->IconAspect > 0, action = input->Action.length > 0, advertiser = input->Advertiser.length > 0 && shed < 3;
             double gap = shed >= 2 ? 8 : actionGap;
             double actionHeight = shed >= 4 ? fmax(ActionMin, fmin(ActionHeight, area.H)) : ActionHeight;
             double actionWidth = action ? fmin(ActionMax, [measure Width:NativeTextRole_Action size:actSize text:input->Action] + 2 * ActionPadding) : 0;
             if (actionWidth > area.W || actionHeight > area.H) return false;
 
-            double iconSize = !icon ? 0 : style == NativeListingStyle_Column ? IconColumn : style == NativeListingStyle_Rail ? IconRail : fmax(IconRowMin, fmin(IconColumn, area.H));
+            // A row icon shrinks before the names lose their width, down to IconRowMin; only below that does the icon go.
+            double iconSize = !icon ? 0
+                : style == NativeListingStyle_Column ? IconColumn
+                : style == NativeListingStyle_Rail ? IconRail
+                : fmax(IconRowMin, floor(fmin(fmin(IconColumn, area.H), area.W - (action ? actionWidth + 8 : 0) - fmin(120, area.W * .4) - 8)));
             if (iconSize > area.H) return false;
             double textX = style == NativeListingStyle_Column ? area.X : area.X + (iconSize > 0 ? iconSize + (style == NativeListingStyle_Rail ? 12 : 8) : 0);
             double textW = Right(area) - textX - (style == NativeListingStyle_Row && action ? actionWidth + 8 : 0);
@@ -367,7 +375,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
 
         static NativeRect Grow(NativeRect r, double by) { return InsetAll(r, -by); }
 
-        static bool Fits(NativeRect creative) { return creative.W >= MediaFloor - .001 && creative.H >= MediaFloor - .001; }
+        static bool Fits(NativeRect creative, double floor) { return creative.W >= floor - .001 && creative.H >= floor - .001; }
 
         static bool Positive(double v) { return v > 0 && !isinf(v); }
 
