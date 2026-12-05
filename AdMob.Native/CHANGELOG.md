@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-06
+
 ### Changed
 
 - Maintainers check fallback in order: media at recipe text sizes → media at the final tier → icon stand-in only for `MediaAspect <= 0` with an icon → Plain at recipe sizes and the final tier. Stand-ins use Side/Stack at recipe sizes, a 120 dp/pt floor on both axes and no Background layout. Images that cannot fit yield to Plain; listing icons stay in place. Video requires a fitting media layout.
