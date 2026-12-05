@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads.levelplay` được ghi ở 
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-05
+
 ### Thay đổi
 
 - Dev dùng LevelPlay cài Ads Core từ 6.0.0 và Utils từ 5.0.0 để nhận tích hợp RemoteConfig mới cùng hỗ trợ build desktop/WebGL không chạy SDK.
