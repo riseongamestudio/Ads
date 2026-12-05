@@ -107,9 +107,6 @@ namespace RiseOn.Ads {
         // The Editor's stand-in of each started mediation, which serves its formats that are not native with the pack's placeholders.
         private readonly Dictionary<IAdMediation, EditorStandIn> standIns = new();
 
-        // Unity's thread.
-        private bool isPausedInEditor;
-
         private readonly object fullScreenLock = new();
         private Action stopFullScreen;
         private bool disposed;
@@ -448,39 +445,15 @@ namespace RiseOn.Ads {
                 stopFullScreen = stop;
             }
 
-            if (!Application.isEditor || isPausedInEditor) return true;
-
-            isPausedInEditor = true;
-            PauseInEditor(true);
             return true;
         }
 
-        // Any thread: on a device the last step's close may come while Unity sleeps. The Editor's loop runs on, so its pause ends
-        // through it, unless another chain began in between.
+        // Any thread: the last step's close releases ownership even while Unity sleeps under a native ad.
         void IAdChainHost.EndFullScreen() {
             Volatile.Write(ref fullScreenEndTimestamp, Stopwatch.GetTimestamp());
             lock (fullScreenLock) {
                 fullScreenCount = 0;
                 stopFullScreen = null;
-            }
-
-            if (!Application.isEditor) return;
-
-            UniTask.Post(() => {
-                if (Volatile.Read(ref fullScreenCount) != 0 || !isPausedInEditor) return;
-
-                isPausedInEditor = false;
-                PauseInEditor(false);
-            });
-        }
-
-        // The game's pause, where a device would stop Unity under the ad; one failing in the game leaves the chain running.
-        private static void PauseInEditor(bool paused) {
-            try {
-                if (paused) IEditorPauseHandler.Pause();
-                else IEditorPauseHandler.Resume();
-            } catch (System.Exception exception) {
-                Debug.LogException(exception);
             }
         }
 

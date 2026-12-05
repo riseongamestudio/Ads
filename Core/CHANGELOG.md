@@ -8,6 +8,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ### Đổi
 
+- Dev chạy ad full-screen trong Editor nhận hai handle pause gameplay/audio từ `com.riseon.utils.pause` 1.0.1; handle giữ hết chuỗi, Dispose trên thread Unity khi đóng, SDK báo lỗi, exception hoặc host bị Dispose. Pause của menu vẫn có hiệu lực sau khi ad đóng. Ngoài Editor, Pause tự trả handle no-op.
+
 - Dev chỉnh Debugger Order và Editor Sorting Order trong cùng mục Sorting Order; bảng Preview Layers nằm dưới hai ô và gập cùng mục.
 - Dev thử banner, MRec, full-screen và AdsDebugger dùng UI Toolkit/UIDocument; pack không tạo EventSystem hoặc input module. CTA, nút đóng, pause và bộ đếm thưởng chạy qua Toolkit; panel và ảnh end card được giải phóng khi đóng view.
 - Dev đặt Debugger Order tại trang Ads (20000–29999, mặc định 25000). Debugger theo skin Editor hoặc appearance Android/iOS; preview giữ Editor Sorting Order.
@@ -19,6 +21,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 - Bộ test EditMode/PlayMode cho chọn nguồn, báo cáo cũ, sticky state và vòng đời bố cục.
 
 ### Thay đổi phá vỡ API
+
+- Dev nâng Utils lên tối thiểu 4.1.0 và cài `com.riseon.utils.pause` 1.0.1 (Package Manager lấy theo dependency). Game có handler pause Editor cũ phải chuyển sang lớp cài `RiseOn.Utils.Pause.IGameplayPauseHandler`, cài tường minh `OnPause`/`OnResume`; audio dùng hiện thực của pack Audio hoặc một lớp cài `IAudioPauseHandler` nếu game tự quản lý âm thanh. Mỗi seam chỉ có một hiện thực; bỏ cặp gọi Pause/Resume cũ, giữ handle `Pause()` bằng `using`/Dispose cho menu. Game chỉ gọi AdsSdk không đổi lời gọi.
 
 - Mediation tự viết cần bổ sung IAdMediationContext.ReportBannerHeight(float?) và IAdMediationBanner.RefreshBanner(). Tính slot SDK trước load; Refresh tính lại đồng bộ khi viewport/settings đổi, giữ ý định show/hide. Xem Runtime/Mediations/README.md để nâng cấp adapter; game chỉ dùng AdsSdk không cần đổi lời gọi cũ.
 - Nâng cấp Core và ba adapter từ cùng đợt phát hành. Người phát hành cần major mới cho Core do SPI thay đổi; chưa tăng version trong nhánh triển khai.
@@ -197,7 +201,7 @@ Xem "Nâng cấp từ 2.0.0" ở cuối bản này.
 - `AdsManagerBase` thay bằng interface `IAdsManager`. Lớp manager cài nó (`public
   partial class AdsManager : IAdsManager`) và cài tường minh `Started` (`void
   IAdsManager.Started()`), chỉ pack gọi được, một lần khi scene đầu đã load. Dừng game
-  trong Editor dưới ad full-screen là `IEditorPauseHandler` của `com.riseon.utils`.
+  trong Editor dưới ad full-screen dùng seam pause của Utils.
   Source generator gắn thêm `sealed`; lỗi mới: lớp abstract (`RISEONADS005`), interface
   kế thừa `IAdsManager` (`RISEONADS004`); `RISEONADS006` xem `DefaultAdsManager` ở
   dưới. Các member `virtual` của lớp nền
@@ -313,8 +317,8 @@ Xem "Nâng cấp từ 2.0.0" ở cuối bản này.
    sang lớp đó; đưa code đã cất ở bước 1 vào lớp này.
 4. `OnAttached` thay bằng `void IAdsManager.Started()`, chạy sau khi scene đầu load
    (không còn trước scene đầu).
-5. `override PauseInEditor` thay bằng một lớp cài `IEditorPauseHandler`
-   (`OnPause`, `OnResume`) của `com.riseon.utils`.
+5. Dev chuyển `override PauseInEditor` sang hai seam gameplay/audio trong
+   `com.riseon.utils.pause`, theo hướng dẫn nâng cấp ở `[Unreleased]`.
 6. Code đọc `AdChainResult.Skip` thì đổi `Removed`, `Pacing` sang `Suppressed`.
 
 ## [2.0.0] - 2026-11-20

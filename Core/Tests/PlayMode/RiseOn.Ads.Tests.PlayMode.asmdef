@@ -2,6 +2,7 @@
     "name": "RiseOn.Ads.Tests.PlayMode",
     "references": [
         "RiseOn.Ads",
+        "RiseOn.Utils.Pause",
         "UniTask",
         "RiseOn.Consent",
         "UnityEngine.UI",

@@ -4,6 +4,7 @@
     "references": [
         "RiseOn.Consent",
         "RiseOn.Utils",
+        "RiseOn.Utils.Pause",
         "RiseOn.Serializables",
         "UniTask",
         "RiseOn.Firebase.RemoteConfig"

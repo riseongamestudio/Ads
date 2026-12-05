@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using RiseOn.Utils.Pause;
 using UnityEngine;
 
 namespace RiseOn.Ads {
@@ -153,37 +154,45 @@ namespace RiseOn.Ads {
             }
 
             /// <param name="skipped">Why the first step the rules held back was, to tell when no step is left.</param>
-            public UniTask<AdChainResult> Start(AdChainSkip skipped) {
-                if (steps.Count == 0) return UniTask.FromResult(new AdChainResult(0, rewardedWithoutAd, skipped is AdChainSkip.None ? AdChainSkip.NoStep : skipped));
+            public async UniTask<AdChainResult> Start(AdChainSkip skipped) {
+                if (steps.Count == 0) return new AdChainResult(0, rewardedWithoutAd, skipped is AdChainSkip.None ? AdChainSkip.NoStep : skipped);
 
-                if (!host.TryBeginFullScreen(() => Finish())) return UniTask.FromResult(new AdChainResult(0, rewardedWithoutAd, AdChainSkip.Busy));
-
-                if (Volatile.Read(ref finished) != 0) return completion.Task;
+                if (!host.TryBeginFullScreen(() => Finish())) return new AdChainResult(0, rewardedWithoutAd, AdChainSkip.Busy);
 
                 try {
-                    for (var i = 0; i < steps.Count; ++i) candidates[i] = host.FullScreenCandidates(steps[i].Format);
-                    var first = FirstReady(0, follower: false);
-                    if (first == null) {
-                        Finish(AdChainSkip.NotReady);
-                        return completion.Task;
+                    // Completion returns to Unity's thread before either handle is disposed.
+                    using var gameplayPause = IGameplayPauseHandler.EditorPause();
+                    using var audioPause = IAudioPauseHandler.EditorPause();
+
+                    if (Volatile.Read(ref finished) != 0) return await completion.Task;
+
+                    try {
+                        for (var i = 0; i < steps.Count; ++i) candidates[i] = host.FullScreenCandidates(steps[i].Format);
+                        var first = FirstReady(0, follower: false);
+                        if (first == null) {
+                            Finish(AdChainSkip.NotReady);
+                            return await completion.Task;
+                        }
+
+                        alone     = steps.Count == 1 && steps[0].Format is AdFormat.AppOpen;
+                        usesCover = !alone && first.CallsBackOffLoop(steps[0].Format);
+                        if (!usesCover && steps.Count > 1) {
+                            Debug.LogWarning($"{nameof(AdChain)}: {first.Id} {steps[0].Format} does not call back off Unity's thread, the steps after it are dropped");
+                            steps.RemoveRange(1, steps.Count - 1);
+                        }
+
+                        if (alone) host.HideRectAds();
+                        if (usesCover) FullScreenCover.Show();
+                        ShowStep(0, first);
+                    } catch (Exception exception) {
+                        Debug.LogException(exception);
+                        Finish();
                     }
 
-                    alone     = steps.Count == 1 && steps[0].Format is AdFormat.AppOpen;
-                    usesCover = !alone && first.CallsBackOffLoop(steps[0].Format);
-                    if (!usesCover && steps.Count > 1) {
-                        Debug.LogWarning($"{nameof(AdChain)}: {first.Id} {steps[0].Format} does not call back off Unity's thread, the steps after it are dropped");
-                        steps.RemoveRange(1, steps.Count - 1);
-                    }
-
-                    if (alone) host.HideRectAds();
-                    if (usesCover) FullScreenCover.Show();
-                    ShowStep(0, first);
-                } catch (Exception exception) {
-                    Debug.LogException(exception);
+                    return await completion.Task;
+                } finally {
                     Finish();
                 }
-
-                return completion.Task;
             }
 
             private IAdMediationFullScreen FirstReady(int index, bool follower) {

@@ -35,7 +35,8 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của trang cài đặt |
 | `com.riseon.consent` 3.0.0 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
-| `com.riseon.utils` 3.0.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
+| `com.riseon.utils` 4.1.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
+| `com.riseon.utils.pause` 1.0.1 | Tự cài theo `package.json` | Hai handle pause gameplay và audio trong Editor |
 | `com.riseon.serializables` 2.0.1 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
 | `com.cysharp.unitask` 2.5.11 | Tự cài theo `package.json`, từ OpenUPM | Các hàm `async` |
 | `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Màn che chỉ vẽ trong Editor và RectTransform nội dung game |
@@ -79,7 +80,7 @@ cần dùng:
 Mỗi adapter cần thêm registry của SDK nó dùng, xem README của adapter.
 
 **Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần OpenUPM như ví
-dụ trên; `com.riseon.utils`, `com.riseon.consent` và `com.riseon.serializables` lấy từ
+dụ trên; `com.riseon.utils`, `com.riseon.utils.pause`, `com.riseon.consent` và `com.riseon.serializables` lấy từ
 registry RiseOn, hoặc cài bằng git URL trước theo thứ tự này. Rồi *Package Manager → + →
 Add package from git URL*:
 
@@ -302,11 +303,23 @@ Compile báo lỗi khi:
 |---|---|
 | `Started()` | Một lần, khi scene đầu đã load: chỗ manager đăng ký sự kiện của `AdsSdk` và hiện những gì game hiện từ đầu, như banner |
 
-Trong Editor không SDK nào dừng Unity dưới ad full-screen, nên pack gọi
-`IEditorPauseHandler.Pause()` của `com.riseon.utils` khi chuỗi bắt đầu hiện ad đầu và
-`Resume()` khi ad cuối đóng: mặc định `Time.timeScale` về 0 và dừng âm thanh. Game
-muốn dừng theo cách khác thì viết lớp cài `IEditorPauseHandler`, xem
-[EditorPauseHandler](https://github.com/riseongamestudio/Utils/blob/com.riseon.utils/2.0.0/Core/Runtime/EditorPauseHandler/README.md).
+Dev dùng ad full-screen: Ads gọi `IGameplayPauseHandler.EditorPause()` và
+`IAudioPauseHandler.EditorPause()` của `com.riseon.utils.pause` trên mọi nền tảng,
+giữ cả hai handle bằng `using` từ lúc nhận lượt full-screen đến khi chuỗi hoàn tất,
+kể cả đóng, SDK báo lỗi, exception hoặc host bị Dispose. Callback từ thread SDK
+hoàn tất tác vụ trên thread Unity trước khi Dispose hai handle. Trong Editor,
+mặc định gameplay lưu/đặt `Time.timeScale = 0`, audio lưu/đặt `AudioListener.pause = true`;
+chỉ handle cuối của mỗi seam mới khôi phục giá trị cũ, nên menu đang pause không bị
+resume khi ad đóng. Ngoài Editor, hai lời gọi trả handle no-op; native cover giữ trách
+nhiệm dừng Unity trên thiết bị.
+
+Dev muốn thay cách pause gameplay viết một lớp cài `IGameplayPauseHandler` với
+`void IGameplayPauseHandler.OnPause()` và `void IGameplayPauseHandler.OnResume()`.
+Audio do pack Audio cài `IAudioPauseHandler`; game không thêm hiện thực audio thứ hai.
+Dev tự quản lý audio mà không dùng pack Audio có thể cài seam audio tương tự.
+Menu game gọi `Pause()` của hai seam và Dispose cả hai khi đóng menu. Xem
+[Utils Pause](https://github.com/riseongamestudio/Utils/blob/com.riseon.utils.pause/1.0.1/Pause/README.md)
+về đăng ký sinh sẵn và một hiện thực cho mỗi seam.
 
 Field của lớp hiện trong mục Manager của trang và lưu trong asset của pack. Field kiểu
 `AdRemoteSetting<float>` hay `AdRemoteSetting<bool>`, kể cả bên trong `AdPacing` và

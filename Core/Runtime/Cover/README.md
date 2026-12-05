@@ -147,9 +147,11 @@ Editor (Light hay Dark).
   ra thứ tự hiển thị giữa các canvas ad cùng số.
 - Ẩn = `Canvas.enabled = false` (giữ chỗ). Area là `Image` có `raycastTarget` kể cả
   khi trong suốt, như window trên máy.
-- Màn che không dừng game. Pause trong Editor thuộc về lượt full-screen: chuỗi bắt
-  đầu hiện ad đầu thì pack gọi `IEditorPauseHandler.Pause()` của `com.riseon.utils`, ad cuối
-  đóng thì `IEditorPauseHandler.Resume()` (xem README của pack, mục "Lớp manager").
+- Dev kiểm pause trong Editor: màn che không dừng game; chuỗi full-screen giữ hai
+  handle từ `IGameplayPauseHandler.EditorPause()` và `IAudioPauseHandler.EditorPause()`
+  của `com.riseon.utils.pause` bằng `using` đến khi hoàn tất. SDK báo lỗi hoặc đóng lỗi
+  vẫn Dispose cả hai trên thread Unity; pause khác còn giữ handle thì game vẫn dừng
+  (xem README của pack, mục "Lớp manager").
 - Lệnh từ thread khác được post về thread Unity qua `SynchronizationContext`
   bắt ở `BeforeSceneLoad` (`EditorThread`).
 - **Không tái tạo hiểm họa của máy**: Editor ở time scale 0 vẫn chạy mọi
