@@ -4,13 +4,13 @@ import re
 from port import ROOT, JAVA, LOCAL_TYPES
 
 IOS = ROOT/'AdMob.Native/Runtime/Platforms/iOS/Bridge/Native'
-RECTS = 'Frame Safe ReturnPill Media Creative Info Card Listing Icon Headline Advertiser Body Action Badge Choices Control Tab'.split()
+RECTS = 'Frame Safe ReturnPill Media Creative Info Listing Icon Headline Advertiser Body Action Badge Choices Control'.split()
 
 def objc():
     java=(JAVA/'NativeLayout.java').read_text(encoding='utf-8')
-    # Restore the reference's inferred locals before translating them to C.
+    # Restore the reference's inferred locals before translating them to C; a nil start keeps its type, which C cannot infer.
     for name, kind in LOCAL_TYPES.items():
-        java = re.sub(r'(?m)^(\s*)' + re.escape(kind) + ' ' + name + r' =', r'\1var ' + name + ' =', java)
+        java = re.sub(r'(?m)^(\s*)' + re.escape(kind) + ' ' + name + r' =(?! null;)', r'\1var ' + name + ' =', java)
     java = java.replace('for (int style : styles)', 'for (var style : styles)')
     header='''#import <Foundation/Foundation.h>
 #include <stdbool.h>
@@ -37,13 +37,18 @@ typedef struct { double X, Y, W, H; } NativeRect;
     int Arrangement, CreativeKind, ListingStyle;
     double Radius;
     NativeRect '''+', '.join(RECTS)+''';
-    bool HasReturnPill, HasMedia, HasCard, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
+    bool HasReturnPill, HasMedia, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, Veil, HeadlineScroll, ActionScroll;
     double HeadlineSize, AdvertiserSize, BodySize, ActionSize;
     int HeadlineLines, BodyLines;
 }
 @end
 @interface RANNativeLayout : NSObject
 + (NativeLayoutResult *)Layout:(NativeLayoutInput *)input measure:(id<INativeTextMeasure>)measure;
++ (double)PanelFloor;
++ (double)AdMin;
++ (double)MarkHeight;
++ (double)Disc;
++ (double)ActionPaddingMin;
 @end
 '''
     body=java[java.index('        // Kept value'):java.rfind('}')]
@@ -54,18 +59,18 @@ typedef struct { double X, Y, W, H; } NativeRect;
     double Radius, Pad, ActionGap;
     int Sizes;
     double InfoMinWidth, CardMargin;
-    bool Tab, ReturnChrome, Background, FrameIsCard;
+    bool ReturnChrome, Background, FrameIsCard;
 } Recipe;
 
 '''+body[end:]
     body=body.replace('private static final Recipe[] recipes = {','static const Recipe recipes[] = {')
     body=re.sub(r'new Recipe\((.*?)\)',r'{\1}',body)
-    body=body.replace('private static final double[][] textSizes','static const double textSizes[3][4]')
+    body=body.replace('private static final double[][] textSizes','static const double textSizes[][4]')
     body=body.replace('recipes.length','(sizeof(recipes)/sizeof(recipes[0]))')
     body=body.replace('public static ', 'static ').replace('private static ', 'static ')
     body=body.replace('var ', '__auto_type ').replace('boolean', 'bool')
     body=body.replace('new NativeLayoutResult()', '[NativeLayoutResult new]').replace('new NativeRect(', 'Rect(')
-    body=body.replace('new int[1]', '&(int){0}').replace('int[] headLines', 'int *headLines').replace('int[] lines', 'int *lines')
+    body=body.replace('new int[1]', '&(int){0}').replace('int[] headLines', 'int *headLines').replace('int[] lines', 'int *lines').replace('int[] keptLines', 'int *keptLines')
     body=body.replace('Double.MAX_VALUE','DBL_MAX').replace('Double.isInfinite','isinf')
     for a,b in [('Math.max','fmax'),('Math.min','fmin'),('Math.floor','floor'),('Math.abs','fabs'),('Math.ceil','ceil')]: body=body.replace(a,b)
     body=body.replace('throw new IllegalArgumentException("input")','@throw [NSException exceptionWithName:NSInvalidArgumentException reason:@"input" userInfo:nil]').replace('throw new IllegalArgumentException("measure")','@throw [NSException exceptionWithName:NSInvalidArgumentException reason:@"measure" userInfo:nil]')
@@ -106,10 +111,6 @@ typedef struct { double X, Y, W, H; } NativeRect;
     body=re.sub(r'NativeLayout(Input|Result) (\w+)',r'NativeLayout\1 *\2',body)
     body=body.replace('[NativeLayoutResult *new]', '[NativeLayoutResult new]').replace('String reason', 'NSString *reason')
     body=body.replace('INativeTextMeasure measure','id<INativeTextMeasure> measure')
-    body=re.sub(r'NativeRect area\) \{\n            if \(input.Control', 'NativeRect *areaRef) {\n            NativeRect area = *areaRef;\n            if (input.Control', body)
-    body=body.replace('area = Below(area, result.Control.Bottom() + ControlInset);','area = Below(area, Bottom(result.Control) + ControlInset);')
-    body=body.replace('area = Below(area, Bottom(result.Control) + ControlInset);\n            return !Empty(area);','area = Below(area, Bottom(result.Control) + ControlInset);\n            *areaRef = area;\n            return !Empty(area);')
-    body=re.sub(r'PlaceControl\(input, recipe, result, (false|true), (area|row)\)',r'PlaceControl(input, recipe, result, \1, &\2)',body)
     # Objective-C measure messages, parsed as balanced calls.
     for method,labels in [('Height',['size','text','width','maxLines','lines']),('Width',['size','text'])]:
         while 'measure.'+method+'(' in body:
@@ -130,14 +131,15 @@ typedef struct { double X, Y, W, H; } NativeRect;
     body=body.replace('.length()', '.length')
     body=re.sub(r'(?<!@)"([^"\n]*)"',r'@"\1"',body)
     body=body.replace('var ', '__auto_type ')
-    a=body.index('            __auto_type styles ='); b=body.index('            // A listing',a)
+    body=body.replace('String kept = input->Headline.length > HeadlineKept ? input->Headline.substring(0, (int)HeadlineKept) + @"\\u2026" : input->Headline;',
+        'NSString *kept = input->Headline.length > HeadlineKept ? [[input->Headline substringToIndex:(int)HeadlineKept] stringByAppendingString:@"\\u2026"] : input->Headline;')
+    a=body.index('            __auto_type styles ='); b=body.index('            // A one-row panel',a)
     body=body[:a]+'''            int styles[3] = {NativeListingStyle_Rail, NativeListingStyle_Row, 0};
             int styleCount = 2;
             if (bottom) { styles[0] = NativeListingStyle_Row; styles[1] = NativeListingStyle_Rail; }
             else if (column && sizes < 2) { styles[0] = NativeListingStyle_Column; styles[1] = NativeListingStyle_Rail; styles[2] = NativeListingStyle_Row; styleCount = 3; }
 '''+body[b:]
     body=body.replace('for (__auto_type style : styles) {','for (int index = 0; index < styleCount; index++) {\n                    int style = styles[index];')
-    body=body.replace('bool[] has', 'bool has[]').replace('NativeRect[] rects','NativeRect rects[]').replace('has.length','5')
     # Generate declarations so the implementation order stays identical to the reference.
     protos='\n'.join(m.group(0).rsplit('{',1)[0].strip()+';' for m in re.finditer(r'static (?:NativeLayoutResult \*|bool |double |void |NativeRect )(?:\w+)\([^{}]*?\) \{',body))
     prefix='''#import "RANNativeLayout.h"
@@ -167,6 +169,11 @@ static NativeRect Fit(NativeRect r,double aspect) { double w=fmin(r.W,r.H*aspect
     suffix='''
 @implementation RANNativeLayout
 + (NativeLayoutResult *)Layout:(NativeLayoutInput *)input measure:(id<INativeTextMeasure>)measure { return Layout(input, measure); }
++ (double)PanelFloor { return PanelFloor; }
++ (double)AdMin { return AdMin; }
++ (double)MarkHeight { return MarkHeight; }
++ (double)Disc { return Disc; }
++ (double)ActionPaddingMin { return ActionPaddingMin; }
 @end
 '''
     (IOS/'RANNativeLayout.h').write_text(header,encoding='utf-8',newline='\n')

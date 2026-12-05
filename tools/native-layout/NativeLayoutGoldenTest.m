@@ -7,11 +7,11 @@ static NSDictionary *Output(NativeLayoutResult *r) {
 #define V(k) d[@#k]=@(r->k)
     d[@"Reason"]=r->Reason;
     V(Renderable);V(Arrangement);V(CreativeKind);V(ListingStyle);V(Radius);
-    V(HasReturnPill);V(HasMedia);V(HasCard);V(HasIcon);V(HasHeadline);V(HasAdvertiser);V(HasBody);V(HasAction);V(HasControl);V(HasTab);V(Veil);
+    V(HasReturnPill);V(HasMedia);V(HasIcon);V(HasHeadline);V(HasAdvertiser);V(HasBody);V(HasAction);V(HasControl);V(Veil);V(HeadlineScroll);V(ActionScroll);
     V(HeadlineSize);V(AdvertiserSize);V(BodySize);V(ActionSize);V(HeadlineLines);V(BodyLines);
 #undef V
 #define R(k) d[@#k]=@{@"X":@(r->k.X),@"Y":@(r->k.Y),@"W":@(r->k.W),@"H":@(r->k.H)}
-    R(Frame);R(Safe);R(ReturnPill);R(Media);R(Creative);R(Info);R(Card);R(Listing);R(Icon);R(Headline);R(Advertiser);R(Body);R(Action);R(Badge);R(Choices);R(Control);R(Tab);
+    R(Frame);R(Safe);R(ReturnPill);R(Media);R(Creative);R(Info);R(Listing);R(Icon);R(Headline);R(Advertiser);R(Body);R(Action);R(Badge);R(Choices);R(Control);
 #undef R
     return d;
 }

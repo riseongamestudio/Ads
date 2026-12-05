@@ -2,7 +2,7 @@
 
 python tools/native-layout/wireframe.py
 Defaults write the requested 2x gallery outside the repository. Insets and geometry
-are in dp/pt; transparent margins preserve controls on tabs above a panel.
+are in dp/pt.
 """
 import argparse
 from collections import defaultdict
@@ -30,17 +30,15 @@ def font(size):
 def render(case, output, error):
     inp = case['Input']
     result = output or {}
-    tab = result.get('Tab', {}) if result.get('HasTab') else {}
-    top = max(0, -tab.get('Y', 0))
     margin = 8
     image = Image.new('RGB', (math.ceil((inp['Width'] + margin * 2) * SCALE),
-                              math.ceil((inp['Height'] + top + margin * 2) * SCALE)), '#f1f5f9')
+                              math.ceil((inp['Height'] + margin * 2) * SCALE)), '#f1f5f9')
     draw = ImageDraw.Draw(image)
 
     def box(rect):
         x, y, w, h = (rect.get(k, 0) for k in ['X', 'Y', 'W', 'H'])
-        return [(x + margin) * SCALE, (y + margin + top) * SCALE,
-                (x + w + margin) * SCALE, (y + h + margin + top) * SCALE]
+        return [(x + margin) * SCALE, (y + margin) * SCALE,
+                (x + w + margin) * SCALE, (y + h + margin) * SCALE]
 
     def rect(name, fill=None, outline='#64748b', radius=0, label=None, labelsize=9):
         r = result.get(name, {})
@@ -93,8 +91,6 @@ def render(case, output, error):
         image = Image.alpha_composite(image.convert('RGBA'), hatch).convert('RGB')
         draw = ImageDraw.Draw(image)
     rect('Info', outline='#8b5cf6', label='info', labelsize=7)
-    if result.get('HasCard'):
-        rect('Card', '#fffdf7', '#d97706', 16, 'card', 7)
     rect('Listing', outline='#22a06b')
     if result.get('HasIcon'):
         rect('Icon', '#ddd6fe', '#7c3aed', 6, 'icon')
@@ -111,8 +107,6 @@ def render(case, output, error):
         rect('Action', '#bbf7d0', '#15803d', result['Action']['H']/2, inp['Action'])
     rect('Badge', '#fde68a', '#92400e', label='Ad')
     rect('Choices', '#bfdbfe', '#1d4ed8', label='i')
-    if result.get('HasTab'):
-        rect('Tab', '#e2e8f0', '#475569', 6)
     if result.get('HasControl'):
         rect('Control', '#e5e7eb', '#111827', result['Control']['H']/2,
              'T' if inp['Control']==1 else 'X', 13)

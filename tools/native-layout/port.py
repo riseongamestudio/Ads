@@ -5,7 +5,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / 'AdMob.Native/Runtime/Platforms/Android/Bridge/RiseOnAdsAdMobNative.androidlib/src/main/java/com/riseon/ads/admobnative'
 SOURCE = ROOT / 'Core/Runtime/NativeLayout/NativeLayout.cs'
-LOCAL_TYPES = {'recipe': 'Recipe', 'frame': 'NativeRect', 'shell': 'NativeLayoutResult', 'best': 'NativeLayoutResult', 'plain': 'NativeLayoutResult', 'safe': 'NativeRect', 'result': 'NativeLayoutResult', 'area': 'NativeRect', 'row': 'NativeRect', 'content': 'NativeRect', 'mark': 'NativeRect', 'styles': 'int[]', 'style': 'int', 'badge': 'NativeRect', 'choices': 'NativeRect'}
+LOCAL_TYPES = {'recipe': 'Recipe', 'frame': 'NativeRect', 'shell': 'NativeLayoutResult', 'best': 'NativeLayoutResult', 'plain': 'NativeLayoutResult', 'arranged': 'NativeLayoutResult', 'safe': 'NativeRect', 'result': 'NativeLayoutResult', 'area': 'NativeRect', 'row': 'NativeRect', 'content': 'NativeRect', 'mark': 'NativeRect', 'styles': 'int[]', 'style': 'int', 'badge': 'NativeRect', 'choices': 'NativeRect'}
 
 def java():
     src = SOURCE.read_text(encoding='utf-8-sig')
@@ -23,10 +23,8 @@ def java():
     # Local functions are lifted without changing their names or bodies.
     body = body.replace('            static NativeRect InfoArea', '        }\n\n        private static NativeRect InfoArea').replace('            static double Names', '        }\n\n        private static double Names')
     body = body.replace(' =>\n                ', ' { return ').replace('out _', 'new int[1]')
-    body = body.replace('recipe.Radius);', 'recipe.Radius, false);')
-    body = body.replace('boolean anchorIsRounded = false', 'boolean anchorIsRounded')
-    body = body.replace('ref NativeRect area', 'NativeRect area').replace('ref area', 'area').replace('ref row', 'row')
-    body = body.replace('area = area.Below(result.Control.Bottom + ControlInset);\n            return !area.Empty;', 'area.Set(area.Below(result.Control.Bottom + ControlInset));\n            return !area.Empty;')
+    body = body.replace('recipe.Radius);', 'recipe.Radius, false, MarkHeight);')
+    body = body.replace('boolean anchorIsRounded = false, double height = MarkHeight', 'boolean anchorIsRounded, double height')
     body = re.sub(r'new\[\] \{ ([^\n]+?) \}', r'new int[] { \1 }', body)
     body = body.replace('foreach (var style in styles)', 'for (var style : styles)')
     body = re.sub(r'NativeListingStyle (style)', r'int \1', body)
@@ -34,18 +32,11 @@ def java():
         body = body.replace('out int '+name, name)
         # Insert an out holder inside each function where it is used.
     body = body.replace('double head = measure.Height', 'int[] headLines = new int[1];\n            double head = measure.Height')
+    body = body.replace('measure.Height(NativeTextRole.Headline, headSize, kept, textW, 0, out int keptLines);\n            if (!squeeze && keptLines > headMax)', 'int[] keptLines = new int[1];\n            measure.Height(NativeTextRole.Headline, headSize, kept, textW, 0, keptLines);\n            if (!squeeze && keptLines[0] > headMax)')
     body = body.replace('double full = measure.Height', 'int[] lines = new int[1];\n                double full = measure.Height')
     body = re.sub(r'\bheadLines\b(?! =|\)|\])', 'headLines[0]', body) if False else body
     body = body.replace('Math.Min(headLines, headMax)', 'Math.min(headLines[0], headMax)').replace('lines > 0 ? full / lines', 'lines[0] > 0 ? full / lines[0]').replace('Math.Min(lines,', 'Math.min(lines[0],')
-    body = body.replace('style switch {\n                NativeListingStyle.Column => IconColumn,\n                NativeListingStyle.Rail => IconRail,\n                _ => Math.Max(IconRowMin, Math.Min(IconColumn, area.H))\n            }', 'style == NativeListingStyle.Column ? IconColumn : style == NativeListingStyle.Rail ? IconRail : Math.max(IconRowMin, Math.min(IconColumn, area.H))')
     body = body.replace('style switch {\n                NativeListingStyle.Column => (iconSize > 0 ? iconSize + 12 : 0) + names,\n                NativeListingStyle.Rail => Math.Max(names, iconSize),\n                _ => Math.Max(Math.Max(names, iconSize), action ? actionHeight : 0)\n            }', 'style == NativeListingStyle.Column ? (iconSize > 0 ? iconSize + 12 : 0) + names : style == NativeListingStyle.Rail ? Math.max(names, iconSize) : Math.max(Math.max(names, iconSize), action ? actionHeight : 0)')
-    start = body.index('            foreach (var (has, rect)')
-    end = body.index('\n\n            return false;', start)
-    body = body[:start]+'''            boolean[] has = {result.HasIcon, result.HasHeadline, result.HasAdvertiser, result.HasBody, result.HasAction};
-            NativeRect[] rects = {result.Icon, result.Headline, result.Advertiser, result.Body, result.Action};
-            for (int i = 0; i < has.length; i++) {
-                if (has[i] && (rects[i].Overlaps(badge) || rects[i].Overlaps(choices))) return true;
-            }'''+body[end:]
     body = re.sub(r'private static NativeLayoutResult Clone\(NativeLayoutResult shell\) => new\(\) \{.*?\n        \};', '''private static NativeLayoutResult Clone(NativeLayoutResult shell) {
             var result = new NativeLayoutResult();
             result.Renderable = true; result.Frame = shell.Frame; result.Safe = shell.Safe; result.Radius = shell.Radius;
@@ -56,6 +47,7 @@ def java():
     body = body.replace('new(left ?', 'new NativeRect(left ?')
     body = body.replace('Double.MaxValue', 'Double.MAX_VALUE').replace('double.MaxValue', 'Double.MAX_VALUE').replace('double.IsInfinity', 'Double.isInfinite')
     body = body.replace('.Length', '.length()')
+    body = body.replace('.Substring(0, (int)HeadlineKept)', '.substring(0, (int)HeadlineKept)')
     body = re.sub(r'textSizes\[([^,]+), ([^\]]+)\]', r'textSizes[\1][\2]', body)
     for a,b in [('Math.Max','Math.max'),('Math.Min','Math.min'),('Math.Floor','Math.floor'),('Math.Abs','Math.abs'),('Math.Ceiling','Math.ceil')]: body=body.replace(a,b)
     # Properties in the reference are read-only methods in Java.
@@ -90,7 +82,6 @@ public final class NativeLayout {
         public NativeRect Intersect(NativeRect other) { double x=Math.max(X,other.X),y=Math.max(Y,other.Y); return new NativeRect(x,y,Math.min(Right(),other.Right())-x,Math.min(Bottom(),other.Bottom())-y); }
         public boolean Overlaps(NativeRect other) { return !Empty() && !other.Empty() && X<other.Right() && other.X<Right() && Y<other.Bottom() && other.Y<Bottom(); }
         public NativeRect Fit(double aspect) { double w=Math.min(W,H*aspect),h=w/aspect; return new NativeRect(X+(W-w)/2,Y+(H-h)/2,w,h); }
-        private void Set(NativeRect other) { X=other.X; Y=other.Y; W=other.W; H=other.H; }
     }
     public static final class NativeLayoutInput {
         public int Form, Control;
@@ -104,9 +95,9 @@ public final class NativeLayout {
         public int Arrangement, CreativeKind, ListingStyle;
         public double Radius;
 '''
-    for name in 'Frame Safe ReturnPill Media Creative Info Card Listing Icon Headline Advertiser Body Action Badge Choices Control Tab'.split():
+    for name in 'Frame Safe ReturnPill Media Creative Info Listing Icon Headline Advertiser Body Action Badge Choices Control'.split():
         prefix+='        public NativeRect '+name+' = new NativeRect();\n'
-    prefix+='''        public boolean HasReturnPill, HasMedia, HasCard, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
+    prefix+='''        public boolean HasReturnPill, HasMedia, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, Veil, HeadlineScroll, ActionScroll;
         public double HeadlineSize, AdvertiserSize, BodySize, ActionSize;
         public int HeadlineLines, BodyLines;
     }
