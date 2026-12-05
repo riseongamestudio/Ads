@@ -9,9 +9,9 @@
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.ads": "5.0.0",
-    "com.riseon.ads.admob.native": "4.0.0",
-    "com.riseon.utils": "3.0.0",
+    "com.riseon.ads": "6.0.0",
+    "com.riseon.ads.admob.native": "5.0.0",
+    "com.riseon.utils": "5.0.0",
     "com.google.ads.mobile": "11.5.0"
   },
   "repository": {

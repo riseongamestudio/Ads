@@ -24,9 +24,9 @@ Package `com.riseon.ads.admob`, namespace `RiseOn.Ads.AdMob`, mediation id `admo
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của AdMob trên trang Ads |
-| `com.riseon.ads` 5.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.ads.admob.native` 4.0.0 | Tự cài theo `package.json` | Các format native |
-| `com.riseon.utils` 3.0.0 | Tự cài theo `package.json` | Các mục của AdMob trên trang Ads |
+| `com.riseon.ads` 6.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
+| `com.riseon.ads.admob.native` 5.0.0 | Tự cài theo `package.json` | Các format native |
+| `com.riseon.utils` 5.0.0 | Tự cài theo `package.json` | Các mục của AdMob trên trang Ads |
 | `com.google.ads.mobile` 11.5.0 | Tự cài theo `package.json`, từ OpenUPM | Google Mobile Ads SDK |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
@@ -117,7 +117,7 @@ mục **Formats** của AdMob giữ unit id của từng format, format native c
   in-feed thì tăng khi một màn hiện nhiều ô cùng lúc.
 - Mọi format native cùng ad unit id và cùng chế độ tắt tiếng dùng chung một kho
   ad đã tải, giữ số lớn nhất trong các **Cache Size** của chúng: ad không vừa ô này
-  vẫn còn cho ô hay format khác (README `com.riseon.ads.admob.native`, mục B2).
+  vẫn còn cho ô hay format khác (xem [Cache và lỗi của Native AdMob](https://github.com/riseongamestudio/Ads/blob/main/AdMob.Native/Runtime/README.md#cache-và-lỗi)).
 - Consent: trẻ em → `AgeRestrictedTreatment.Child`; không cho bán dữ liệu →
   extra `rdp=1`. Phần cá nhân hóa SDK tự đọc từ chuỗi TCF UMP đã lưu.
 - Nút **Test** của mỗi ô unit id dùng demo unit Google công bố
@@ -125,7 +125,7 @@ mục **Formats** của AdMob giữ unit id của từng format, format native c
   [iOS](https://developers.google.com/admob/ios/test-ads)): banner dùng unit
   anchored adaptive, MRec dùng unit banner cố định, mọi format native dùng unit
   native ảnh. Không dùng unit native video của Google: trên iPhone thật, ô in-feed
-  không chứa nổi MediaView 120 thì unit đó ngừng fill (AdMob.Native README, C3).
+  không chứa nổi MediaView 120 thì unit đó ngừng fill (xem [Cache và lỗi của Native AdMob](https://github.com/riseongamestudio/Ads/blob/main/AdMob.Native/Runtime/README.md#cache-và-lỗi)).
   Demo unit chạy được với App ID thật của app.
 
 ## Setting của SDK
