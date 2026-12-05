@@ -14,7 +14,6 @@
 @property(nonatomic, readonly) GADNativeAdView *adView;
 @property(nonatomic, readonly) UIButton *control;
 @property(nonatomic, readonly) UIButton *returnPill;
-@property(nonatomic, readonly) CGFloat top;
 + (NativeLayoutInput *)Input:(GADNativeAd *)ad form:(int)form width:(double)width height:(double)height;
 - (instancetype)initWithAd:(GADNativeAd *)ad input:(NativeLayoutInput *)input;
 - (void)applyLayout;

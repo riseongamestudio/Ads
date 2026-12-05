@@ -14,6 +14,19 @@ static const uint32_t kRANThemeAttribution = 0xFF5F6368;
 // The Ad tag's corners: a small rounding, not round ends.
 static const CGFloat kRANThemeBadgeCorner = 4;
 
+// The return pill's 26 pt app icon: the corner iOS draws on app icons, about 22% of the side.
+static const CGFloat kRANAppIconCorner = 6;
+
+// The close and timer control, alike over any picture, panel or theme:
+// a dark disc with white strokes, 5.7:1 even where the disc sits on white.
+// Strokes a tenth of the 30 pt disc, as Google's own close measures.
+// Android (AdTheme.java) and the Editor draw the same numbers.
+static const uint32_t kRANControlDisc = 0x99000000;
+static const CGFloat kRANControlStroke = 3;
+static const CGFloat kRANCloseArm = 5;
+static const CGFloat kRANTimerRing = 12;
+static const CGFloat kRANTimerDigit = 15;
+
 // The Ad tag's shape: all four corners slightly round wherever it stands,
 // flush in a corner too.
 static inline void RANShapeBadge(UIView *badge) {
@@ -44,12 +57,12 @@ static inline uint32_t RANThemePrimary(void) {
     return RANThemeIsDark() ? 0xFF1A73E8 : 0xFF0A57D1;
 }
 
-// App-open surround follows the theme while retaining the game behind it.
+// App-open uses the same dark scrim in both themes, retaining the game behind it.
 // This overlay is separate from the card and the undimmed creative blur.
 // Other panels use the theme surface.
 static inline uint32_t RANThemePanel(BOOL fullScreen, int32_t layout) {
     return fullScreen && layout == 1
-            ? (RANThemeIsDark() ? 0xB8000000 : 0xB8FFFFFF)
+            ? 0x80000000
             : RANThemeSurface();
 }
 

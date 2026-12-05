@@ -21,7 +21,7 @@ final class NativeAdSurface extends FrameLayout {
     private final NativeAd ad;
     private final float density;
     private final FrameLayout frame;
-    private final View blur, veil, card, tab;
+    private final View blur, veil;
     private final ImageView picture, icon;
     private final MediaView video;
     private final TextView headline, advertiser, body, action, badge, control, returnPill;
@@ -30,7 +30,7 @@ final class NativeAdSurface extends FrameLayout {
     private Drawable backdropSource;
     private final Drawable mediaImage, iconImage;
     private boolean clicked;
-    private double top;
+    private long remaining;
 
     NativeAdSurface(Context context, NativeAd ad, NativeLayoutInput input) {
         super(context);
@@ -58,10 +58,8 @@ final class NativeAdSurface extends FrameLayout {
         veil = new View(context);
         veil.setBackgroundColor(0x99000000);
         frame.addView(veil);
-        card = new View(context);
-        card.setBackground(Shape(AdTheme.Surface(context), 16));
-        frame.addView(card);
         icon = new ImageView(context);
+        Filter(iconImage);
         icon.setImageDrawable(iconImage);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         AdTheme.ShapeIcon(icon);
@@ -76,12 +74,14 @@ final class NativeAdSurface extends FrameLayout {
         badge.setTextColor(Color.WHITE); badge.setBackgroundColor(AdTheme.ATTRIBUTION);
         choices = new AdChoicesView(context); frame.addView(choices);
         adView.setAdChoicesView(choices);
-        tab = new View(context); tab.setBackground(Shape(AdTheme.Surface(context), 6)); addView(tab);
         control = new TextView(context); control.setGravity(Gravity.CENTER);
-        control.setIncludeFontPadding(false); control.setTextSize(15); addView(control);
+        control.setIncludeFontPadding(false); control.setTextSize(AdTheme.TIMER_DIGIT_SP);
+        control.setTextColor(Color.WHITE); addView(control);
         returnPill = new TextView(context); returnPill.setGravity(Gravity.CENTER);
         returnPill.setText(getContext().getApplicationInfo().loadLabel(getContext().getPackageManager())+"   Continue to app");
         returnPill.setTypeface(NativeTextMeasure.Font(NativeTextRole.Advertiser));
+        returnPill.setSingleLine(true);
+        returnPill.setEllipsize(TextUtils.TruncateAt.END);
         android.graphics.drawable.Drawable appIcon=getContext().getApplicationInfo().loadIcon(getContext().getPackageManager());
         int side=Math.round(26*density);appIcon.setBounds(0,0,side,side);
         returnPill.setCompoundDrawables(appIcon,null,null,null);returnPill.setCompoundDrawablePadding(Math.round(8*density));
@@ -93,7 +93,9 @@ final class NativeAdSurface extends FrameLayout {
         addView(returnPill);
         adView.setHeadlineView(headline); adView.setAdvertiserView(advertiser);
         adView.setBodyView(body); adView.setCallToActionView(action); adView.setIconView(icon);
-        input.ReturnWidth=new NativeTextMeasure(context).Width(NativeTextRole.Advertiser,14,returnPill.getText().toString())+92;
+        // 12 padding + 26 icon + 8 gap + text + 8 gap + 20 glyph + 12 padding.
+        input.ReturnWidth=(Math.ceil(returnPill.getPaint().measureText(returnPill.getText().toString()))
+                +2*Math.round(12*density)+side+Math.round(20*density)+2*returnPill.getCompoundDrawablePadding())/density;
         Apply();
         adView.setNativeAd(ad);
     }
@@ -116,6 +118,13 @@ final class NativeAdSurface extends FrameLayout {
         return ad.getMediaContent() == null ? null : ad.getMediaContent().getMainImage();
     }
 
+    private static void Filter(Drawable image) {
+        if (image instanceof android.graphics.drawable.BitmapDrawable) {
+            android.graphics.drawable.BitmapDrawable bitmap = (android.graphics.drawable.BitmapDrawable) image;
+            bitmap.setFilterBitmap(true); bitmap.setDither(true); bitmap.getBitmap().setHasMipMap(true);
+        }
+    }
+
     private static double Aspect(Drawable image) {
         return image != null && image.getIntrinsicWidth() > 0 && image.getIntrinsicHeight() > 0
                 ? image.getIntrinsicWidth() / (double) image.getIntrinsicHeight() : 0;
@@ -135,17 +144,17 @@ final class NativeAdSurface extends FrameLayout {
     void Apply() {
         result = NativeLayout.Layout(input, new NativeTextMeasure(getContext()));
         setVisibility(result.Renderable ? VISIBLE : INVISIBLE);
-        top = result.HasTab ? Math.min(0, result.Tab.Y) : 0;
         // GMA draws its mark in its own top-right overlay, even with a registered Choices view.
         // Move that overlay to Choices; cancel the padding on our frame so every asset keeps its rect.
-        int markTop = Math.max(0, (int) Math.round((result.Choices.Y - top) * density));
+        int markTop = Math.max(0, (int) Math.round(result.Choices.Y * density));
         int markRight = Math.max(0, (int) Math.round((input.Width - result.Choices.Right()) * density));
         adView.setPadding(0, markTop, markRight, 0); adView.setClipToPadding(false);
-        Place(frame, result.Frame, true, 0, top + markTop / (double) density);
+        Place(frame, result.Frame, true, 0, markTop / (double) density);
         frame.setBackground(Shape(AdTheme.Surface(getContext()), result.Radius));
         RoundedSurface.Apply(frame, (float) result.Radius * density, 0);
         Place(blur, result.Media, result.HasMedia, result.Frame.X, result.Frame.Y);
         Drawable selected = result.CreativeKind == NativeCreative.Icon ? iconImage : mediaImage;
+        Filter(selected);
         picture.setImageDrawable(selected);
         // The blurred band uses the same selected creative, including an icon stand-in.
         if(backdropSource!=selected) { backdropSource=selected;backdrop=new CreativeBackdrop(getContext(),selected);blur.setBackground(backdrop); }
@@ -157,30 +166,39 @@ final class NativeAdSurface extends FrameLayout {
         if (movie) { video.setMediaContent(ad.getMediaContent()); adView.setMediaView(video); }
         else adView.setMediaView(null);
         Place(veil, result.Frame, result.Veil, result.Frame.X, result.Frame.Y);
-        Place(card, result.Card, result.HasCard, result.Frame.X, result.Frame.Y);
         Place(icon, result.Icon, result.HasIcon, result.Frame.X, result.Frame.Y);
-        Label(headline, NativeTextRole.Headline, result.Headline, result.HasHeadline, result.HeadlineSize, result.HeadlineLines);
-        Label(advertiser, NativeTextRole.Advertiser, result.Advertiser, result.HasAdvertiser, result.AdvertiserSize, 1);
-        Label(body, NativeTextRole.Body, result.Body, result.HasBody, result.BodySize, result.BodyLines);
-        Label(action, NativeTextRole.Action, result.Action, result.HasAction, result.ActionSize, 1);
+        Label(headline, NativeTextRole.Headline, result.Headline, result.HasHeadline, result.HeadlineSize, result.HeadlineLines, result.HeadlineScroll);
+        Label(advertiser, NativeTextRole.Advertiser, result.Advertiser, result.HasAdvertiser, result.AdvertiserSize, 1, false);
+        Label(body, NativeTextRole.Body, result.Body, result.HasBody, result.BodySize, result.BodyLines, false);
+        Label(action, NativeTextRole.Action, result.Action, result.HasAction, result.ActionSize, 1, result.ActionScroll);
+        // A scrolling CTA runs its words inside its rounded ends.
+        int pad = result.ActionScroll ? (int) Math.round(NativeLayout.ActionPaddingMin * density) : 0;
+        action.setPadding(pad, 0, pad, 0);
+        action.setGravity(result.ActionScroll ? Gravity.CENTER_VERTICAL | Gravity.START : Gravity.CENTER);
         Place(badge, result.Badge, true, result.Frame.X, result.Frame.Y);
+        // Marks and the control may be shrunk on a short panel; their drawing keeps its proportions.
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, (float) (11 * result.Badge.H / NativeLayout.MarkHeight));
+        if (result.HasControl) control.setTextSize(TypedValue.COMPLEX_UNIT_SP, (float) (AdTheme.TIMER_DIGIT_SP * result.Control.W / NativeLayout.Disc));
         Place(choices, result.Choices, true, result.Frame.X, result.Frame.Y);
-        Place(tab, result.Tab, result.HasTab, 0, top);
-        Place(control, result.Control, result.HasControl, 0, top);
+        Place(control, result.Control, result.HasControl, 0, 0);
         boolean timer = input.Control == NativeControl.Timer;
-        control.setText(timer ? "1" : "");
-        control.setTextColor(AdTheme.Ink(getContext()));
-        control.setBackground(new VectorControl(getContext(), timer, result.Veil));
-        Place(returnPill, result.ReturnPill, result.HasReturnPill, 0, top);
+        Countdown(remaining);
+        control.setBackground(new VectorControl(timer));
+        Place(returnPill, result.ReturnPill, result.HasReturnPill, 0, 0);
         Drawable chevron=new VectorChevron(getContext(),timer);
         int edge=Math.round(20*density);chevron.setBounds(0,0,edge,edge);
         returnPill.setCompoundDrawables(returnPill.getCompoundDrawables()[0],null,chevron,null);
         requestLayout();
     }
 
-    private void Label(TextView view, int role, NativeRect rect, boolean visible, double size, int lines) {
+    private void Label(TextView view, int role, NativeRect rect, boolean visible, double size, int lines, boolean scroll) {
         NativeTextMeasure.Configure(view, role, size);
+        // A line narrower than its words scrolls them in a marquee, as AdMob forbids cutting them short.
+        view.setSingleLine(scroll);
         view.setMaxLines(Math.max(1, lines));
+        view.setEllipsize(scroll ? TextUtils.TruncateAt.MARQUEE : TextUtils.TruncateAt.END);
+        view.setMarqueeRepeatLimit(-1);
+        view.setSelected(scroll);
         if (role != NativeTextRole.Action) {
             view.setTextColor(result.Veil ? Color.WHITE : role == NativeTextRole.Headline ? AdTheme.Ink(getContext()) : AdTheme.Grey(getContext()));
             view.setGravity(Gravity.TOP | (result.ListingStyle == NativeListingStyle.Column ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT));
@@ -196,9 +214,13 @@ final class NativeAdSurface extends FrameLayout {
         p.leftMargin = left; p.topMargin = y; view.setLayoutParams(p);
     }
 
-    int HeightPx() { return (int) Math.ceil((input.Height - top) * density); }
-    double TabOverhang() { return -Math.min(0, top); }
-    void Countdown(long remaining) { control.setText(String.valueOf((int) Math.ceil(remaining / 1000.0))); }
+    int HeightPx() { return (int) Math.ceil(input.Height * density); }
+    // The digit belongs to the timer; the close it turns into keeps a bare cross.
+    // Kept across Apply, so a relayout never flashes a stale digit.
+    void Countdown(long remaining) {
+        this.remaining = remaining;
+        control.setText(input.Control == NativeControl.Timer ? String.valueOf((int) Math.ceil(remaining / 1000.0)) : "");
+    }
     TextView ControlView() { return control; }
     void RedirectClose(Runnable arm) {
         control.setOnClickListener(null);control.setClickable(false);
@@ -249,18 +271,17 @@ final class NativeAdSurface extends FrameLayout {
 
     private static final class VectorControl extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final boolean timer, dark;
-        VectorControl(Context context, boolean timer, boolean veil) {
-            this.timer = timer; dark = veil || AdTheme.IsDark(context);
-        }
+        private final boolean timer;
+        VectorControl(boolean timer) { this.timer = timer; }
         @Override public void draw(Canvas canvas) {
-            Rect b = getBounds(); float x=b.exactCenterX(), y=b.exactCenterY(), r=Math.min(b.width(),b.height())/2f;
-            paint.setStyle(Paint.Style.FILL); paint.setColor(dark ? 0x99000000 : 0x14000000);
+            // Strokes scale with the disc, so a shrunk control looks like the full one.
+            Rect b = getBounds(); float x=b.exactCenterX(), y=b.exactCenterY(), r=Math.min(b.width(),b.height())/2f, density=2*r/(float)NativeLayout.Disc;
+            paint.setStyle(Paint.Style.FILL); paint.setColor(AdTheme.CONTROL_DISC);
             canvas.drawCircle(x,y,r,paint);
-            paint.setColor(dark ? Color.WHITE : 0xFF444746); paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(r*.2f); paint.setStrokeCap(Paint.Cap.ROUND);
-            if (timer) canvas.drawArc(x-r*.84f,y-r*.84f,x+r*.84f,y+r*.84f,-90,270,false,paint);
-            else { float d=r*.34f; canvas.drawLine(x-d,y-d,x+d,y+d,paint); canvas.drawLine(x+d,y-d,x-d,y+d,paint); }
+            paint.setColor(Color.WHITE); paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(AdTheme.CONTROL_STROKE_DP * density); paint.setStrokeCap(Paint.Cap.ROUND);
+            if (timer) { float ring = AdTheme.TIMER_RING_DP * density; canvas.drawArc(x-ring,y-ring,x+ring,y+ring,-90,270,false,paint); }
+            else { float arm = AdTheme.CLOSE_ARM_DP * density; canvas.drawLine(x-arm,y-arm,x+arm,y+arm,paint); canvas.drawLine(x+arm,y-arm,x-arm,y+arm,paint); }
         }
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
         @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); }

@@ -85,7 +85,19 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             if (config.Close.RedirectOnClose) { TryOpenUrl(TestAdClickUrl, "Native preview close"); Finish(true); }
             else Dismiss(slideOutOnClose);
         }
-        internal static float ResolveHalfScreenPanelHeight(float ratio) => Mathf.Min(Screen.height, Screen.height * (float.IsFinite(ratio) ? Mathf.Clamp01(ratio) : .5f) + Screen.safeArea.yMin);
+        // A ratio under the floors still shows the panel, at the floors, with one warning per ratio: the safe part keeps one mark,
+        // and the whole view keeps the size AdMob serves native ads at.
+        internal static float ResolveHalfScreenPanelHeight(float ratio) {
+            var clamped = float.IsFinite(ratio) ? Mathf.Clamp01(ratio) : .5f;
+            float scale = ResolveUIScale(), inset = Screen.safeArea.yMin, asked = Screen.height * clamped + inset;
+            float shown = Mathf.Max(asked, Mathf.Ceil((float)NativeLayout.PanelFloor * scale) + inset, Mathf.Ceil((float)NativeLayout.AdMin * scale));
+            if (shown > asked && warnedRatio != clamped) {
+                warnedRatio = clamped;
+                Debug.LogWarning($"Collapsible height ratio {clamped} gives {asked} px, under the floors ({NativeLayout.PanelFloor} dp safe, {NativeLayout.AdMin} dp whole); showing {shown} px");
+            }
+            return Mathf.Min(Screen.height, shown);
+        }
+        private static float warnedRatio = float.NaN;
         private static float ResolveUIScale() => Screen.dpi >= 120 ? Screen.dpi / 160f : Mathf.Max(.01f, Mathf.Min(Screen.width, Screen.height) / 360f);
 
         private void RefreshResponsiveLayout(bool force) {
@@ -118,16 +130,15 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             surface.Ink = dark ? new(.89f, .89f, .89f) : new(.12f, .12f, .12f);
             surface.Gray = dark ? new(.77f, .78f, .77f) : new(.27f, .28f, .27f);
             surface.Apply(count);
-            var top = surface.Top;
             panel.anchorMin = panel.anchorMax = config.Mode == EditorAdMode.Collapsible ? Vector2.zero : new(0, 1);
             panel.pivot = config.Mode == EditorAdMode.Collapsible ? Vector2.zero : new(0, 1);
-            panel.sizeDelta = new((float)input.Width, (float)(input.Height - top));
+            panel.sizeDelta = new((float)input.Width, (float)input.Height);
             panel.anchoredPosition = rectAd ? new(config.PositionPx.x / scale, -config.PositionPx.y / scale) : Vector2.zero;
-            EditorNativeSurface.Set((RectTransform)surface.transform, new(0, 0, input.Width, input.Height - top));
+            EditorNativeSurface.Set((RectTransform)surface.transform, new(0, 0, input.Width, input.Height));
             var back = panel.GetComponent<Image>();
             if (input.Form == NativeForm.AppOpen) {
                 if (back == null) back = panel.gameObject.AddComponent<Image>();
-                back.color = new(0, 0, 0, .72f);
+                back.color = new(0, 0, 0, .5f);
             }
         }
         private void BeginSlide(Slide direction) {

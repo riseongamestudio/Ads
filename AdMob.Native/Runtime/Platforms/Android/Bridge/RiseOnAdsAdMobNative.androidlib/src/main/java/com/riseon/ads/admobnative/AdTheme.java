@@ -40,8 +40,17 @@ final class AdTheme {
     private static final float ICON_EDGE_DP = 0.5f;
 
     // Behind the app open ad's card: the game dimmed, as AdMob's own.
-    private static final int DARK_APP_OPEN_BACKDROP = 0xB8000000;
-    private static final int LIGHT_APP_OPEN_BACKDROP = 0xB8FFFFFF;
+    private static final int APP_OPEN_BACKDROP = 0x80000000;
+
+    // The close and timer control, alike over any picture, panel or theme:
+    // a dark disc with white strokes, 5.7:1 even where the disc sits on white.
+    // Strokes a tenth of the 30 dp disc, as Google's own close measures.
+    // The Editor and iOS draw the same numbers.
+    static final int CONTROL_DISC = 0x99000000;
+    static final float CONTROL_STROKE_DP = 3f;
+    static final float CLOSE_ARM_DP = 5f;
+    static final float TIMER_RING_DP = 12f;
+    static final float TIMER_DIGIT_SP = 15f;
 
     private AdTheme() {}
 
@@ -124,7 +133,7 @@ final class AdTheme {
     // interstitial and the end card fill the screen with it.
     static int Panel(Context context, boolean fullScreen, int layout) {
         return fullScreen && layout == OverlayAdContentView.LAYOUT_APP_OPEN
-                ? (IsDark(context) ? DARK_APP_OPEN_BACKDROP : LIGHT_APP_OPEN_BACKDROP)
+                ? APP_OPEN_BACKDROP
                 : Surface(context);
     }
 }

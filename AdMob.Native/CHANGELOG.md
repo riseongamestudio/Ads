@@ -6,6 +6,20 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+### Changed
+
+- Maintainers check fallback in order: media at recipe text sizes → media at the final tier → icon stand-in only for `MediaAspect <= 0` with an icon → Plain at recipe sizes and the final tier. Stand-ins use Side/Stack at recipe sizes, a 120 dp/pt floor on both axes and no Background layout. Images that cannot fit yield to Plain; listing icons stay in place. Video requires a fitting media layout.
+- Maintainers check Plain and Background Collapsible/InFeed panels with Ad/AdChoices at the panel's safe top corners, X/timer below its own mark, and equal corner exclusions reserving both control positions when a control is present. At each content-shedding limit, test full-width content centered on the whole panel against both corner exclusions. If it clears them, center that same content below the corner band. Otherwise try a full-height centered band between the corners, then full width centered below them, before raising the shedding limit. Background listings occupy at most half the safe height; the sharp image clears both control positions.
+- Maintainers check compact Plain rows below 120 dp/pt between the corner groups. Marks center vertically on the row when there is no control or the control sits beside its mark. At safe heights below 32 dp/pt, check side-by-side control placement and row-height CTA/icon sizing; otherwise check the control below its mark. Check scaled marks, glyphs and countdown digits.
+- When both Side and Stack fit, maintainers check Stack for portrait frames and Side for landscape or square frames, unless the other yields more than 1.2 times the creative area. With creative and copy fixed, check each frame size; increasing both dimensions can change the arrangement more than once. Check Stack preserving the 120 dp/pt creative floor before retaining extra copy, and Column listing icons fitting their region width.
+- Maintainers check Side blur across the entire media column, including device insets, with the sharp creative centered in its safe portion. Check Side/Stack marks at the sharp creative's top corners and fitted creatives clear of frame curves. For full-screen Plain layouts at least 120 dp/pt high in the safe area, check marks above the listing and control at a safe-area corner; app open uses the return pill.
+- Developers check app open with a black 50% backdrop and a one-line “Continue to app” exit pill: spinner while waiting, chevron when ready, without a separate X. Use `RedirectOnClose` for the pill's close behavior. Check 6 pt continuous app-icon corners on iOS.
+- Developers position game UI using `PanelHeight`. Hosts clamp finite `HeightRatio` to `[0,1]` and use `0.5` for nonfinite values; whole-view height is capped to the screen and respects the 15 dp/pt safe-height and 32 dp/pt whole-view floors. Check platform rounding and floor warnings when testing small ratios; increase the ratio or select Image in AdMob for media that cannot fit.
+- Maintainers check retained identity icons, smaller Row icons before content shedding, and 11 sp/pt listing text at the final tier. CTA labels remain text; constrained final-tier rows use `HeadlineScroll`/`ActionScroll` as needed. Check scrolling over time on each renderer.
+- Maintainers populate control placement through `NativeLayoutInput.Control` and `ControlLeft`. Check drawing-font measurements, whole text lines, final-line ellipses and countdown values through relayouts. Use the 642 shared golden cases and Java 8 compilation check for solver comparison, and production captures for visual assessment.
+- Developers check video clicks on device for the SDK store/link action. In Editor, use CTA for the AdMob preview URL and AdChoices for its explanation page; tapping creative/icon surfaces does not open a URL.
+- Maintainers check Android overlay inputs against the full host window, including display cutouts, and verify SDK AdChoices and return-pill bounds in landscape. In Editor, check text, rounded edges and control strokes at the Game view's pixel density.
+
 ## [5.0.0] - 2026-12-05
 
 ### Thay đổi

@@ -99,44 +99,84 @@ phía game, trước khi gọi pack.
 ## Giao diện người chơi thấy
 
 Dev chọn form bằng `FullScreenLayout`, `HeightRatio` hoặc cỡ của `RectAd`; pack tự
-xếp creative, thông tin và CTA theo diện tích có thể dùng. Người chơi thấy màu nền,
-chữ và nút theo theme sáng/tối của máy; Editor dùng theme của Editor.
+xếp creative, listing (icon, chữ và CTA) trong safe area. Dev kiểm theme sáng/tối
+trên máy; preview dùng theme của Editor.
 
-| Form | Cách người chơi thấy nội dung |
+| Form | Dev kiểm khi tích hợp |
 |---|---|
-| Interstitial | Creative và nhóm thông tin/CTA dùng phần màn hình trong safe area. Màn dọc có ảnh đã rộng hết chỗ thì cả khối căn giữa theo chiều dọc; màn ngang đặt ảnh cạnh thông tin. |
-| End card | Trang giới thiệu app gồm creative, icon, headline, nhà quảng cáo/sao và các thông tin SDK cung cấp; CTA đi cùng nhóm chữ. Màn ngang dành chiều cao cho các dòng chữ trước khi rút gọn. |
-| App open | Thẻ trên nền game tối. Khi không redirect lúc đóng, thanh game đếm chờ rồi hiện “Continue to app”; khi redirect, pack dùng nút đóng và đồng hồ. Creative và thông tin nằm trong safe area. |
-| Panel nửa màn hình | Panel ở đáy. Đủ cao thì ảnh trên, thông tin và CTA dưới; body có thể dùng hai dòng khi ảnh vẫn đạt sàn 120dp/pt. Panel chật dùng ảnh nền với lớp bảo vệ đen sau chữ (scrim), hoặc hàng identity khi không đủ chỗ cho media. |
-| Hàng panel thấp | Icon cạnh headline và nhà quảng cáo/sao, CTA dạng viên bên cạnh; hàng dùng chiều cao còn lại với lề 8dp/pt. CTA thu nhỏ khi cần, không kéo thành khối cao bằng hàng. |
-| Ô hình chữ nhật | Ảnh/video cạnh hoặc trên dải thông tin theo cỡ ô; video chọn hướng cho diện tích video lớn hơn. Thiếu chỗ cho media thì dùng icon ở cỡ identity, chữ và CTA. Không có ảnh lẫn icon thì nhóm chữ căn giữa. |
+| Interstitial / End card | Creative nằm cạnh hoặc trên listing theo diện tích có thể dùng; cả ảnh sắc và listing nằm trong safe area. |
+| App open | Thẻ trên nền game tối; pill “Continue to app” là lối ra, có spinner khi chờ và chevron khi hết chờ, không có X riêng. Dev dùng `RedirectOnClose` để chọn việc mở quảng cáo khi bấm pill. |
+| Panel nửa màn hình / ô hình chữ nhật | Ảnh/video nằm cạnh hoặc trên listing; ảnh tĩnh có thể làm nền với scrim. Dev kiểm quy tắc góc và vùng listing của Plain/Background bên dưới. |
+| Hàng compact | Với safe height dưới 120 dp/pt và bố cục Plain, dev kiểm một hàng icon–chữ–CTA giữa hai nhóm dấu/control. Video phải vừa vùng media; bố cục không vừa bị từ chối. |
 
-Người chơi thấy phần trống quanh ảnh/video là bản mờ của cùng creative, giữ độ
-sáng; video dùng ảnh tĩnh SDK gửi kèm, hoặc icon khi thiếu ảnh tĩnh. Icon đứng thay
-ảnh giữ tỉ lệ và fit theo slot, safe area và góc bo, không bị chặn bởi độ phân
-giải bitmap; icon nằm giữa bản mờ của chính nó. Chỉ nền/blur phủ dưới notch và góc màn hình; creative,
-chữ, CTA, attribution và control được bố trí trong safe area ngay từ đầu.
+Dev kiểm fallback theo thứ tự: media ở cỡ chữ recipe → media ở tier cuối → icon
+thay ảnh khi `MediaAspect <= 0` và có icon → Plain (chỉ listing), ở cỡ recipe rồi
+tier cuối. Mỗi lần thử media xét Side/Stack, rồi Background cho ảnh tĩnh trong
+panel đủ cao. Ảnh không xếp vừa sẽ bị bỏ; icon không thay một ảnh có sẵn.
+Dev kiểm icon thay ảnh chỉ xuất hiện trong Side/Stack ở cỡ chữ recipe, dùng sàn
+120 dp/pt mỗi chiều như media và không làm nền Background. Dev kiểm identity icon ở
+vị trí icon trong listing, kể cả Plain và khi icon cũng đứng thay ảnh.
 
-Pack dành chỗ cho headline trước, rồi nhà quảng cáo/sao, rồi body. Chữ nhiều dòng
-chỉ vẽ dòng trọn, rút gọn ở cuối dòng cuối khi hết chiều cao; chữ một dòng chỉ cuộn
-ngang khi không còn chỗ xuống dòng. CTA chuẩn cao 48dp/pt, chữ 16sp/pt, đệm ngang
-24dp/pt, rộng tối đa 360dp/pt và căn giữa; hàng chật thu còn 32–44dp/pt. Khoảng
-cách chữ–CTA là 24dp/pt trên form toàn màn hình, 12dp/pt ở ô/panel/rail, có thể giảm
-đến 8dp/pt khi thiếu chiều cao. Cột chữ giữ tối thiểu min(120dp/pt, 40% bề rộng
-nội dung); nhãn CTA có thể rút gọn để giữ chỗ đó.
+Khi cả Side và Stack đều vừa, dev kiểm Stack ưu tiên khung dọc, Side ưu tiên
+khung ngang hoặc vuông, trừ khi kiểu kia cho diện tích creative lớn hơn ×1,2.
+Với cùng creative và nội dung, dev đối chiếu từng cỡ khung; tăng cả chiều rộng
+và chiều cao có thể đổi kiểu nhiều lần.
+Dev kiểm Stack giữ sàn ảnh 120 dp/pt mỗi chiều trước khi giữ thêm chữ; icon trong
+listing kiểu cột phải vừa chiều rộng vùng nội dung.
 
-Người chơi thấy đúng một badge **Ad** và AdChoices do SDK cung cấp. Hai dấu theo
-hai góc trên creative đang vẽ; icon đứng thay ảnh dùng góc của slot chứa bản mờ,
-form identity dùng Ad cạnh nhà quảng cáo và AdChoices ở góc panel/ô. Khi hoàn toàn
-không có creative, hai dấu theo góc mặt nền. Android dùng dấu vuông, iOS bo góc;
-Editor theo build target. Góc nền bo bán kính r đẩy dấu vào cả hai trục
-ceil(0,293 × r) để dấu không bị cắt. Badge chuẩn cao 18dp/pt, chỉ thu nhỏ khi cần
-và giữ sàn chính sách 15px mỗi cạnh.
+Dev kiểm nền mờ phủ phần trống quanh creative và giữ độ sáng; video dùng ảnh
+tĩnh SDK cung cấp, hoặc màu theme khi thiếu ảnh tĩnh. Trong Side, blur phủ cả
+cột media, gồm phần ngoài safe area; ảnh sắc căn giữa trong phần safe của cột.
+Dev kiểm ảnh sắc giữ trọn hình, tránh góc bo; chỉ nền/blur phủ dưới notch.
 
-Control cách mép dấu đang vẽ 4dp/pt. Đồng hồ chỉ giữ chỗ khi đang hiện; hết giờ
-hoặc control chuyển vị trí thì nội dung xếp lại ngay. Video thật dùng nút pause/
-sound của SDK. Editor dùng creative tổng hợp để dev kiểm bố cục, theme, chữ dài,
-safe area và lớp canvas; preview không chứng nhận creative mà mạng sẽ phân phối.
+### Kiểm kích thước và fallback
+
+Dev kiểm chữ giữ các dòng trọn và dấu … ở dòng cuối vượt khung. Với headline
+không cuộn, dev kiểm 25 ký tự đầu cùng dấu … hoặc toàn bộ tên ngắn hơn. Dev kiểm
+Row thu icon trước khi bớt nội dung và listing giữ identity icon khi ad có icon.
+
+Dev kiểm CTA giữ nhãn chữ khi khung hẹp. Ở tier cuối, chữ listing dùng 11 sp/pt;
+Row có thể thu CTA/icon theo chiều cao và dùng `HeadlineScroll`/`ActionScroll`
+để cuộn headline một dòng rồi cuộn nhãn CTA khi cần. Dev kiểm chuyển động chữ
+trong preview và trên máy bằng quan sát theo thời gian.
+
+Dev kiểm Ad/AdChoices theo hai góc trên creative sắc trong Side/Stack, kể cả icon
+thay ảnh. Với panel Collapsible/InFeed ở Plain và Background, dev kiểm hai dấu
+ở hai góc trên panel trong safe area; X/timer dưới dấu phía nó. Hai góc cắt bằng
+nhau và đều dành chỗ cho control khi có control, để listing giữ vị trí khi timer
+và X nằm khác phía. Dấu và ảnh sắc đều tránh góc bo của khung.
+
+Dev kiểm cách chọn vùng listing của panel Plain/Background ở mỗi mức bớt nội dung:
+
+1. Dev kiểm listing rộng hết khi căn giữa cả panel có chạm hai vùng góc không;
+   nếu không chạm, giữ nguyên nội dung đã thử và hiển thị ở giữa phần panel dưới
+   dải góc.
+2. Nếu chưa có kết quả, dev kiểm vùng hẹp giữa hai góc, cao hết vùng trong panel,
+   với listing căn giữa theo chiều dọc.
+3. Nếu vùng hẹp không vừa, dev kiểm vùng rộng hết dưới hai góc, căn giữa trong
+   phần thấp đó.
+
+Dev kiểm đủ các lần thử ở mỗi mức trước khi bớt thêm nội dung. Với Background,
+dev kiểm listing cao tối đa nửa safe height và ảnh sắc tránh cả hai vị trí control,
+kể cả phía đối diện control đang hiện. Với Plain toàn màn hình đủ cao, dev kiểm
+dấu ở trên listing và control ở góc safe area; app open dùng pill làm lối ra.
+
+Dev kiểm hàng compact chừa gap giữa vùng nội dung và nhóm dấu/control mỗi bên.
+Khi không có control, hoặc control nằm cạnh dấu, hai dấu căn giữa theo chiều dọc
+hàng. Với safe height từ 32 dp/pt, control nằm dưới dấu; dưới ngưỡng này, control
+nằm bên phải Ad hoặc bên trái AdChoices. Dev kiểm dấu, glyph control và chữ số
+co theo khung; padding dọc nhường chỗ cho CTA khi hàng thấp. Dev dùng `PanelHeight`
+để đặt UI game sát panel; kích thước chi tiết và kiểm capture nằm trong
+[tools/native-layout/README.md](../tools/native-layout/README.md).
+
+Dev kiểm X/timer có cùng hình thức trên Android, iOS và Editor, đọc đúng số đếm
+ngay khi hiện và qua các lần xếp lại. Dev dùng nút pause/sound của SDK khi xem
+video thật; chạm video là click mở store/link của quảng cáo.
+
+Dev dùng preview để kiểm bố cục, theme, chữ dài, safe area và lớp canvas ở các cỡ
+Game view; creative và AdChoices là nội dung tổng hợp. Dev kiểm badge Ad vuông
+trong preview Native; icon app trên pill bo 6 pt với target iOS và tròn với target
+khác, spinner dùng màu chữ theme. Dev kiểm creative thực tế trên máy.
 
 ## Build và khởi tạo
 
@@ -188,7 +228,7 @@ if (interstitial.IsReady()) interstitial.Show();
 - `Layout` chọn cách xếp; bỏ trống là
   `Interstitial`. Đặt lúc tạo, không đổi sau.
 
-  Cách xếp từng form và các trường hợp thiếu media ở
+  Cách xếp mỗi form và các trường hợp thiếu media ở
   [Giao diện người chơi thấy](#giao-diện-người-chơi-thấy). Ad xoay theo game.
 
 ### Nửa màn hình: chiều cao và trượt
@@ -204,10 +244,31 @@ collapsible.Show(slideIn: true, slideOutOnClose: true);
 collapsible.Hide(slideOut: true);         // ẩn bằng code
 ```
 
-- `PanelHeight` là chiều cao panel theo **đơn vị của nền tảng**: pixel trên
-  Android, point trên iOS, pixel `Screen` trong Editor. Nó chỉ phụ thuộc
-  `HeightRatio` và màn hình (sàn 48dp/pt), không phụ thuộc creative, nên thứ gì
-  phải đứng khít sau panel thì lấy đúng số này, đừng tự tính lại.
+- Dev dùng `PanelHeight` để đặt nội dung khít sau panel, theo **đơn vị của nền tảng**:
+  pixel trên Android, point trên iOS, pixel `Screen` trong Editor. Lấy đúng số này:
+  chiều cao không phụ thuộc creative. Khi đối chiếu theo dp/pt, dev dùng
+  `min(screenHeight, max(requestedSafeHeight + bottomInset, 15 + bottomInset, 32))`,
+  với `requestedSafeHeight = normalizedRatio * screenHeight` và `bottomInset`
+  là safe inset đáy. Dev chuẩn hóa `HeightRatio` trước phép nhân: giá trị hữu hạn
+  được clamp vào `[0,1]`, còn `NaN` hoặc vô cực dùng `0.5` làm `normalizedRatio`.
+  Phân biệt sàn safe height 15 dp/pt (`NativeLayout.PanelFloor`)
+  và sàn toàn view 32 dp/pt (`NativeLayout.AdMin`). Khi đối chiếu pixel, tính cả việc
+  Android làm tròn chiều cao yêu cầu tới pixel gần nhất và Android/Editor làm tròn
+  mỗi mức sàn lên pixel.
+- Dev kiểm tra panel ở chiều cao đã resolve khi creative render được. Nếu sàn nâng
+  chiều cao toàn view yêu cầu trước bước giới hạn theo màn hình, đọc cảnh báo qua
+  `Log.w` trên Android, `NSLog` trên iOS hoặc `Debug.LogWarning` trong Editor.
+  Ví dụ với chiều cao safe yêu cầu 20 pt và inset đáy 20 pt, dev nhận `PanelHeight`
+  40 pt khi màn hình đủ cao và không có cảnh báo sàn. Các lần tính với ratio đã
+  chuẩn hóa trùng ratio cảnh báo gần nhất không lặp cảnh báo; ratio đã chuẩn hóa
+  khác phát cảnh báo sẽ cho phép ratio đầu cảnh báo lại. Dev kiểm log với màn hình
+  cao 800 dp/pt, inset đáy 0, density/scale 1 và chưa có ratio cảnh báo: chuỗi
+  `0 -> 0.01 -> 0` cho `PanelHeight` 32 ở cả ba lần và phát ba cảnh báo.
+  Dev dùng quy tắc ratio cảnh báo gần nhất khi đếm log; host không lưu tập hợp
+  mọi ratio đã cảnh báo trong phiên. Video không vừa các chiều cao
+  tối thiểu này nên panel không hiển thị; dev tăng `HeightRatio` để đủ chỗ cho media
+  tối thiểu 120 dp/pt và phần nội dung, hoặc đặt Media type của ad unit là Image
+  trên AdMob.
 - `slideIn`: panel trượt lên từ mép dưới. `OnAdDisplayed` bắn khi trượt xong,
   đồng hồ của nút đóng bắt đầu đếm từ lúc đó; trong lúc trượt mọi chạm lên panel
   bị nuốt.
@@ -242,11 +303,11 @@ var cell = new RectAd(new RectAd.Settings {
     CacheSize = 2,                                                  // ad nhờ kho giữ sẵn
 });
 
-cell.SetSize(new Vector2Int(widthPx, heightPx), roundCornerPx: 24);  // khi đã đo được ô, gọi lại khi ô đổi cỡ
+cell.SetSize(new Vector2Int(widthPx, heightPx));                    // dev gọi khi đo được ô và khi ô đổi cỡ
 cell.SetPosition(new Vector2Int(xPx, yPxFromTop));                   // tọa độ pixel, gốc trên-trái
 cell.Show();
 cell.Hide();                                                          // khi ô rời màn hình
-cell.Dispose();                                                       // khi chỗ đó không còn
+cell.Dispose();                                                       // khi bỏ ô khỏi giao diện
 ```
 
 - Ô tự nạp từ lúc tạo, kể cả khi chưa đặt cỡ; tạo sớm để ad kịp sẵn trước khi ô
@@ -259,8 +320,10 @@ cell.Dispose();                                                       // khi ch�
   `onDisplayed` đang chờ; callback của lần show cũ không hoàn tất lần show mới.
 - Chỉ show khi ô nằm trọn trong khung nhìn. Pack không vẽ gì khi chưa có ad, nên
   giữ một placeholder của game bên dưới ô.
-- Cách đo ô từ uGUI và đổi bán kính bo góc sang pixel:
-  [tài liệu core, mục A11](Runtime/README.md#a11-tích-hợp).
+- Dev đo ô từ uGUI và đổi kích thước, tọa độ sang pixel theo
+  [contract tích hợp, mục A11](Runtime/README.md#a11-tích-hợp).
+  Dev dùng bán kính do recipe InFeed quyết định ở 12 dp/pt; tham số
+  `roundCornerPx` không thay đổi bán kính.
 
 ### Trong Editor
 
@@ -268,8 +331,9 @@ Dev dùng bản xem trước có UIDocument/UI Toolkit nhận click, không cầ
 của game. Phần vẽ dùng canvas uGUI Screen Space Overlay; sorting order lấy từ
 `NativeAdEditorLayers` (xem [thứ tự lớp](#thứ-tự-lớp)), panel nhận input đứng ngay trên
 canvas tương ứng (+0.5). Canvas của game phải nằm dưới số nhỏ nhất trong đó.
-Dev bấm creative, icon hoặc CTA để mở AdMob, bấm AdChoices để mở trang giải thích;
-nền và khoảng trống không nhận click. Chi tiết:
+Dev bấm CTA để mở AdMob, bấm AdChoices để mở trang giải thích. Dev kiểm click
+video mở store/link trên thiết bị riêng: chạm creative/icon trong preview không
+mở URL; nền và khoảng trống không nhận click. Chi tiết:
 [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md).
 
 ## Thứ tự lớp

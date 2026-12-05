@@ -28,8 +28,17 @@ static UIEdgeInsets Insets(void) {
     return fullScreen ? UIScreen.mainScreen.bounds.size.height : [self resolveHalfScreenPanelHeightForRatio:heightRatio];
 }
 + (CGFloat)resolveHalfScreenPanelHeightForRatio:(float)heightRatio {
-    CGFloat height=UIScreen.mainScreen.bounds.size.height;
-    return MIN(height,height*(isfinite(heightRatio)?MAX(0,MIN(1,heightRatio)):.5)+Insets().bottom);
+    CGFloat height=UIScreen.mainScreen.bounds.size.height,inset=Insets().bottom;
+    float ratio=isfinite(heightRatio)?MAX(0,MIN(1,heightRatio)):.5f;
+    // A ratio under the floors still shows the panel, at the floors, with one warning per ratio: the safe part keeps one mark,
+    // and the whole view keeps the size AdMob serves native ads at.
+    CGFloat asked=height*ratio+inset,shown=MAX(MAX(asked,[RANNativeLayout PanelFloor]+inset),[RANNativeLayout AdMin]);
+    static float warnedRatio=NAN;
+    if(shown>asked && warnedRatio!=ratio) {
+        warnedRatio=ratio;
+        NSLog(@"Overlay: Collapsible height ratio %g gives %g pt, under the floors (%g pt safe, %g pt whole); showing %g pt",ratio,asked,[RANNativeLayout PanelFloor],[RANNativeLayout AdMin],shown);
+    }
+    return MIN(height,shown);
 }
 - (instancetype)initWithNativeAd:(GADNativeAd *)nativeAd countDownRemainingMs:(int64_t)remaining closeOnLeft:(BOOL)closeOnLeft
     timerOnLeft:(BOOL)timerOnLeft fullScreen:(BOOL)fullScreen backgroundColor:(int32_t)backgroundColor redirectOnClose:(BOOL)redirectOnClose
@@ -44,9 +53,11 @@ static UIEdgeInsets Insets(void) {
     input->InsetTop=fullScreen?safe.top:MAX(0,safe.top-(screen.height-height));
     input->Control=remaining>0?NativeControl_Timer:NativeControl_Close;input->ControlLeft=remaining>0?timerOnLeft:closeOnLeft;
     _surface=[[RANNativeAdSurface alloc] initWithAd:nativeAd input:input];_nativeAdView=_surface.adView;
-    _resolvedPanelHeight=height-_surface.top;_layoutUnrenderable=!_surface.result->Renderable;
+    // The timer reads its full count on the way in, before the countdown starts.
+    [_surface countdown:_countDownRemainingMs];
+    _resolvedPanelHeight=height;_layoutUnrenderable=!_surface.result->Renderable;
     _surface.frame=CGRectMake(0,0,screen.width,_resolvedPanelHeight);[self addSubview:_surface];
-    if(form==NativeForm_AppOpen) self.backgroundColor=[UIColor colorWithWhite:RANThemeIsDark()?0:1 alpha:.72];
+    if(form==NativeForm_AppOpen) self.backgroundColor=[UIColor colorWithWhite:0 alpha:.5];
     [_surface.control addTarget:self action:@selector(ran_closeTapped) forControlEvents:UIControlEventTouchUpInside];
     [_surface.returnPill addTarget:self action:@selector(ran_closeTapped) forControlEvents:UIControlEventTouchUpInside];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(ran_applicationDidBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
