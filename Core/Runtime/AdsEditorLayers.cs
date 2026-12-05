@@ -32,7 +32,7 @@ namespace RiseOn.Ads {
         public static int FullScreenAd => lowest;
     }
 
-    /// <summary>The page draws the field as a section: its value on the bar, the layers under it, each with the sorting order it takes from the value.</summary>
+    /// <summary>The page draws the preview layers below this field, each using its sorting order.</summary>
     [AttributeUsage(AttributeTargets.Field)]
     internal sealed class AdsEditorLayersTableAttribute : Attribute { }
 }

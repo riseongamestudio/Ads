@@ -11,15 +11,15 @@ namespace RiseOn.Ads {
     internal sealed class AdsSettings : ScriptableObject {
         public const string ResourceName = "RiseOnAdsSettings";
 
-        [SerializeField, LabelText("Editor Sorting Order"), AdsEditorLayersTable]
-        [Tooltip("The sorting order of every Editor ad stub and its native preview (30000-32767). Keep game canvases below it. Unfold to see the ad canvases.")]
-        [ValidateInput(nameof(HasValidEditorSortingOrder), "Editor Sorting Order must be between 30000 and 32767.")]
-        internal int editorSortingOrder = 30000;
-
-        [SerializeField, LabelText("Debugger Order")]
+        [SerializeField, SectionGroup("Sorting Order", Foldable = true, Closed = true, Tooltip = "Keep game UI below the debugger (20000-29999) and Editor ad previews (30000-32767).")]
+        [LabelText("Debugger Order")]
         [Tooltip("The UI Toolkit debugger panel order (20000-29999). Keep game UI below it and ad previews above it.")]
         [MinValue(20000), MaxValue(29999)]
         internal int debuggerSortingOrder = 25000;
+
+        [SerializeField, SectionGroup("Sorting Order"), LabelText("Editor Previews"), AdsEditorLayersTable]
+        [Tooltip("The sorting order of every Editor ad stub and its native preview (30000-32767). Keep game canvases below it. The preview layers below share this value.")]
+        internal int editorSortingOrder = 30000;
 
         // The Editor keeps it an instance of the game's one manager class, so the page offers no type to pick; a game
         // without one has none.
