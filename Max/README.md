@@ -24,9 +24,9 @@ Package `com.riseon.ads.max`, namespace `RiseOn.Ads.Max`, mediation id `max`.
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của MAX trên trang Ads |
-| `com.riseon.ads` 5.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.consent` 3.1.0 | Tự cài theo `package.json` | Editor đọc cấu hình Child Directed để kiểm trước build |
-| `com.riseon.utils` 3.0.0 | Tự cài theo `package.json` | Các mục của MAX trên trang Ads |
+| `com.riseon.ads` 6.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
+| `com.riseon.consent` 4.0.1 | Tự cài theo `package.json` | Editor đọc cấu hình Child Directed để kiểm trước build |
+| `com.riseon.utils` 5.0.0 | Tự cài theo `package.json` | Các mục của MAX trên trang Ads |
 | `com.applovin.mediation.ads` 8.6.5 | Tự cài theo `package.json`, từ registry AppLovin | AppLovin MAX SDK |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai

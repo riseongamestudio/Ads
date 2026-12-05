@@ -9,10 +9,10 @@
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.ads": "5.0.0",
-    "com.riseon.utils": "3.0.0",
+    "com.riseon.ads": "6.0.0",
+    "com.riseon.utils": "5.0.0",
     "com.applovin.mediation.ads": "8.6.5",
-    "com.riseon.consent": "3.1.0"
+    "com.riseon.consent": "4.0.1"
   },
   "repository": {
     "type": "git",

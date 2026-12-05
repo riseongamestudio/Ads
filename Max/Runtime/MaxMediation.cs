@@ -140,6 +140,19 @@ namespace RiseOn.Ads.Max {
                     context.fullScreenUnits[format] = new FullScreenUnit(format, unitId.Value);
                     context.Load(format);
                 }
+
+                static MaxSdkBase.AdViewPosition ToMax(AdScreenPosition position) {
+                    switch (position) {
+                        case AdScreenPosition.TopLeft:     return MaxSdkBase.AdViewPosition.TopLeft;
+                        case AdScreenPosition.Top:         return MaxSdkBase.AdViewPosition.TopCenter;
+                        case AdScreenPosition.TopRight:    return MaxSdkBase.AdViewPosition.TopRight;
+                        case AdScreenPosition.Center:      return MaxSdkBase.AdViewPosition.Centered;
+                        case AdScreenPosition.BottomLeft:  return MaxSdkBase.AdViewPosition.BottomLeft;
+                        case AdScreenPosition.Bottom:      return MaxSdkBase.AdViewPosition.BottomCenter;
+                        case AdScreenPosition.BottomRight: return MaxSdkBase.AdViewPosition.BottomRight;
+                        default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
+                    }
+                }
             }
 
             static void Subscribe(MaxMediation context) {
@@ -230,19 +243,6 @@ namespace RiseOn.Ads.Max {
                 MaxSdkCallbacks.AppOpen.OnAdDisplayFailedEvent -= context.HandleDisplayFailed;
                 MaxSdkCallbacks.AppOpen.OnAdHiddenEvent        -= context.HandleHidden;
                 MaxSdkCallbacks.AppOpen.OnAdRevenuePaidEvent   -= context.HandleFullScreenPaid;
-            }
-        }
-
-        private static MaxSdkBase.AdViewPosition ToMax(AdScreenPosition position) {
-            switch (position) {
-                case AdScreenPosition.TopLeft:     return MaxSdkBase.AdViewPosition.TopLeft;
-                case AdScreenPosition.Top:         return MaxSdkBase.AdViewPosition.TopCenter;
-                case AdScreenPosition.TopRight:    return MaxSdkBase.AdViewPosition.TopRight;
-                case AdScreenPosition.Center:      return MaxSdkBase.AdViewPosition.Centered;
-                case AdScreenPosition.BottomLeft:  return MaxSdkBase.AdViewPosition.BottomLeft;
-                case AdScreenPosition.Bottom:      return MaxSdkBase.AdViewPosition.BottomCenter;
-                case AdScreenPosition.BottomRight: return MaxSdkBase.AdViewPosition.BottomRight;
-                default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
             }
         }
 

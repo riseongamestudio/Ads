@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây.
 
 ## [Unreleased]
 
+### Thay đổi
+
+- Dev dùng MAX cài Ads Core từ 6.0.0, Consent từ 4.0.1 và Utils từ 5.0.0 để nhận tích hợp RemoteConfig mới cùng hỗ trợ build desktop/WebGL không chạy SDK.
+- Người bảo trì tìm phép đổi vị trí banner ngay cuối helper khởi động format; helper static local giữ nguyên SDK callbacks, retry và paid events.
+
+
 ## [1.3.2] - 2026-12-05
 
 ### Sửa
