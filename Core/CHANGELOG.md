@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-06
+
 ### Changed
 
 - Maintainers compare solver results with 642 golden cases and fixed text metrics in tests; populate internal control placement through `NativeLayoutInput.Control` and `ControlLeft`.
