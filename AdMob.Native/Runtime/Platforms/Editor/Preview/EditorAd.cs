@@ -115,7 +115,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             var back = panel.GetComponent<Image>();
             if (input.Form == NativeForm.AppOpen) {
                 if (back == null) back = panel.gameObject.AddComponent<Image>();
-                back.color = new(0, 0, 0, .72f);
+                back.color = new(0, 0, 0, .5f);
             }
         }
         private void BeginSlide(Slide direction) {

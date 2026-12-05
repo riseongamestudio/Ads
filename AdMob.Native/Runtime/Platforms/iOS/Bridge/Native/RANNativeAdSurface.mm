@@ -12,7 +12,27 @@
     UIFont *font=[self Font:role size:size];
     NSMutableParagraphStyle *style=[NSMutableParagraphStyle new];
     style.minimumLineHeight=style.maximumLineHeight=font.lineHeight;
+    style.lineBreakMode=NSLineBreakByTruncatingTail;
     return [[NSAttributedString alloc] initWithString:text ?: @"" attributes:@{NSFontAttributeName:font,NSParagraphStyleAttributeName:style}];
+}
++ (NSString *)Ellipsis:(NSString *)text role:(int)role size:(double)size width:(double)width lines:(int)lines {
+    if(text.length==0 || width<=0 || lines<=0) return @"";
+    RANNativeTextMeasure *measure=[self new];int count=0;
+    [measure Height:role size:size text:text width:width maxLines:0 lines:&count];
+    if(count<=lines && (lines!=1 || [measure Width:role size:size text:text]<=width)) return text;
+    if([measure Width:role size:size text:@"…"]>width) return @"";
+    // Search composed-character boundaries so the last kept glyph is always whole.
+    NSMutableArray<NSNumber *> *ends=[NSMutableArray arrayWithObject:@0];
+    [text enumerateSubstringsInRange:NSMakeRange(0,text.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *s,NSRange range,NSRange enclosing,BOOL *stop){[ends addObject:@(NSMaxRange(range))];}];
+    NSUInteger low=0,high=ends.count-1;
+    while(low<high) {
+        NSUInteger mid=(low+high+1)/2;
+        NSString *candidate=[[text substringToIndex:ends[mid].unsignedIntegerValue] stringByAppendingString:@"…"];
+        [measure Height:role size:size text:candidate width:width maxLines:0 lines:&count];
+        if(count<=lines && (lines!=1 || [measure Width:role size:size text:candidate]<=width)) low=mid; else high=mid-1;
+    }
+    NSString *prefix=[[text substringToIndex:ends[low].unsignedIntegerValue] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return [prefix stringByAppendingString:@"…"];
 }
 - (double)Width:(int)role size:(double)size text:(NSString *)text {
     return [[self.class Text:text role:role size:size] size].width;
@@ -45,7 +65,7 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
 
 @implementation RANNativeAdSurface {
     GADNativeAd *_ad;
-    UIView *_frame,*_veil,*_card,*_tab;
+    UIView *_frame,*_veil,*_tab;
     UIImageView *_picture,*_icon;
     GADMediaView *_video;
     RANCreativeBackdrop *_blur;
@@ -74,7 +94,6 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     _picture=[UIImageView new];_picture.contentMode=UIViewContentModeScaleAspectFit;[_frame addSubview:_picture];
     _video=[GADMediaView new];_video.contentMode=UIViewContentModeScaleAspectFit;[_frame addSubview:_video];
     _veil=[UIView new];_veil.backgroundColor=[UIColor colorWithWhite:0 alpha:.6];[_frame addSubview:_veil];
-    _card=[UIView new];_card.layer.cornerRadius=16;[_frame addSubview:_card];
     _icon=[[UIImageView alloc] initWithImage:ad.icon.image];_icon.contentMode=UIViewContentModeScaleAspectFit;[_frame addSubview:_icon];
     _headline=[self label:input->Headline];_advertiser=[self label:input->Advertiser];_body=[self label:input->Body];_action=[self label:input->Action];
     _action.textAlignment=NSTextAlignmentCenter;_action.backgroundColor=Color(RANThemePrimary());_action.textColor=UIColor.whiteColor;_action.clipsToBounds=YES;
@@ -87,6 +106,7 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     _returnPill=[UIButton buttonWithType:UIButtonTypeCustom];_returnPill.layer.cornerRadius=24;
     _returnPill.layer.maskedCorners=kCALayerMinXMinYCorner|kCALayerMinXMaxYCorner;[_adView addSubview:_returnPill];
     _returnText=[UILabel new];_returnText.font=[UIFont systemFontOfSize:14];
+    _returnText.numberOfLines=1;_returnText.lineBreakMode=NSLineBreakByTruncatingTail;
     NSString *name=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleName"] ?: @"App";
     _returnText.text=[name stringByAppendingString:@"   Continue to app"];[_returnPill addSubview:_returnText];
     NSDictionary *icons=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleIcons"];
@@ -97,7 +117,11 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     UIBezierPath *arc=[UIBezierPath bezierPathWithArcCenter:CGPointMake(10,10) radius:7 startAngle:0 endAngle:M_PI*1.5 clockwise:YES];
     _spinner.path=arc.CGPath;_spinner.fillColor=UIColor.clearColor.CGColor;_spinner.lineWidth=2;
     CABasicAnimation *spin=[CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];spin.fromValue=@0;spin.toValue=@(M_PI*2);spin.duration=1;spin.repeatCount=HUGE_VALF;[_spinner addAnimation:spin forKey:@"spin"];
-    input->ReturnWidth=[_returnText.text sizeWithAttributes:@{NSFontAttributeName:_returnText.font}].width+92;
+    input->ReturnWidth=[_returnText.text sizeWithAttributes:@{NSFontAttributeName:_returnText.font}].width+82;
+    for(UIImageView *image in @[_picture,_icon,_appIcon]) {
+        image.layer.magnificationFilter=kCAFilterLinear;image.layer.minificationFilter=kCAFilterTrilinear;
+        image.layer.minificationFilterBias=0;
+    }
     _adView.headlineView=_headline;_adView.advertiserView=_advertiser;_adView.bodyView=_body;_adView.callToActionView=_action;_adView.iconView=_icon;
     [self applyLayout];_adView.nativeAd=ad;return self;
 }
@@ -105,7 +129,7 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     view.hidden=!visible;view.frame=ViewRect(rect,origin.X,origin.Y);
 }
 - (void)label:(UILabel *)view role:(int)role rect:(NativeRect)rect visible:(BOOL)visible size:(double)size lines:(int)lines text:(NSString *)text {
-    view.attributedText=[RANNativeTextMeasure Text:text role:role size:size];view.numberOfLines=MAX(1,lines);
+    view.attributedText=[RANNativeTextMeasure Text:[RANNativeTextMeasure Ellipsis:text role:role size:size width:rect.W lines:lines] role:role size:size];view.numberOfLines=MAX(1,lines);
     view.textColor=_result->Veil ? UIColor.whiteColor : Color(role==NativeTextRole_Headline ? RANThemeInk() : RANThemeGrey());
     view.textAlignment=_result->ListingStyle==NativeListingStyle_Column ? NSTextAlignmentCenter : NSTextAlignmentLeft;
     [self place:view rect:rect visible:visible origin:_result->Frame];
@@ -124,13 +148,13 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     [self place:_video rect:r->Creative visible:video origin:r->Frame];
     if(video) { _video.mediaContent=_ad.mediaContent;_adView.mediaView=_video; } else _adView.mediaView=nil;
     [self place:_veil rect:r->Frame visible:r->Veil origin:r->Frame];
-    [self place:_card rect:r->Card visible:r->HasCard origin:r->Frame];_card.backgroundColor=Color(RANThemeSurface());
     [self place:_icon rect:r->Icon visible:r->HasIcon origin:r->Frame];_icon.layer.cornerRadius=r->Icon.W*.22;_icon.clipsToBounds=YES;
     [self label:_headline role:NativeTextRole_Headline rect:r->Headline visible:r->HasHeadline size:r->HeadlineSize lines:r->HeadlineLines text:_input->Headline];
     [self label:_advertiser role:NativeTextRole_Advertiser rect:r->Advertiser visible:r->HasAdvertiser size:r->AdvertiserSize lines:1 text:_input->Advertiser];
     [self label:_body role:NativeTextRole_Body rect:r->Body visible:r->HasBody size:r->BodySize lines:r->BodyLines text:_input->Body];
     [self place:_action rect:r->Action visible:r->HasAction origin:r->Frame];_action.layer.cornerRadius=r->Action.H/2;
     _action.font=[RANNativeTextMeasure Font:NativeTextRole_Action size:r->ActionSize];_action.numberOfLines=1;
+    _action.text=[RANNativeTextMeasure Ellipsis:_input->Action role:NativeTextRole_Action size:r->ActionSize width:r->Action.W lines:1];
     [self place:_badge rect:r->Badge visible:YES origin:r->Frame];[self place:_choices rect:r->Choices visible:YES origin:r->Frame];
     NativeRect origin={0,_top,0,0};
     [self place:_tab rect:r->Tab visible:r->HasTab origin:origin];_tab.backgroundColor=Color(RANThemeSurface());

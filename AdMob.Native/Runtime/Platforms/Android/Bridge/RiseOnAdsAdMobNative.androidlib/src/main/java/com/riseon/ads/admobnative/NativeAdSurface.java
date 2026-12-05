@@ -21,7 +21,7 @@ final class NativeAdSurface extends FrameLayout {
     private final NativeAd ad;
     private final float density;
     private final FrameLayout frame;
-    private final View blur, veil, card, tab;
+    private final View blur, veil, tab;
     private final ImageView picture, icon;
     private final MediaView video;
     private final TextView headline, advertiser, body, action, badge, control, returnPill;
@@ -58,10 +58,8 @@ final class NativeAdSurface extends FrameLayout {
         veil = new View(context);
         veil.setBackgroundColor(0x99000000);
         frame.addView(veil);
-        card = new View(context);
-        card.setBackground(Shape(AdTheme.Surface(context), 16));
-        frame.addView(card);
         icon = new ImageView(context);
+        Filter(iconImage);
         icon.setImageDrawable(iconImage);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         AdTheme.ShapeIcon(icon);
@@ -82,6 +80,8 @@ final class NativeAdSurface extends FrameLayout {
         returnPill = new TextView(context); returnPill.setGravity(Gravity.CENTER);
         returnPill.setText(getContext().getApplicationInfo().loadLabel(getContext().getPackageManager())+"   Continue to app");
         returnPill.setTypeface(NativeTextMeasure.Font(NativeTextRole.Advertiser));
+        returnPill.setSingleLine(true);
+        returnPill.setEllipsize(TextUtils.TruncateAt.END);
         android.graphics.drawable.Drawable appIcon=getContext().getApplicationInfo().loadIcon(getContext().getPackageManager());
         int side=Math.round(26*density);appIcon.setBounds(0,0,side,side);
         returnPill.setCompoundDrawables(appIcon,null,null,null);returnPill.setCompoundDrawablePadding(Math.round(8*density));
@@ -93,7 +93,9 @@ final class NativeAdSurface extends FrameLayout {
         addView(returnPill);
         adView.setHeadlineView(headline); adView.setAdvertiserView(advertiser);
         adView.setBodyView(body); adView.setCallToActionView(action); adView.setIconView(icon);
-        input.ReturnWidth=new NativeTextMeasure(context).Width(NativeTextRole.Advertiser,14,returnPill.getText().toString())+92;
+        // 12 padding + 26 icon + 8 gap + text + 8 gap + 20 glyph + 12 padding.
+        input.ReturnWidth=(Math.ceil(returnPill.getPaint().measureText(returnPill.getText().toString()))
+                +2*Math.round(12*density)+side+Math.round(20*density)+2*returnPill.getCompoundDrawablePadding())/density;
         Apply();
         adView.setNativeAd(ad);
     }
@@ -114,6 +116,13 @@ final class NativeAdSurface extends FrameLayout {
         if (ad.getImages() != null) for (NativeAd.Image image : ad.getImages())
             if (image != null && image.getDrawable() != null) return image.getDrawable();
         return ad.getMediaContent() == null ? null : ad.getMediaContent().getMainImage();
+    }
+
+    private static void Filter(Drawable image) {
+        if (image instanceof android.graphics.drawable.BitmapDrawable) {
+            android.graphics.drawable.BitmapDrawable bitmap = (android.graphics.drawable.BitmapDrawable) image;
+            bitmap.setFilterBitmap(true); bitmap.setDither(true); bitmap.getBitmap().setHasMipMap(true);
+        }
     }
 
     private static double Aspect(Drawable image) {
@@ -146,6 +155,7 @@ final class NativeAdSurface extends FrameLayout {
         RoundedSurface.Apply(frame, (float) result.Radius * density, 0);
         Place(blur, result.Media, result.HasMedia, result.Frame.X, result.Frame.Y);
         Drawable selected = result.CreativeKind == NativeCreative.Icon ? iconImage : mediaImage;
+        Filter(selected);
         picture.setImageDrawable(selected);
         // The blurred band uses the same selected creative, including an icon stand-in.
         if(backdropSource!=selected) { backdropSource=selected;backdrop=new CreativeBackdrop(getContext(),selected);blur.setBackground(backdrop); }
@@ -157,7 +167,6 @@ final class NativeAdSurface extends FrameLayout {
         if (movie) { video.setMediaContent(ad.getMediaContent()); adView.setMediaView(video); }
         else adView.setMediaView(null);
         Place(veil, result.Frame, result.Veil, result.Frame.X, result.Frame.Y);
-        Place(card, result.Card, result.HasCard, result.Frame.X, result.Frame.Y);
         Place(icon, result.Icon, result.HasIcon, result.Frame.X, result.Frame.Y);
         Label(headline, NativeTextRole.Headline, result.Headline, result.HasHeadline, result.HeadlineSize, result.HeadlineLines);
         Label(advertiser, NativeTextRole.Advertiser, result.Advertiser, result.HasAdvertiser, result.AdvertiserSize, 1);

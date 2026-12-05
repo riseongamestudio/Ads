@@ -40,10 +40,10 @@ final class OverlayAdContentView extends FrameLayout {
         int form=!fullScreen ? NativeLayout.NativeForm.Collapsible : layout==LAYOUT_APP_OPEN ? NativeLayout.NativeForm.AppOpen
                 : layout==LAYOUT_END_CARD ? NativeLayout.NativeForm.EndCard : NativeLayout.NativeForm.Interstitial;
         NativeLayout.NativeLayoutInput input=NativeAdSurface.Input(nativeAd,form,
-                getResources().getDisplayMetrics().widthPixels/density,requestedPanelHeight/density);
+                NativeLayoutRules.HostBounds(context).width()/density,requestedPanelHeight/density);
         Rect safe=WindowSafeInsets(NativeLayoutRules.HostInsets(context));
         input.InsetLeft=safe.left/density; input.InsetRight=safe.right/density; input.InsetBottom=safe.bottom/density;
-        input.InsetTop=fullScreen ? safe.top/density : Math.max(0, safe.top-(getResources().getDisplayMetrics().heightPixels-requestedPanelHeight))/density;
+        input.InsetTop=fullScreen ? safe.top/density : Math.max(0, safe.top-(NativeLayoutRules.HostBounds(context).height()-requestedPanelHeight))/density;
         input.Control=remainingMs>0 ? NativeLayout.NativeControl.Timer : NativeLayout.NativeControl.Close;
         input.ControlLeft=remainingMs>0 ? timerOnLeft : closeOnLeft;
 
@@ -60,11 +60,11 @@ final class OverlayAdContentView extends FrameLayout {
     }
 
     static int ResolveInitialPanelHeight(Context context, boolean fullScreen, float heightRatio) {
-        return fullScreen ? context.getResources().getDisplayMetrics().heightPixels : ResolveHalfScreenPanelHeight(context,heightRatio);
+        return fullScreen ? NativeLayoutRules.HostBounds(context).height() : ResolveHalfScreenPanelHeight(context,heightRatio);
     }
     static int ResolveHalfScreenPanelHeight(Context context, float heightRatio) {
         float ratio=Float.isFinite(heightRatio) ? Math.max(0,Math.min(1,heightRatio)) : .5f;
-        int screen=context.getResources().getDisplayMetrics().heightPixels;
+        int screen=NativeLayoutRules.HostBounds(context).height();
         return Math.min(screen,Math.round(screen*ratio)+WindowSafeInsets(NativeLayoutRules.HostInsets(context)).bottom);
     }
     private static Rect WindowSafeInsets(android.view.WindowInsets insets) {

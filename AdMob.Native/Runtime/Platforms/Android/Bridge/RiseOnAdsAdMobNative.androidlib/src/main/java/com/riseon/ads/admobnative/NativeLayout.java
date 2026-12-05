@@ -27,7 +27,6 @@ public final class NativeLayout {
         public NativeRect Intersect(NativeRect other) { double x=Math.max(X,other.X),y=Math.max(Y,other.Y); return new NativeRect(x,y,Math.min(Right(),other.Right())-x,Math.min(Bottom(),other.Bottom())-y); }
         public boolean Overlaps(NativeRect other) { return !Empty() && !other.Empty() && X<other.Right() && other.X<Right() && Y<other.Bottom() && other.Y<Bottom(); }
         public NativeRect Fit(double aspect) { double w=Math.min(W,H*aspect),h=w/aspect; return new NativeRect(X+(W-w)/2,Y+(H-h)/2,w,h); }
-        private void Set(NativeRect other) { X=other.X; Y=other.Y; W=other.W; H=other.H; }
     }
     public static final class NativeLayoutInput {
         public int Form, Control;
@@ -46,7 +45,6 @@ public final class NativeLayout {
         public NativeRect Media = new NativeRect();
         public NativeRect Creative = new NativeRect();
         public NativeRect Info = new NativeRect();
-        public NativeRect Card = new NativeRect();
         public NativeRect Listing = new NativeRect();
         public NativeRect Icon = new NativeRect();
         public NativeRect Headline = new NativeRect();
@@ -57,13 +55,13 @@ public final class NativeLayout {
         public NativeRect Choices = new NativeRect();
         public NativeRect Control = new NativeRect();
         public NativeRect Tab = new NativeRect();
-        public boolean HasReturnPill, HasMedia, HasCard, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
+        public boolean HasReturnPill, HasMedia, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
         public double HeadlineSize, AdvertiserSize, BodySize, ActionSize;
         public int HeadlineLines, BodyLines;
     }
         // Kept value for value in the Java and Objective-C ports.
         public static final double MediaFloor = 120, CompactHeight = 120, Disc = 30, ControlInset = 8, MarkHeight = 18, BadgeWidth = 26,
-            ChoicesWidth = 18, MarkGap = 4, TabWidth = 46, TabHeight = 40, ReturnHeight = 48, CardRadius = 16, IconColumn = 56,
+            ChoicesWidth = 18, MarkGap = 4, TabWidth = 46, TabHeight = 40, ReturnHeight = 48, IconColumn = 56,
             IconRail = 40, IconRowMin = 32, ActionMax = 360, ActionPadding = 24, ActionHeight = 48, ActionMin = 32, ArrangementBias = 1.2;
 
         private static final class Recipe {
@@ -166,7 +164,7 @@ public final class NativeLayout {
             if (input.Control != NativeControl.None) {
                 result.Control = Corner(safe, input.ControlLeft);
                 result.HasControl = true;
-                if (new NativeRect(safe.X, safe.Y, safe.W, safe.W / aspect).Fit(aspect).Overlaps(Grow(result.Control, MarkGap))) strip = result.Control.Bottom() + ControlInset - safe.Y;
+                if (new NativeRect(safe.X, safe.Y, safe.W, safe.W / aspect).Fit(aspect).Overlaps(Grow(result.Control, ControlInset))) strip = result.Control.Bottom() + ControlInset - safe.Y;
             }
 
             double listing = ListingHeight(input, measure, safe.W - 2 * recipe.Pad, recipe.Sizes, recipe.ActionGap) + 2 * recipe.Pad;
@@ -200,76 +198,55 @@ public final class NativeLayout {
             result.Media = result.Frame;
             Marks(result, result.Frame, recipe.Radius, false);
             NativeRect area = result.Safe.Inset(recipe.Pad).Below(result.Badge.Bottom() + MarkGap);
-            if (!PlaceControl(input, recipe, result, false, area)) return null;
-            // The sharp image sits under the marks and control line, never beneath them.
-            double top = Math.max(result.Badge.Bottom(), result.HasControl ? result.Control.Bottom() : 0) + MarkGap;
-            result.Creative = result.Safe.Below(top).Fit(aspect);
+            if (!PlaceControl(input, recipe, result)) return null;
+            // The sharp image sits under the marks, never beneath them.
+            result.Creative = result.Safe.Below(result.Badge.Bottom() + MarkGap).Fit(aspect);
             if (!Fits(result.Creative)) return null;
             // The listing may cover at most the lower half; beyond that the image is no longer what the viewer sees.
             return Listing(input, measure, result, area, recipe.Sizes, recipe.ActionGap, true, false) && result.Listing.H <= result.Safe.H / 2 ? result : null;
         }
 
-        // No creative: a column on roomy frames, a single row on compact ones.
+        // No creative: one row on compact frames; elsewhere the copy is centred with the marks on its top corners,
+        // so nothing floats apart from it, and the control keeps the container's corner.
         private static NativeLayoutResult Plain(NativeLayoutInput input, INativeTextMeasure measure, Recipe recipe, NativeLayoutResult shell) {
             NativeLayoutResult result = Clone(shell);
             result.Arrangement = NativeArrangement.None;
             result.Info = result.Frame;
-            boolean compact = result.Safe.H < CompactHeight;
 
-            if (compact) {
+            if (result.Safe.H < CompactHeight) {
                 // One row; marks keep the top corners and the row passes between them.
                 Marks(result, result.Frame, recipe.Radius, false);
                 NativeRect safe = result.Safe.Inset(ControlInset);
                 double left = Math.max(safe.X, result.Badge.Right() + MarkGap);
                 NativeRect row = new NativeRect(left, safe.Y, Math.min(safe.Right(), result.Choices.X - MarkGap) - left, safe.H);
-                if (!PlaceControl(input, recipe, result, true, row)) return null;
+                if (!PlaceControl(input, recipe, result)) return null;
                 return Listing(input, measure, result, row, 2, recipe.ActionGap, false, false) ? result : null;
             }
 
-            if (recipe.FrameIsCard) {
-                // The frame is the card: marks on its corners, content centred, pushed down only if it would reach them.
-                Marks(result, result.Frame, recipe.Radius, false);
-                NativeRect area = result.Safe.Inset(recipe.Pad);
-                if (!PlaceControl(input, recipe, result, false, area)) return null;
-                if (Listing(input, measure, result, area, recipe.Sizes, recipe.ActionGap, false, true) && !TouchesMarks(result)) return result;
-                return Listing(input, measure, result, area.Below(result.Badge.Bottom() + MarkGap), recipe.Sizes, recipe.ActionGap, false, true) ? result : null;
-            }
-
-            // Full screen without creative: the listing sits on a card that carries the marks, so nothing floats above it.
-            NativeRect content = result.Safe.Inset(recipe.Pad);
+            NativeRect area = result.Safe.Inset(recipe.Pad);
             if (input.Control != NativeControl.None) {
                 result.Control = Corner(result.Safe, input.ControlLeft);
                 result.HasControl = true;
-                content = content.Below(result.Control.Bottom() + ControlInset);
+                area = area.Below(result.Control.Bottom() + ControlInset);
             }
 
-            double top = recipe.Pad + MarkHeight + MarkGap;
-            if (!Listing(input, measure, result, content.Inset(recipe.Pad, top, recipe.Pad, recipe.Pad), recipe.Sizes, recipe.ActionGap, false, true)) return null;
-            result.Card = result.Listing.Inset(-recipe.Pad, -top, -recipe.Pad, -recipe.Pad);
-            result.HasCard = true;
-            Marks(result, result.Card, CardRadius, true);
+            // The listing is centred below a line for the marks, which centres the two together.
+            double line = MarkHeight + MarkGap;
+            if (!Listing(input, measure, result, area.Inset(0, line, 0, 0), recipe.Sizes, recipe.ActionGap, false, true)) return null;
+            Marks(result, new NativeRect(result.Listing.X, result.Listing.Y - line, result.Listing.W, MarkHeight), recipe.Radius, false);
             return result;
         }
 
-        private static boolean PlaceControl(NativeLayoutInput input, Recipe recipe, NativeLayoutResult result, boolean compact, NativeRect area) {
+        // Without a free corner (a one-row panel, an image filling the frame) the control rides a tab above the panel's top edge at its safe end.
+        private static boolean PlaceControl(NativeLayoutInput input, Recipe recipe, NativeLayoutResult result) {
             if (input.Control == NativeControl.None) return true;
+            if (!recipe.Tab) return false;
+            double x = input.ControlLeft ? result.Safe.X : result.Safe.Right() - TabWidth;
+            result.Tab = new NativeRect(x, result.Frame.Y - TabHeight, TabWidth, TabHeight);
+            result.HasTab = true;
+            result.Control = new NativeRect(x + (TabWidth - Disc) / 2, result.Tab.Y + (TabHeight - Disc) / 2, Disc, Disc);
             result.HasControl = true;
-            if (compact) {
-                // A compact row has no corner to spare: the control rides a tab above the panel's top edge at its safe end.
-                if (!recipe.Tab) return false;
-                double x = input.ControlLeft ? result.Safe.X : result.Safe.Right() - TabWidth;
-                result.Tab = new NativeRect(x, result.Frame.Y - TabHeight, TabWidth, TabHeight);
-                result.HasTab = true;
-                result.Control = new NativeRect(x + (TabWidth - Disc) / 2, result.Tab.Y + (TabHeight - Disc) / 2, Disc, Disc);
-                return true;
-            }
-
-            // The mark keeps its corner; the control stands beside it on the same line.
-            NativeRect mark = input.ControlLeft ? result.Badge : result.Choices;
-            double cx = input.ControlLeft ? mark.Right() + MarkGap : mark.X - MarkGap - Disc;
-            result.Control = new NativeRect(cx, mark.Y, Disc, Disc);
-            area.Set(area.Below(result.Control.Bottom() + ControlInset));
-            return !area.Empty();
+            return true;
         }
 
         /// <summary>Ad badge and AdChoices on the two top corners of one rectangle, clear of its rounded corners.</summary>
@@ -405,18 +382,6 @@ public final class NativeLayout {
             // so the same ad keeps one arrangement whether or not a control takes a corner.
             double a = side.Creative.W * side.Creative.H, b = stack.Creative.W * stack.Creative.H;
             return frame.H > frame.W ? a > b * ArrangementBias ? side : stack : b > a * ArrangementBias ? stack : side;
-        }
-
-        private static boolean TouchesMarks(NativeLayoutResult result) {
-            NativeRect badge = Grow(result.Badge, MarkGap);
-            NativeRect choices = Grow(result.Choices, MarkGap);
-            boolean[] has = {result.HasIcon, result.HasHeadline, result.HasAdvertiser, result.HasBody, result.HasAction};
-            NativeRect[] rects = {result.Icon, result.Headline, result.Advertiser, result.Body, result.Action};
-            for (int i = 0; i < has.length; i++) {
-                if (has[i] && (rects[i].Overlaps(badge) || rects[i].Overlaps(choices))) return true;
-            }
-
-            return false;
         }
 
         private static NativeRect Corner(NativeRect area, boolean left) { return new NativeRect(left ? area.X + ControlInset : area.Right() - ControlInset - Disc, area.Y + ControlInset, Disc, Disc); }

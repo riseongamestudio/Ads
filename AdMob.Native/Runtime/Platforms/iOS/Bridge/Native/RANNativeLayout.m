@@ -21,7 +21,7 @@ static bool Overlaps(NativeRect r,NativeRect other) { return !Empty(r) && !Empty
 static NativeRect Fit(NativeRect r,double aspect) { double w=fmin(r.W,r.H*aspect),h=w/aspect; return NativeRectMake(r.X+(r.W-w)/2,r.Y+(r.H-h)/2,w,h); }
         // Kept value for value in the Java and Objective-C ports.
         static const double MediaFloor = 120, CompactHeight = 120, Disc = 30, ControlInset = 8, MarkHeight = 18, BadgeWidth = 26,
-            ChoicesWidth = 18, MarkGap = 4, TabWidth = 46, TabHeight = 40, ReturnHeight = 48, CardRadius = 16, IconColumn = 56,
+            ChoicesWidth = 18, MarkGap = 4, TabWidth = 46, TabHeight = 40, ReturnHeight = 48, IconColumn = 56,
             IconRail = 40, IconRowMin = 32, ActionMax = 360, ActionPadding = 24, ActionHeight = 48, ActionMin = 32, ArrangementBias = 1.2;
 
 typedef struct {
@@ -48,14 +48,13 @@ static NativeLayoutResult *Split(NativeLayoutInput *input, id<INativeTextMeasure
 static NativeRect InfoArea(NativeRect frame, NativeRect safe, double pad, double top);
 static NativeLayoutResult *Background(NativeLayoutInput *input, id<INativeTextMeasure> measure, Recipe recipe, NativeLayoutResult *shell, double aspect);
 static NativeLayoutResult *Plain(NativeLayoutInput *input, id<INativeTextMeasure> measure, Recipe recipe, NativeLayoutResult *shell);
-static bool PlaceControl(NativeLayoutInput *input, Recipe recipe, NativeLayoutResult *result, bool compact, NativeRect *areaRef);
+static bool PlaceControl(NativeLayoutInput *input, Recipe recipe, NativeLayoutResult *result);
 static void Marks(NativeLayoutResult *result, NativeRect anchor, double radius, bool anchorIsRounded);
 static double ListingHeight(NativeLayoutInput *input, id<INativeTextMeasure> measure, double width, int sizes, double actionGap);
 static double Names(NativeLayoutInput *input, id<INativeTextMeasure> measure, int sizes, double width, int lines);
 static bool Listing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, bool column);
 static bool TryListing(NativeLayoutInput *input, id<INativeTextMeasure> measure, NativeLayoutResult *result, NativeRect area, int sizes, double actionGap, bool bottom, int style, int shed);
 static NativeLayoutResult *Better(NativeLayoutResult *side, NativeLayoutResult *stack, NativeRect frame);
-static bool TouchesMarks(NativeLayoutResult *result);
 static NativeRect Corner(NativeRect area, bool left);
 static NativeRect Grow(NativeRect r, double by);
 static bool Fits(NativeRect creative);
@@ -142,7 +141,7 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
             if (input->Control != NativeControl_None) {
                 result->Control = Corner(safe, input->ControlLeft);
                 result->HasControl = true;
-                if (Overlaps(Fit(NativeRectMake(safe.X, safe.Y, safe.W, safe.W / aspect), aspect), Grow(result->Control, MarkGap))) strip = Bottom(result->Control) + ControlInset - safe.Y;
+                if (Overlaps(Fit(NativeRectMake(safe.X, safe.Y, safe.W, safe.W / aspect), aspect), Grow(result->Control, ControlInset))) strip = Bottom(result->Control) + ControlInset - safe.Y;
             }
 
             double listing = ListingHeight(input, measure, safe.W - 2 * recipe.Pad, recipe.Sizes, recipe.ActionGap) + 2 * recipe.Pad;
@@ -176,78 +175,55 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
             result->Media = result->Frame;
             Marks(result, result->Frame, recipe.Radius, false);
             __auto_type area = Below(InsetAll(result->Safe, recipe.Pad), Bottom(result->Badge) + MarkGap);
-            if (!PlaceControl(input, recipe, result, false, &area)) return nil;
-            // The sharp image sits under the marks and control line, never beneath them.
-            double top = fmax(Bottom(result->Badge), result->HasControl ? Bottom(result->Control) : 0) + MarkGap;
-            result->Creative = Fit(Below(result->Safe, top), aspect);
+            if (!PlaceControl(input, recipe, result)) return nil;
+            // The sharp image sits under the marks, never beneath them.
+            result->Creative = Fit(Below(result->Safe, Bottom(result->Badge) + MarkGap), aspect);
             if (!Fits(result->Creative)) return nil;
             // The listing may cover at most the lower half; beyond that the image is no longer what the viewer sees.
             return Listing(input, measure, result, area, recipe.Sizes, recipe.ActionGap, true, false) && result->Listing.H <= result->Safe.H / 2 ? result : nil;
         }
 
-        // No creative: a column on roomy frames, a single row on compact ones.
+        // No creative: one row on compact frames; elsewhere the copy is centred with the marks on its top corners,
+        // so nothing floats apart from it, and the control keeps the container's corner.
         static NativeLayoutResult *Plain(NativeLayoutInput *input, id<INativeTextMeasure> measure, Recipe recipe, NativeLayoutResult *shell) {
             __auto_type result = Clone(shell);
             result->Arrangement = NativeArrangement_None;
             result->Info = result->Frame;
-            bool compact = result->Safe.H < CompactHeight;
 
-            if (compact) {
+            if (result->Safe.H < CompactHeight) {
                 // One row; marks keep the top corners and the row passes between them.
                 Marks(result, result->Frame, recipe.Radius, false);
                 __auto_type safe = InsetAll(result->Safe, ControlInset);
                 double left = fmax(safe.X, Right(result->Badge) + MarkGap);
                 __auto_type row = NativeRectMake(left, safe.Y, fmin(Right(safe), result->Choices.X - MarkGap) - left, safe.H);
-                if (!PlaceControl(input, recipe, result, true, &row)) return nil;
+                if (!PlaceControl(input, recipe, result)) return nil;
                 return Listing(input, measure, result, row, 2, recipe.ActionGap, false, false) ? result : nil;
             }
 
-            if (recipe.FrameIsCard) {
-                // The frame is the card: marks on its corners, content centred, pushed down only if it would reach them.
-                Marks(result, result->Frame, recipe.Radius, false);
-                __auto_type area = InsetAll(result->Safe, recipe.Pad);
-                if (!PlaceControl(input, recipe, result, false, &area)) return nil;
-                if (Listing(input, measure, result, area, recipe.Sizes, recipe.ActionGap, false, true) && !TouchesMarks(result)) return result;
-                return Listing(input, measure, result, Below(area, Bottom(result->Badge) + MarkGap), recipe.Sizes, recipe.ActionGap, false, true) ? result : nil;
-            }
-
-            // Full screen without creative: the listing sits on a card that carries the marks, so nothing floats above it.
-            __auto_type content = InsetAll(result->Safe, recipe.Pad);
+            __auto_type area = InsetAll(result->Safe, recipe.Pad);
             if (input->Control != NativeControl_None) {
                 result->Control = Corner(result->Safe, input->ControlLeft);
                 result->HasControl = true;
-                content = Below(content, Bottom(result->Control) + ControlInset);
+                area = Below(area, Bottom(result->Control) + ControlInset);
             }
 
-            double top = recipe.Pad + MarkHeight + MarkGap;
-            if (!Listing(input, measure, result, Inset(content, recipe.Pad, top, recipe.Pad, recipe.Pad), recipe.Sizes, recipe.ActionGap, false, true)) return nil;
-            result->Card = Inset(result->Listing, -recipe.Pad, -top, -recipe.Pad, -recipe.Pad);
-            result->HasCard = true;
-            Marks(result, result->Card, CardRadius, true);
+            // The listing is centred below a line for the marks, which centres the two together.
+            double line = MarkHeight + MarkGap;
+            if (!Listing(input, measure, result, Inset(area, 0, line, 0, 0), recipe.Sizes, recipe.ActionGap, false, true)) return nil;
+            Marks(result, NativeRectMake(result->Listing.X, result->Listing.Y - line, result->Listing.W, MarkHeight), recipe.Radius, false);
             return result;
         }
 
-        static bool PlaceControl(NativeLayoutInput *input, Recipe recipe, NativeLayoutResult *result, bool compact, NativeRect *areaRef) {
-            NativeRect area = *areaRef;
+        // Without a free corner (a one-row panel, an image filling the frame) the control rides a tab above the panel's top edge at its safe end.
+        static bool PlaceControl(NativeLayoutInput *input, Recipe recipe, NativeLayoutResult *result) {
             if (input->Control == NativeControl_None) return true;
+            if (!recipe.Tab) return false;
+            double x = input->ControlLeft ? result->Safe.X : Right(result->Safe) - TabWidth;
+            result->Tab = NativeRectMake(x, result->Frame.Y - TabHeight, TabWidth, TabHeight);
+            result->HasTab = true;
+            result->Control = NativeRectMake(x + (TabWidth - Disc) / 2, result->Tab.Y + (TabHeight - Disc) / 2, Disc, Disc);
             result->HasControl = true;
-            if (compact) {
-                // A compact row has no corner to spare: the control rides a tab above the panel's top edge at its safe end.
-                if (!recipe.Tab) return false;
-                double x = input->ControlLeft ? result->Safe.X : Right(result->Safe) - TabWidth;
-                result->Tab = NativeRectMake(x, result->Frame.Y - TabHeight, TabWidth, TabHeight);
-                result->HasTab = true;
-                result->Control = NativeRectMake(x + (TabWidth - Disc) / 2, result->Tab.Y + (TabHeight - Disc) / 2, Disc, Disc);
-                return true;
-            }
-
-            // The mark keeps its corner; the control stands beside it on the same line.
-            __auto_type mark = input->ControlLeft ? result->Badge : result->Choices;
-            double cx = input->ControlLeft ? Right(mark) + MarkGap : mark.X - MarkGap - Disc;
-            result->Control = NativeRectMake(cx, mark.Y, Disc, Disc);
-            area = Below(area, Bottom(result->Control) + ControlInset);
-            *areaRef = area;
-            return !Empty(area);
+            return true;
         }
 
         /// <summary>Ad badge and AdChoices on the two top corners of one rectangle, clear of its rounded corners.</summary>
@@ -385,18 +361,6 @@ static NativeLayoutResult *Clone(NativeLayoutResult *shell);
             // so the same ad keeps one arrangement whether or not a control takes a corner.
             double a = side->Creative.W * side->Creative.H, b = stack->Creative.W * stack->Creative.H;
             return frame.H > frame.W ? a > b * ArrangementBias ? side : stack : b > a * ArrangementBias ? stack : side;
-        }
-
-        static bool TouchesMarks(NativeLayoutResult *result) {
-            __auto_type badge = Grow(result->Badge, MarkGap);
-            __auto_type choices = Grow(result->Choices, MarkGap);
-            bool has[] = {result->HasIcon, result->HasHeadline, result->HasAdvertiser, result->HasBody, result->HasAction};
-            NativeRect rects[] = {result->Icon, result->Headline, result->Advertiser, result->Body, result->Action};
-            for (int i = 0; i < 5; i++) {
-                if (has[i] && (Overlaps(rects[i], badge) || Overlaps(rects[i], choices))) return true;
-            }
-
-            return false;
         }
 
         static NativeRect Corner(NativeRect area, bool left) { return NativeRectMake(left ? area.X + ControlInset : Right(area) - ControlInset - Disc, area.Y + ControlInset, Disc, Disc); }

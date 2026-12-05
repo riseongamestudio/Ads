@@ -8,6 +8,10 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ### Changed
 
+- Regenerated Android and iOS layout ports for the current Core engine: Plain listings have no separate card, and Background controls use the same tab container as compact panels.
+- App-open backdrops use a black 50% scrim in both themes. Return pills stay on one line and use their drawing font for width measurement; enlarged icon stand-ins use smooth image filtering.
+- Android overlay inputs use the host window bounds, including the display cutout area. SDK AdChoices and the return pill therefore keep their solver positions on edge-to-edge landscape windows; pill chrome uses its actual rounded pixel dimensions.
+- iOS headline, advertiser, body and CTA labels keep whole characters and explicitly ellipsize overflowing final lines with matching attributed paragraph settings.
 - Android, iOS and Editor native forms use the shared reference layout for interstitials, end cards, app open, collapsible panels and in-feed cells. Media uses a blurred backdrop and a complete fitted creative; icon stand-ins keep the identity icon, and compact controls use the returned tab.
 - Production text measurement shares the renderer's fonts and whole-line settings. Java and Objective-C ports have 612 golden cases each; retired per-form layout searches and fallbacks are removed.
 - Editor previews now require `com.riseon.ads` 5.0.1 for the shared solver and renderer. In-feed corner radius follows the 12 dp/pt recipe; `roundCornerPx` no longer changes AdMob Native cells. Existing slot sizes and positions remain in pixels.

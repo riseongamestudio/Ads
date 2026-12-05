@@ -25,8 +25,8 @@ typedef enum { NativeTextRole_Headline=0, NativeTextRole_Advertiser=1, NativeTex
     NSString *Reason;
     int Arrangement, CreativeKind, ListingStyle;
     double Radius;
-    NativeRect Frame, Safe, ReturnPill, Media, Creative, Info, Card, Listing, Icon, Headline, Advertiser, Body, Action, Badge, Choices, Control, Tab;
-    bool HasReturnPill, HasMedia, HasCard, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
+    NativeRect Frame, Safe, ReturnPill, Media, Creative, Info, Listing, Icon, Headline, Advertiser, Body, Action, Badge, Choices, Control, Tab;
+    bool HasReturnPill, HasMedia, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
     double HeadlineSize, AdvertiserSize, BodySize, ActionSize;
     int HeadlineLines, BodyLines;
 }

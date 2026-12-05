@@ -4,7 +4,7 @@ import re
 from port import ROOT, JAVA, LOCAL_TYPES
 
 IOS = ROOT/'AdMob.Native/Runtime/Platforms/iOS/Bridge/Native'
-RECTS = 'Frame Safe ReturnPill Media Creative Info Card Listing Icon Headline Advertiser Body Action Badge Choices Control Tab'.split()
+RECTS = 'Frame Safe ReturnPill Media Creative Info Listing Icon Headline Advertiser Body Action Badge Choices Control Tab'.split()
 
 def objc():
     java=(JAVA/'NativeLayout.java').read_text(encoding='utf-8')
@@ -37,7 +37,7 @@ typedef struct { double X, Y, W, H; } NativeRect;
     int Arrangement, CreativeKind, ListingStyle;
     double Radius;
     NativeRect '''+', '.join(RECTS)+''';
-    bool HasReturnPill, HasMedia, HasCard, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
+    bool HasReturnPill, HasMedia, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
     double HeadlineSize, AdvertiserSize, BodySize, ActionSize;
     int HeadlineLines, BodyLines;
 }
@@ -106,10 +106,6 @@ typedef struct { double X, Y, W, H; } NativeRect;
     body=re.sub(r'NativeLayout(Input|Result) (\w+)',r'NativeLayout\1 *\2',body)
     body=body.replace('[NativeLayoutResult *new]', '[NativeLayoutResult new]').replace('String reason', 'NSString *reason')
     body=body.replace('INativeTextMeasure measure','id<INativeTextMeasure> measure')
-    body=re.sub(r'NativeRect area\) \{\n            if \(input.Control', 'NativeRect *areaRef) {\n            NativeRect area = *areaRef;\n            if (input.Control', body)
-    body=body.replace('area = Below(area, result.Control.Bottom() + ControlInset);','area = Below(area, Bottom(result.Control) + ControlInset);')
-    body=body.replace('area = Below(area, Bottom(result.Control) + ControlInset);\n            return !Empty(area);','area = Below(area, Bottom(result.Control) + ControlInset);\n            *areaRef = area;\n            return !Empty(area);')
-    body=re.sub(r'PlaceControl\(input, recipe, result, (false|true), (area|row)\)',r'PlaceControl(input, recipe, result, \1, &\2)',body)
     # Objective-C measure messages, parsed as balanced calls.
     for method,labels in [('Height',['size','text','width','maxLines','lines']),('Width',['size','text'])]:
         while 'measure.'+method+'(' in body:
@@ -137,7 +133,6 @@ typedef struct { double X, Y, W, H; } NativeRect;
             else if (column && sizes < 2) { styles[0] = NativeListingStyle_Column; styles[1] = NativeListingStyle_Rail; styles[2] = NativeListingStyle_Row; styleCount = 3; }
 '''+body[b:]
     body=body.replace('for (__auto_type style : styles) {','for (int index = 0; index < styleCount; index++) {\n                    int style = styles[index];')
-    body=body.replace('bool[] has', 'bool has[]').replace('NativeRect[] rects','NativeRect rects[]').replace('has.length','5')
     # Generate declarations so the implementation order stays identical to the reference.
     protos='\n'.join(m.group(0).rsplit('{',1)[0].strip()+';' for m in re.finditer(r'static (?:NativeLayoutResult \*|bool |double |void |NativeRect )(?:\w+)\([^{}]*?\) \{',body))
     prefix='''#import "RANNativeLayout.h"

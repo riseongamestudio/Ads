@@ -40,8 +40,7 @@ final class AdTheme {
     private static final float ICON_EDGE_DP = 0.5f;
 
     // Behind the app open ad's card: the game dimmed, as AdMob's own.
-    private static final int DARK_APP_OPEN_BACKDROP = 0xB8000000;
-    private static final int LIGHT_APP_OPEN_BACKDROP = 0xB8FFFFFF;
+    private static final int APP_OPEN_BACKDROP = 0x80000000;
 
     private AdTheme() {}
 
@@ -124,7 +123,7 @@ final class AdTheme {
     // interstitial and the end card fill the screen with it.
     static int Panel(Context context, boolean fullScreen, int layout) {
         return fullScreen && layout == OverlayAdContentView.LAYOUT_APP_OPEN
-                ? (IsDark(context) ? DARK_APP_OPEN_BACKDROP : LIGHT_APP_OPEN_BACKDROP)
+                ? APP_OPEN_BACKDROP
                 : Surface(context);
     }
 }

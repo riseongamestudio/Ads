@@ -93,8 +93,6 @@ def render(case, output, error):
         image = Image.alpha_composite(image.convert('RGBA'), hatch).convert('RGB')
         draw = ImageDraw.Draw(image)
     rect('Info', outline='#8b5cf6', label='info', labelsize=7)
-    if result.get('HasCard'):
-        rect('Card', '#fffdf7', '#d97706', 16, 'card', 7)
     rect('Listing', outline='#22a06b')
     if result.get('HasIcon'):
         rect('Icon', '#ddd6fe', '#7c3aed', 6, 'icon')

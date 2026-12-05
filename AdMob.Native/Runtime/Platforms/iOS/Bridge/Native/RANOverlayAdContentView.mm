@@ -46,7 +46,7 @@ static UIEdgeInsets Insets(void) {
     _surface=[[RANNativeAdSurface alloc] initWithAd:nativeAd input:input];_nativeAdView=_surface.adView;
     _resolvedPanelHeight=height-_surface.top;_layoutUnrenderable=!_surface.result->Renderable;
     _surface.frame=CGRectMake(0,0,screen.width,_resolvedPanelHeight);[self addSubview:_surface];
-    if(form==NativeForm_AppOpen) self.backgroundColor=[UIColor colorWithWhite:RANThemeIsDark()?0:1 alpha:.72];
+    if(form==NativeForm_AppOpen) self.backgroundColor=[UIColor colorWithWhite:0 alpha:.5];
     [_surface.control addTarget:self action:@selector(ran_closeTapped) forControlEvents:UIControlEventTouchUpInside];
     [_surface.returnPill addTarget:self action:@selector(ran_closeTapped) forControlEvents:UIControlEventTouchUpInside];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(ran_applicationDidBecomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];

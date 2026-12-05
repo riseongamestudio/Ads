@@ -44,12 +44,12 @@ static inline uint32_t RANThemePrimary(void) {
     return RANThemeIsDark() ? 0xFF1A73E8 : 0xFF0A57D1;
 }
 
-// App-open surround follows the theme while retaining the game behind it.
+// App-open uses the same dark scrim in both themes, retaining the game behind it.
 // This overlay is separate from the card and the undimmed creative blur.
 // Other panels use the theme surface.
 static inline uint32_t RANThemePanel(BOOL fullScreen, int32_t layout) {
     return fullScreen && layout == 1
-            ? (RANThemeIsDark() ? 0xB8000000 : 0xB8FFFFFF)
+            ? 0x80000000
             : RANThemeSurface();
 }
 

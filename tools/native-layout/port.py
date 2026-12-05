@@ -25,8 +25,6 @@ def java():
     body = body.replace(' =>\n                ', ' { return ').replace('out _', 'new int[1]')
     body = body.replace('recipe.Radius);', 'recipe.Radius, false);')
     body = body.replace('boolean anchorIsRounded = false', 'boolean anchorIsRounded')
-    body = body.replace('ref NativeRect area', 'NativeRect area').replace('ref area', 'area').replace('ref row', 'row')
-    body = body.replace('area = area.Below(result.Control.Bottom + ControlInset);\n            return !area.Empty;', 'area.Set(area.Below(result.Control.Bottom + ControlInset));\n            return !area.Empty;')
     body = re.sub(r'new\[\] \{ ([^\n]+?) \}', r'new int[] { \1 }', body)
     body = body.replace('foreach (var style in styles)', 'for (var style : styles)')
     body = re.sub(r'NativeListingStyle (style)', r'int \1', body)
@@ -39,13 +37,6 @@ def java():
     body = body.replace('Math.Min(headLines, headMax)', 'Math.min(headLines[0], headMax)').replace('lines > 0 ? full / lines', 'lines[0] > 0 ? full / lines[0]').replace('Math.Min(lines,', 'Math.min(lines[0],')
     body = body.replace('style switch {\n                NativeListingStyle.Column => IconColumn,\n                NativeListingStyle.Rail => IconRail,\n                _ => Math.Max(IconRowMin, Math.Min(IconColumn, area.H))\n            }', 'style == NativeListingStyle.Column ? IconColumn : style == NativeListingStyle.Rail ? IconRail : Math.max(IconRowMin, Math.min(IconColumn, area.H))')
     body = body.replace('style switch {\n                NativeListingStyle.Column => (iconSize > 0 ? iconSize + 12 : 0) + names,\n                NativeListingStyle.Rail => Math.Max(names, iconSize),\n                _ => Math.Max(Math.Max(names, iconSize), action ? actionHeight : 0)\n            }', 'style == NativeListingStyle.Column ? (iconSize > 0 ? iconSize + 12 : 0) + names : style == NativeListingStyle.Rail ? Math.max(names, iconSize) : Math.max(Math.max(names, iconSize), action ? actionHeight : 0)')
-    start = body.index('            foreach (var (has, rect)')
-    end = body.index('\n\n            return false;', start)
-    body = body[:start]+'''            boolean[] has = {result.HasIcon, result.HasHeadline, result.HasAdvertiser, result.HasBody, result.HasAction};
-            NativeRect[] rects = {result.Icon, result.Headline, result.Advertiser, result.Body, result.Action};
-            for (int i = 0; i < has.length; i++) {
-                if (has[i] && (rects[i].Overlaps(badge) || rects[i].Overlaps(choices))) return true;
-            }'''+body[end:]
     body = re.sub(r'private static NativeLayoutResult Clone\(NativeLayoutResult shell\) => new\(\) \{.*?\n        \};', '''private static NativeLayoutResult Clone(NativeLayoutResult shell) {
             var result = new NativeLayoutResult();
             result.Renderable = true; result.Frame = shell.Frame; result.Safe = shell.Safe; result.Radius = shell.Radius;
@@ -90,7 +81,6 @@ public final class NativeLayout {
         public NativeRect Intersect(NativeRect other) { double x=Math.max(X,other.X),y=Math.max(Y,other.Y); return new NativeRect(x,y,Math.min(Right(),other.Right())-x,Math.min(Bottom(),other.Bottom())-y); }
         public boolean Overlaps(NativeRect other) { return !Empty() && !other.Empty() && X<other.Right() && other.X<Right() && Y<other.Bottom() && other.Y<Bottom(); }
         public NativeRect Fit(double aspect) { double w=Math.min(W,H*aspect),h=w/aspect; return new NativeRect(X+(W-w)/2,Y+(H-h)/2,w,h); }
-        private void Set(NativeRect other) { X=other.X; Y=other.Y; W=other.W; H=other.H; }
     }
     public static final class NativeLayoutInput {
         public int Form, Control;
@@ -104,9 +94,9 @@ public final class NativeLayout {
         public int Arrangement, CreativeKind, ListingStyle;
         public double Radius;
 '''
-    for name in 'Frame Safe ReturnPill Media Creative Info Card Listing Icon Headline Advertiser Body Action Badge Choices Control Tab'.split():
+    for name in 'Frame Safe ReturnPill Media Creative Info Listing Icon Headline Advertiser Body Action Badge Choices Control Tab'.split():
         prefix+='        public NativeRect '+name+' = new NativeRect();\n'
-    prefix+='''        public boolean HasReturnPill, HasMedia, HasCard, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
+    prefix+='''        public boolean HasReturnPill, HasMedia, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
         public double HeadlineSize, AdvertiserSize, BodySize, ActionSize;
         public int HeadlineLines, BodyLines;
     }

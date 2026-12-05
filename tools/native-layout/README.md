@@ -23,3 +23,27 @@ UIFont and line-height attributes with UILabel; Editor's `EditorNativeTextMeasur
 its font, style and TextGenerator settings with the preview text.
 
 `wireframe.py` draws recorded JSON rectangles; it does not test the production renderers.
+
+Generate the production capture requests with:
+
+```text
+python tools/native-layout/capture_matrix.py <outside-repo>/matrix.json
+python tools/native-layout/check_captures.py <outside-repo>/captures --output <outside-repo>/invariants.json
+```
+
+The checker needs Pillow and NumPy. There are 256 requests per platform: the
+216 form/size/orientation/asset/control/theme combinations plus 40 explicit
+static-still fixtures for collapsible Background/veil coverage. A served video
+remains video in the ordinary matrix; static-still fixtures are labeled separately.
+Golden agreement and renderability rejections are distinct from capture passes.
+
+Each PNG has a JSON sidecar containing the complete engine `input` and `result`,
+pixel `scale`, full window `screen`, real `safeInsets`, surface `origin` and `top`,
+actual `views` in engine coordinates, measured drawn `texts`, and `surfaceColor`.
+Text evidence includes line advances excluding undrawn trailing whitespace,
+the whole-line count, overflow status, and final-line/SDK ellipsis evidence.
+The checker validates marks, 8-point non-tab clearance, text, one-line return
+chrome, app-open contrast, one-pixel geometry agreement and fullscreen bounds.
+Missing evidence fails. Rejections appear separately and never count as passes.
+Raw iOS framebuffers must be rotated into the UIKit window orientation before
+checking; the engine rectangles and pixel scale are unchanged.
