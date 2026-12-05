@@ -5,48 +5,56 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace RiseOn.Ads.Platforms.Editor {
-    /// <summary>A placeholder's creative: a diagonal gradient between two colors, under soft light discs, as a promo card is drawn.</summary>
+    /// <summary>A sample creative and its small, blurred backdrop.</summary>
     internal sealed class EditorMediaGraphic : MaskableGraphic {
-        private static readonly Color glow = new(1, 1, 1, .09f);
-
-        // Each disc as its center's share of the box and its radius's share of the box's shorter side.
+        // Keep the sample discs recognizable through the native blur.
+        private static readonly Color glow = new(1, 1, 1, .24f);
         private static readonly Vector3[] glows = { new(.86f, .82f, .42f), new(.1f, .12f, .3f), new(.7f, .05f, .16f) };
 
-        // The copy's longer side in pixels before its blur, the samples a pixel takes along each side, and the blur's passes and radius: the device's.
+        // Android/iOS: 48 sample pixels, radius two, three box passes; no dimming.
         private const int CopyLongSide = 48;
-        private const int Samples      = 4;
-        private const int BlurPasses   = 3;
-        private const int BlurRadius   = 2;
-        // The share of a line of text its glyphs cover: what is left of a word once a blur has melted it.
+        private const int Samples = 4;
+        private const int BlurPasses = 3;
+        private const int BlurRadius = 2;
         private const float Ink = .35f;
 
         public Color From = new(.2f, .22f, .3f, 1);
-        public Color To   = new(.35f, .38f, .5f, 1);
-
-        // The device's blurred copy of the creative that a picture stands on where it meets a rounded edge: the creative as drawn - its blues, its
-        // discs, its words - shrunk to a few dozen pixels and box-blurred, as the device blurs its copy.
+        public Color To = new(.35f, .38f, .5f, 1);
         public bool BlurredCopy;
-
-        // The creative a copy is of, which it is centered on as the device's.
         public RectTransform Creative;
 
         private Rect creativeSeen;
+        private RectTransform sourceSeen;
+        private EditorMediaGraphic source;
         private Texture2D copy;
+        private Color[] pixels, scratch, ground, ink;
         private readonly Vector3[] corners = new Vector3[4];
+        private readonly Vector3[] discs = new Vector3[glows.Length];
+        private float playbackTime, copiedTime = -1;
 
         public override Texture mainTexture => BlurredCopy && copy ? copy : s_WhiteTexture;
 
-        // The creative moves with the layout, the copy's own rect not always.
+        // The player supplies elapsed video time, including pauses.
+        internal void SetPlaybackTime(float time) {
+            if (playbackTime.Equals(time)) return;
+            playbackTime = time;
+            SetVerticesDirty();
+        }
+
         private void LateUpdate() {
-            if (BlurredCopy && Creative && CreativeRect() != creativeSeen) SetVerticesDirty();
+            if (!BlurredCopy) return;
+            if (Creative && (Creative != sourceSeen || CreativeRect() != creativeSeen)) {
+                SetVerticesDirty();
+                return;
+            }
+            if (copy && source && !copiedTime.Equals(source.playbackTime)) RefreshCopy();
         }
 
         protected override void OnDestroy() {
-            base.OnDestroy();
             if (copy) DestroyImmediate(copy);
+            base.OnDestroy();
         }
 
-        // The creative in this graphic's own space.
         private Rect CreativeRect() {
             Creative.GetWorldCorners(corners);
             Vector2 min = rectTransform.InverseTransformPoint(corners[0]);
@@ -57,132 +65,165 @@ namespace RiseOn.Ads.Platforms.Editor {
         protected override void OnPopulateMesh(VertexHelper mesh) {
             mesh.Clear();
             var rect = GetPixelAdjustedRect();
-            var side = Mathf.Min(rect.width, rect.height);
-            Vector2 At(float x, float y) => new(Mathf.Lerp(rect.xMin, rect.xMax, x), Mathf.Lerp(rect.yMin, rect.yMax, y));
-
             if (BlurredCopy) {
                 creativeSeen = Creative ? CreativeRect() : default;
-                var seen  = creativeSeen.width > 0 && creativeSeen.height > 0;
-                var field = seen ? EditorShapes.CopyAround(creativeSeen, rect) : rect;
-                Copy(this, seen ? creativeSeen.size : rect.size);
-                var start = mesh.currentVertCount;
-                foreach (var (x, y) in new[] { (rect.xMin, rect.yMin), (rect.xMin, rect.yMax), (rect.xMax, rect.yMax), (rect.xMax, rect.yMin) }) {
-                    mesh.AddVert(new Vector3(x, y), color, Uv(field, x, y));
+                if (Creative != sourceSeen) {
+                    sourceSeen = Creative;
+                    source = Creative ? Creative.GetComponentInChildren<EditorMediaGraphic>() : null;
                 }
-
-                mesh.AddTriangle(start, start + 1, start + 2);
-                mesh.AddTriangle(start + 2, start + 3, start);
+                var seen = creativeSeen.width > 0 && creativeSeen.height > 0;
+                var field = seen ? EditorShapes.CopyAround(creativeSeen, rect) : rect;
+                PrepareCopy(this, seen ? creativeSeen.size : rect.size);
+                RefreshCopy();
+                mesh.AddVert(new Vector3(rect.xMin, rect.yMin), color, Uv(field, rect.xMin, rect.yMin));
+                mesh.AddVert(new Vector3(rect.xMin, rect.yMax), color, Uv(field, rect.xMin, rect.yMax));
+                mesh.AddVert(new Vector3(rect.xMax, rect.yMax), color, Uv(field, rect.xMax, rect.yMax));
+                mesh.AddVert(new Vector3(rect.xMax, rect.yMin), color, Uv(field, rect.xMax, rect.yMin));
+                mesh.AddTriangle(0, 1, 2);
+                mesh.AddTriangle(2, 3, 0);
                 return;
             }
 
             EditorShapes.Diagonal(mesh, rect, From, To);
-            foreach (var disc in glows) EditorShapes.Circle(mesh, At(disc.x, disc.y), side * disc.z, glow, 48);
+            PositionDiscs(playbackTime);
+            var side = Mathf.Min(rect.width, rect.height);
+            foreach (var disc in discs) {
+                var center = new Vector2(Mathf.Lerp(rect.xMin, rect.xMax, disc.x), Mathf.Lerp(rect.yMin, rect.yMax, disc.y));
+                EditorShapes.Circle(mesh, center, side * disc.z, glow, 48);
+            }
 
-            // The copy laid over its field, the band cutting it.
             static Vector2 Uv(Rect field, float x, float y) => new((x - field.xMin) / field.width, (y - field.yMin) / field.height);
 
-            // The creative of the given size drawn small - the gradient, the discs, each line of its text as the light its glyphs shed - then blurred.
-            static void Copy(EditorMediaGraphic context, Vector2 size) {
-                var scale  = CopyLongSide / Mathf.Max(size.x, size.y);
-                var width  = Mathf.Max(1, Mathf.RoundToInt(size.x * scale));
+            // Only layout changes rebuild the static gradient and text coverage.
+            static void PrepareCopy(EditorMediaGraphic context, Vector2 size) {
+                var scale = CopyLongSide / Mathf.Max(1, Mathf.Max(size.x, size.y));
+                var width = Mathf.Max(1, Mathf.RoundToInt(size.x * scale));
                 var height = Mathf.Max(1, Mathf.RoundToInt(size.y * scale));
-                var lines  = Lines(context);
-                var pixels = new Color[width * height];
-                for (var y = 0; y < height; ++y) {
-                    for (var x = 0; x < width; ++x) {
-                        var sum = Color.clear;
-                        for (var sy = 0; sy < Samples; ++sy) {
-                            for (var sx = 0; sx < Samples; ++sx) {
-                                sum += Drawn(context, new Vector2((x + (sx + .5f) / Samples) / width, (y + (sy + .5f) / Samples) / height), size, lines);
-                            }
-                        }
-
-                        pixels[y * width + x] = sum / (Samples * Samples);
-                    }
-                }
-
-                var scratch = new Color[pixels.Length];
-                for (var pass = 0; pass < BlurPasses; ++pass) {
-                    BoxBlur(pixels, scratch, width, height, 1, width);
-                    BoxBlur(scratch, pixels, height, width, width, 1);
-                }
-
                 if (!context.copy || context.copy.width != width || context.copy.height != height) {
                     if (context.copy) DestroyImmediate(context.copy);
-                    context.copy = new Texture2D(width, height, TextureFormat.RGBA32, false, QualitySettings.activeColorSpace is ColorSpace.Linear) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+                    context.copy = new Texture2D(width, height, TextureFormat.RGBA32, false, QualitySettings.activeColorSpace is ColorSpace.Linear) {
+                        wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave
+                    };
+                    context.pixels = new Color[width * height];
+                    context.scratch = new Color[context.pixels.Length];
+                    context.ground = new Color[context.pixels.Length];
+                    context.ink = new Color[context.pixels.Length];
                 }
-
-                context.copy.SetPixels(pixels);
-                context.copy.Apply();
-                // Geometry can replace the texture without a material rebuild.
-                context.canvasRenderer.SetTexture(context.copy);
-
-                // The creative's color at a point given as its share of the creative.
-                static Color Drawn(EditorMediaGraphic context, Vector2 at, Vector2 size, List<(Rect Box, Color Color)> lines) {
-                    var linear = QualitySettings.activeColorSpace is ColorSpace.Linear;
-                    var color = Color.Lerp(linear ? context.From.linear : context.From, linear ? context.To.linear : context.To, (at.x + at.y) / 2);
-                    var side  = Mathf.Min(size.x, size.y);
-                    foreach (var disc in glows) {
-                        if (((at - new Vector2(disc.x, disc.y)) * size).magnitude <= side * disc.z) color = Over(color, glow);
-                    }
-
-                    foreach (var (box, ink) in lines) {
-                        if (box.Contains(at)) color = Over(color, ink);
-                    }
-
-                    return color;
-
-                    static Color Over(Color under, Color over) {
-                        var mixed = Color.Lerp(under, QualitySettings.activeColorSpace is ColorSpace.Linear ? over.linear : over, over.a);
-                        mixed.a = 1;
-                        return mixed;
-                    }
-                }
-
-                // Each line of text on the creative: the box its glyphs take, as a share of the creative, and their color at the share of it they cover.
-                static List<(Rect Box, Color Color)> Lines(EditorMediaGraphic context) {
-                    var lines = new List<(Rect, Color)>();
-                    if (!context.Creative) return lines;
-
-                    var creative = context.Creative.rect;
-                    foreach (var text in context.Creative.GetComponentsInChildren<Text>()) {
-                        if (!text.enabled || string.IsNullOrEmpty(text.text)) continue;
-
-                        var box    = text.rectTransform.rect;
-                        var width  = Mathf.Min(box.width, text.preferredWidth);
-                        var height = Mathf.Min(box.height, text.preferredHeight);
-                        var anchor = (int) text.alignment;
-                        var x      = Mathf.Lerp(box.xMin, box.xMax - width, anchor % 3 / 2f);
-                        var y      = Mathf.Lerp(box.yMax - height, box.yMin, anchor / 3 / 2f);
-                        var min = Share(context, text, creative, x, y);
-                        var max = Share(context, text, creative, x + width, y + height);
-                        lines.Add((Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y)),
-                                   new Color(text.color.r, text.color.g, text.color.b, text.color.a * Ink)));
-                    }
-
-                    return lines;
-
-                    static Vector2 Share(EditorMediaGraphic context, Text text, Rect creative, float px, float py) {
-                        Vector2 local = context.Creative.InverseTransformPoint(text.rectTransform.TransformPoint(new Vector3(px, py)));
-                        return new Vector2((local.x - creative.xMin) / creative.width, (local.y - creative.yMin) / creative.height);
-                    }
-                }
-
-                // One pass along each line: the mean of the pixels within the radius, the edge pixel standing in past the ends.
-                static void BoxBlur(Color[] from, Color[] to, int length, int lines, int step, int lineStep) {
-                    for (var line = 0; line < lines; ++line) {
-                        var start = line * lineStep;
-                        for (var i = 0; i < length; ++i) {
-                            var sum = Color.clear;
-                            for (var k = -BlurRadius; k <= BlurRadius; ++k) sum += from[start + Mathf.Clamp(i + k, 0, length - 1) * step];
-                            to[start + i * step] = sum / (2 * BlurRadius + 1);
+                var linear = QualitySettings.activeColorSpace is ColorSpace.Linear;
+                var from = linear ? context.From.linear : context.From;
+                var to = linear ? context.To.linear : context.To;
+                Array.Clear(context.ink, 0, context.ink.Length);
+                for (var y = 0; y < height; ++y) for (var x = 0; x < width; ++x)
+                    context.ground[y * width + x] = Color.Lerp(from, to, ((x + .5f) / width + (y + .5f) / height) / 2);
+                if (!context.Creative) return;
+                var creative = context.Creative.rect;
+                foreach (var text in context.Creative.GetComponentsInChildren<Text>()) {
+                    if (!text.enabled || string.IsNullOrEmpty(text.text)) continue;
+                    var box = text.rectTransform.rect;
+                    var w = Mathf.Min(box.width, text.preferredWidth);
+                    var h = Mathf.Min(box.height, text.preferredHeight);
+                    var anchor = (int)text.alignment;
+                    var x = Mathf.Lerp(box.xMin, box.xMax - w, anchor % 3 / 2f);
+                    var y = Mathf.Lerp(box.yMax - h, box.yMin, anchor / 3 / 2f);
+                    var min = Share(context.Creative, text, creative, x, y);
+                    var max = Share(context.Creative, text, creative, x + w, y + h);
+                    var line = Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
+                    var tint = linear ? text.color.linear : text.color;
+                    for (var py = 0; py < height; ++py) for (var px = 0; px < width; ++px) {
+                        var coverage = Mathf.Max(0, Mathf.Min((px + 1f) / width, line.xMax) - Mathf.Max(px / (float)width, line.xMin)) * width
+                                     * Mathf.Max(0, Mathf.Min((py + 1f) / height, line.yMax) - Mathf.Max(py / (float)height, line.yMin)) * height;
+                        var alpha = text.color.a * Ink * coverage;
+                        var at = py * width + px;
+                        var mixed = context.ink[at] * (context.ink[at].a * (1 - alpha)) + tint * alpha;
+                        mixed.a = context.ink[at].a + alpha * (1 - context.ink[at].a);
+                        // Store straight color on partially covered pixels.
+                        if (mixed.a > 0) {
+                            mixed.r /= mixed.a; mixed.g /= mixed.a; mixed.b /= mixed.a;
                         }
+                        context.ink[at] = mixed;
+                    }
+                }
+
+                static Vector2 Share(RectTransform root, Text text, Rect creative, float x, float y) {
+                    Vector2 local = root.InverseTransformPoint(text.rectTransform.TransformPoint(new Vector3(x, y)));
+                    return new Vector2((local.x - creative.xMin) / creative.width, (local.y - creative.yMin) / creative.height);
+                }
+            }
+        }
+
+        private void PositionDiscs(float time) {
+            for (var i = 0; i < glows.Length; ++i) {
+                var disc = glows[i];
+                disc.x += .1f * (Mathf.Sin(time * .5f + i * 2) - Mathf.Sin(i * 2));
+                disc.y += .08f * (Mathf.Sin(time * .4f + i) - Mathf.Sin(i));
+                discs[i] = disc;
+            }
+        }
+
+        // Reuse the sample, scratch and texture on every video frame.
+        private void RefreshCopy() {
+            copiedTime = source ? source.playbackTime : 0;
+            PositionDiscs(copiedTime);
+            var width = copy.width;
+            var height = copy.height;
+            var side = Mathf.Min(width, height);
+            for (var y = 0; y < height; ++y) for (var x = 0; x < width; ++x) {
+                var at = y * width + x;
+                var value = ground[at];
+                foreach (var disc in discs) {
+                    var dx = x + .5f - disc.x * width;
+                    var dy = y + .5f - disc.y * height;
+                    var radius = side * disc.z;
+                    var distance = dx * dx + dy * dy;
+                    if (distance >= (radius + .71f) * (radius + .71f)) continue;
+                    var coverage = 1f;
+                    if (distance > Mathf.Max(0, radius - .71f) * Mathf.Max(0, radius - .71f)) {
+                        var hits = 0;
+                        for (var sy = 0; sy < Samples; ++sy) for (var sx = 0; sx < Samples; ++sx) {
+                            var px = dx + (sx + .5f) / Samples - .5f;
+                            var py = dy + (sy + .5f) / Samples - .5f;
+                            if (px * px + py * py <= radius * radius) ++hits;
+                        }
+                        coverage = hits / (float)(Samples * Samples);
+                    }
+                    value = Color.Lerp(value, Color.white, glow.a * coverage);
+                }
+                value = Color.Lerp(value, ink[at], ink[at].a);
+                value.a = 1;
+                pixels[at] = value;
+            }
+            for (var pass = 0; pass < BlurPasses; ++pass) {
+                BoxBlur(pixels, scratch, width, height, 1, width);
+                BoxBlur(scratch, pixels, height, width, width, 1);
+            }
+            copy.SetPixels(pixels);
+            copy.Apply(false, false);
+            canvasRenderer.SetTexture(copy);
+
+            static void BoxBlur(Color[] from, Color[] to, int length, int lines, int step, int lineStep) {
+                // Sliding sums keep the same clamped kernel; samples are opaque.
+                for (var line = 0; line < lines; ++line) {
+                    var start = line * lineStep;
+                    var first = from[start];
+                    var red = first.r * (BlurRadius + 1);
+                    var green = first.g * (BlurRadius + 1);
+                    var blue = first.b * (BlurRadius + 1);
+                    for (var k = 1; k <= BlurRadius; ++k) {
+                        var sample = from[start + Mathf.Min(k, length - 1) * step];
+                        red += sample.r; green += sample.g; blue += sample.b;
+                    }
+                    const float weight = 1f / (2 * BlurRadius + 1);
+                    for (var i = 0; i < length; ++i) {
+                        to[start + i * step] = new Color(red * weight, green * weight, blue * weight, 1);
+                        var leaving = from[start + Mathf.Max(i - BlurRadius, 0) * step];
+                        var entering = from[start + Mathf.Min(i + BlurRadius + 1, length - 1) * step];
+                        red += entering.r - leaving.r;
+                        green += entering.g - leaving.g;
+                        blue += entering.b - leaving.b;
                     }
                 }
             }
-
         }
-
     }
 
     /// <summary>

@@ -64,11 +64,20 @@ final class OverlayAdContentView extends FrameLayout {
     static int ResolveInitialPanelHeight(Context context, boolean fullScreen, float heightRatio) {
         return fullScreen ? NativeLayoutRules.HostBounds(context).height() : ResolveHalfScreenPanelHeight(context,heightRatio);
     }
+    // A ratio under the floors still shows the panel, at the floors, with one warning per ratio: the safe part keeps one mark,
+    // and the whole view keeps the size AdMob serves native ads at.
     static int ResolveHalfScreenPanelHeight(Context context, float heightRatio) {
-        float ratio=Float.isFinite(heightRatio) ? Math.max(0,Math.min(1,heightRatio)) : .5f;
-        int screen=NativeLayoutRules.HostBounds(context).height();
-        return Math.min(screen,Math.round(screen*ratio)+WindowSafeInsets(NativeLayoutRules.HostInsets(context)).bottom);
+        float ratio=Float.isFinite(heightRatio) ? Math.max(0,Math.min(1,heightRatio)) : .5f, density=context.getResources().getDisplayMetrics().density;
+        int screen=NativeLayoutRules.HostBounds(context).height(),inset=WindowSafeInsets(NativeLayoutRules.HostInsets(context)).bottom;
+        int asked=Math.round(screen*ratio)+inset;
+        int shown=Math.max(Math.max(asked,(int)Math.ceil(NativeLayout.PanelFloor*density)+inset),(int)Math.ceil(NativeLayout.AdMin*density));
+        if(shown>asked && warnedRatio!=ratio) {
+            warnedRatio=ratio;
+            Log.w(TAG,"Collapsible height ratio "+ratio+" gives "+asked+" px, under the floors ("+(int)NativeLayout.PanelFloor+" dp safe, "+(int)NativeLayout.AdMin+" dp whole); showing "+shown+" px");
+        }
+        return Math.min(screen,shown);
     }
+    private static volatile float warnedRatio=Float.NaN;
     private static Rect WindowSafeInsets(android.view.WindowInsets insets) {
         if(insets==null) return new Rect();
         if(android.os.Build.VERSION.SDK_INT<30) return new Rect(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());

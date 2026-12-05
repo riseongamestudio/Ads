@@ -5,7 +5,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / 'AdMob.Native/Runtime/Platforms/Android/Bridge/RiseOnAdsAdMobNative.androidlib/src/main/java/com/riseon/ads/admobnative'
 SOURCE = ROOT / 'Core/Runtime/NativeLayout/NativeLayout.cs'
-LOCAL_TYPES = {'recipe': 'Recipe', 'frame': 'NativeRect', 'shell': 'NativeLayoutResult', 'best': 'NativeLayoutResult', 'plain': 'NativeLayoutResult', 'safe': 'NativeRect', 'result': 'NativeLayoutResult', 'area': 'NativeRect', 'row': 'NativeRect', 'content': 'NativeRect', 'mark': 'NativeRect', 'styles': 'int[]', 'style': 'int', 'badge': 'NativeRect', 'choices': 'NativeRect'}
+LOCAL_TYPES = {'recipe': 'Recipe', 'frame': 'NativeRect', 'shell': 'NativeLayoutResult', 'best': 'NativeLayoutResult', 'plain': 'NativeLayoutResult', 'arranged': 'NativeLayoutResult', 'safe': 'NativeRect', 'result': 'NativeLayoutResult', 'area': 'NativeRect', 'row': 'NativeRect', 'content': 'NativeRect', 'mark': 'NativeRect', 'styles': 'int[]', 'style': 'int', 'badge': 'NativeRect', 'choices': 'NativeRect'}
 
 def java():
     src = SOURCE.read_text(encoding='utf-8-sig')
@@ -23,8 +23,8 @@ def java():
     # Local functions are lifted without changing their names or bodies.
     body = body.replace('            static NativeRect InfoArea', '        }\n\n        private static NativeRect InfoArea').replace('            static double Names', '        }\n\n        private static double Names')
     body = body.replace(' =>\n                ', ' { return ').replace('out _', 'new int[1]')
-    body = body.replace('recipe.Radius);', 'recipe.Radius, false);')
-    body = body.replace('boolean anchorIsRounded = false', 'boolean anchorIsRounded')
+    body = body.replace('recipe.Radius);', 'recipe.Radius, false, MarkHeight);')
+    body = body.replace('boolean anchorIsRounded = false, double height = MarkHeight', 'boolean anchorIsRounded, double height')
     body = re.sub(r'new\[\] \{ ([^\n]+?) \}', r'new int[] { \1 }', body)
     body = body.replace('foreach (var style in styles)', 'for (var style : styles)')
     body = re.sub(r'NativeListingStyle (style)', r'int \1', body)
@@ -32,6 +32,7 @@ def java():
         body = body.replace('out int '+name, name)
         # Insert an out holder inside each function where it is used.
     body = body.replace('double head = measure.Height', 'int[] headLines = new int[1];\n            double head = measure.Height')
+    body = body.replace('measure.Height(NativeTextRole.Headline, headSize, kept, textW, 0, out int keptLines);\n            if (!squeeze && keptLines > headMax)', 'int[] keptLines = new int[1];\n            measure.Height(NativeTextRole.Headline, headSize, kept, textW, 0, keptLines);\n            if (!squeeze && keptLines[0] > headMax)')
     body = body.replace('double full = measure.Height', 'int[] lines = new int[1];\n                double full = measure.Height')
     body = re.sub(r'\bheadLines\b(?! =|\)|\])', 'headLines[0]', body) if False else body
     body = body.replace('Math.Min(headLines, headMax)', 'Math.min(headLines[0], headMax)').replace('lines > 0 ? full / lines', 'lines[0] > 0 ? full / lines[0]').replace('Math.Min(lines,', 'Math.min(lines[0],')
@@ -46,6 +47,7 @@ def java():
     body = body.replace('new(left ?', 'new NativeRect(left ?')
     body = body.replace('Double.MaxValue', 'Double.MAX_VALUE').replace('double.MaxValue', 'Double.MAX_VALUE').replace('double.IsInfinity', 'Double.isInfinite')
     body = body.replace('.Length', '.length()')
+    body = body.replace('.Substring(0, (int)HeadlineKept)', '.substring(0, (int)HeadlineKept)')
     body = re.sub(r'textSizes\[([^,]+), ([^\]]+)\]', r'textSizes[\1][\2]', body)
     for a,b in [('Math.Max','Math.max'),('Math.Min','Math.min'),('Math.Floor','Math.floor'),('Math.Abs','Math.abs'),('Math.Ceiling','Math.ceil')]: body=body.replace(a,b)
     # Properties in the reference are read-only methods in Java.
@@ -93,9 +95,9 @@ public final class NativeLayout {
         public int Arrangement, CreativeKind, ListingStyle;
         public double Radius;
 '''
-    for name in 'Frame Safe ReturnPill Media Creative Info Listing Icon Headline Advertiser Body Action Badge Choices Control Tab'.split():
+    for name in 'Frame Safe ReturnPill Media Creative Info Listing Icon Headline Advertiser Body Action Badge Choices Control'.split():
         prefix+='        public NativeRect '+name+' = new NativeRect();\n'
-    prefix+='''        public boolean HasReturnPill, HasMedia, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, HasTab, Veil;
+    prefix+='''        public boolean HasReturnPill, HasMedia, HasIcon, HasHeadline, HasAdvertiser, HasBody, HasAction, HasControl, Veil, HeadlineScroll, ActionScroll;
         public double HeadlineSize, AdvertiserSize, BodySize, ActionSize;
         public int HeadlineLines, BodyLines;
     }

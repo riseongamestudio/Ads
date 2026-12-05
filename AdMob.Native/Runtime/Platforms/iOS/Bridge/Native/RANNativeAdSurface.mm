@@ -63,9 +63,11 @@ static UIImage *Picture(GADNativeAd *ad) {
 }
 static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.width/image.size.height : 0; }
 
+static const NSInteger kRANTickerTag=0x7469636b;
+static const CGFloat kRANTickerSpeed=30;
 @implementation RANNativeAdSurface {
     GADNativeAd *_ad;
-    UIView *_frame,*_veil,*_tab;
+    UIView *_frame,*_veil;
     UIImageView *_picture,*_icon;
     GADMediaView *_video;
     RANCreativeBackdrop *_blur;
@@ -101,7 +103,6 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     _badge=[self label:@"Ad"];_badge.font=[UIFont systemFontOfSize:11];_badge.textAlignment=NSTextAlignmentCenter;
     _badge.backgroundColor=Color(kRANThemeAttribution);_badge.textColor=UIColor.whiteColor;RANShapeBadge(_badge);
     _choices=[RANAdChoicesReserve new];((RANAdChoicesReserve *)_choices).hugsCorner=YES;[_frame addSubview:_choices];_adView.adChoicesView=_choices;
-    _tab=[UIView new];_tab.layer.cornerRadius=6;[_adView addSubview:_tab];
     _control=[UIButton buttonWithType:UIButtonTypeCustom];_control.titleLabel.font=[UIFont systemFontOfSize:kRANTimerDigit];
     _control.backgroundColor=Color(kRANControlDisc);[_control setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];[_adView addSubview:_control];
     _glyph=[CAShapeLayer layer];[_control.layer addSublayer:_glyph];
@@ -133,16 +134,40 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     view.hidden=!visible;view.frame=ViewRect(rect,origin.X,origin.Y);
 }
 - (void)label:(UILabel *)view role:(int)role rect:(NativeRect)rect visible:(BOOL)visible size:(double)size lines:(int)lines text:(NSString *)text {
-    view.attributedText=[RANNativeTextMeasure Text:[RANNativeTextMeasure Ellipsis:text role:role size:size width:rect.W lines:lines] role:role size:size];view.numberOfLines=MAX(1,lines);
-    view.textColor=_result->Veil ? UIColor.whiteColor : Color(role==NativeTextRole_Headline ? RANThemeInk() : RANThemeGrey());
-    view.textAlignment=_result->ListingStyle==NativeListingStyle_Column ? NSTextAlignmentCenter : NSTextAlignmentLeft;
+    [self label:view role:role rect:rect visible:visible size:size lines:lines text:text scroll:NO];
+}
+- (void)label:(UILabel *)view role:(int)role rect:(NativeRect)rect visible:(BOOL)visible size:(double)size lines:(int)lines text:(NSString *)text scroll:(BOOL)scroll {
+    view.attributedText=[RANNativeTextMeasure Text:(scroll ? text : [RANNativeTextMeasure Ellipsis:text role:role size:size width:rect.W lines:lines]) role:role size:size];view.numberOfLines=MAX(1,lines);
+    UIColor *ink=_result->Veil ? UIColor.whiteColor : Color(role==NativeTextRole_Headline ? RANThemeInk() : RANThemeGrey());
+    view.textAlignment=_result->ListingStyle==NativeListingStyle_Column && !scroll ? NSTextAlignmentCenter : NSTextAlignmentLeft;
     [self place:view rect:rect visible:visible origin:_result->Frame];
+    [self ticker:view scroll:scroll ink:ink pad:0];
+}
+// A line narrower than its words keeps them whole in the label, which the asset view reads, and shows them running left in a loop:
+// two copies a gap apart inside a clip, as Android's marquee runs them. The label's own drawing stays clear meanwhile.
+- (void)ticker:(UILabel *)view scroll:(BOOL)scroll ink:(UIColor *)ink pad:(CGFloat)pad {
+    [[view viewWithTag:kRANTickerTag] removeFromSuperview];
+    view.textColor=scroll ? UIColor.clearColor : ink;
+    if(!scroll) return;
+    CGSize box=view.bounds.size;CGFloat width=ceil([view.attributedText size].width),gap=32;
+    UIView *clip=[[UIView alloc] initWithFrame:CGRectMake(pad,0,MAX(0,box.width-2*pad),box.height)];
+    clip.tag=kRANTickerTag;clip.clipsToBounds=YES;clip.userInteractionEnabled=NO;[view addSubview:clip];
+    UIView *strip=[[UIView alloc] initWithFrame:CGRectMake(0,0,2*width+gap,box.height)];[clip addSubview:strip];
+    for(int k=0;k<2;k++) {
+        UILabel *copy=[[UILabel alloc] initWithFrame:CGRectMake(k*(width+gap),0,width,box.height)];
+        NSMutableAttributedString *text=[view.attributedText mutableCopy];
+        [text addAttribute:NSForegroundColorAttributeName value:ink range:NSMakeRange(0,text.length)];
+        copy.attributedText=text;copy.numberOfLines=1;[strip addSubview:copy];
+    }
+    CABasicAnimation *run=[CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
+    run.fromValue=@0;run.toValue=@(-(width+gap));run.duration=(width+gap)/kRANTickerSpeed;run.repeatCount=HUGE_VALF;
+    [strip.layer addAnimation:run forKey:@"ticker"];
 }
 - (void)applyLayout {
     _result=[RANNativeLayout Layout:_input measure:[RANNativeTextMeasure new]];
-    NativeLayoutResult *r=_result;_top=r->HasTab ? MIN(r->Frame.Y,r->Tab.Y) : 0;
-    self.hidden=!r->Renderable;_adView.frame=CGRectMake(0,0,_input->Width,_input->Height-_top);
-    _frame.frame=ViewRect(r->Frame,0,_top);_frame.layer.cornerRadius=r->Radius;_frame.backgroundColor=Color(RANThemeSurface());
+    NativeLayoutResult *r=_result;
+    self.hidden=!r->Renderable;_adView.frame=CGRectMake(0,0,_input->Width,_input->Height);
+    _frame.frame=ViewRect(r->Frame,0,0);_frame.layer.cornerRadius=r->Radius;_frame.backgroundColor=Color(RANThemeSurface());
     UIImage *image=r->CreativeKind==NativeCreative_Icon ? _ad.icon.image : Picture(_ad);
     if(_blur==nil || image!=_blurImage) { [_blur removeFromSuperlayer];_blurImage=image;_blur=[[RANCreativeBackdrop alloc] initWithPicture:image];[_frame.layer insertSublayer:_blur atIndex:0]; }
     _blur.hidden=!r->HasMedia;[_blur ran_placeInBand:ViewRect(r->Media,r->Frame.X,r->Frame.Y) creative:CGRectZero];
@@ -153,27 +178,33 @@ static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.w
     if(video) { _video.mediaContent=_ad.mediaContent;_adView.mediaView=_video; } else _adView.mediaView=nil;
     [self place:_veil rect:r->Frame visible:r->Veil origin:r->Frame];
     [self place:_icon rect:r->Icon visible:r->HasIcon origin:r->Frame];_icon.layer.cornerRadius=r->Icon.W*.22;_icon.clipsToBounds=YES;
-    [self label:_headline role:NativeTextRole_Headline rect:r->Headline visible:r->HasHeadline size:r->HeadlineSize lines:r->HeadlineLines text:_input->Headline];
+    [self label:_headline role:NativeTextRole_Headline rect:r->Headline visible:r->HasHeadline size:r->HeadlineSize lines:r->HeadlineLines text:_input->Headline scroll:r->HeadlineScroll];
     [self label:_advertiser role:NativeTextRole_Advertiser rect:r->Advertiser visible:r->HasAdvertiser size:r->AdvertiserSize lines:1 text:_input->Advertiser];
     [self label:_body role:NativeTextRole_Body rect:r->Body visible:r->HasBody size:r->BodySize lines:r->BodyLines text:_input->Body];
     [self place:_action rect:r->Action visible:r->HasAction origin:r->Frame];_action.layer.cornerRadius=r->Action.H/2;
     _action.font=[RANNativeTextMeasure Font:NativeTextRole_Action size:r->ActionSize];_action.numberOfLines=1;
-    _action.text=[RANNativeTextMeasure Ellipsis:_input->Action role:NativeTextRole_Action size:r->ActionSize width:r->Action.W lines:1];
+    _action.text=r->ActionScroll ? _input->Action : [RANNativeTextMeasure Ellipsis:_input->Action role:NativeTextRole_Action size:r->ActionSize width:r->Action.W lines:1];
+    // A CTA narrower than its words runs them inside its rounded ends.
+    [self ticker:_action scroll:r->ActionScroll ink:UIColor.whiteColor pad:[RANNativeLayout ActionPaddingMin]];
     [self place:_badge rect:r->Badge visible:YES origin:r->Frame];[self place:_choices rect:r->Choices visible:YES origin:r->Frame];
-    NativeRect origin={0,_top,0,0};
-    [self place:_tab rect:r->Tab visible:r->HasTab origin:origin];_tab.backgroundColor=Color(RANThemeSurface());
+    // Marks and the control may be shrunk on a short panel; their drawing keeps its proportions.
+    _badge.font=[UIFont systemFontOfSize:11*r->Badge.H/[RANNativeLayout MarkHeight]];
+    CGFloat unit=r->Control.W/[RANNativeLayout Disc];
+    if(r->HasControl) _control.titleLabel.font=[UIFont systemFontOfSize:kRANTimerDigit*unit];
+    NativeRect origin={0,0,0,0};
     [self place:_control rect:r->Control visible:r->HasControl origin:origin];
     BOOL timer=_input->Control==NativeControl_Timer;
     _control.layer.cornerRadius=r->Control.W/2;
     [self countdown:_remaining];
     CGFloat c=r->Control.W/2;
     UIBezierPath *path=[UIBezierPath bezierPath];
-    if(timer) [path addArcWithCenter:CGPointMake(c,c) radius:kRANTimerRing startAngle:-M_PI_2 endAngle:M_PI clockwise:YES];
+    CGFloat arm=kRANCloseArm*unit;
+    if(timer) [path addArcWithCenter:CGPointMake(c,c) radius:kRANTimerRing*unit startAngle:-M_PI_2 endAngle:M_PI clockwise:YES];
     else {
-        [path moveToPoint:CGPointMake(c-kRANCloseArm,c-kRANCloseArm)];[path addLineToPoint:CGPointMake(c+kRANCloseArm,c+kRANCloseArm)];
-        [path moveToPoint:CGPointMake(c+kRANCloseArm,c-kRANCloseArm)];[path addLineToPoint:CGPointMake(c-kRANCloseArm,c+kRANCloseArm)];
+        [path moveToPoint:CGPointMake(c-arm,c-arm)];[path addLineToPoint:CGPointMake(c+arm,c+arm)];
+        [path moveToPoint:CGPointMake(c+arm,c-arm)];[path addLineToPoint:CGPointMake(c-arm,c+arm)];
     }
-    _glyph.path=path.CGPath;_glyph.strokeColor=UIColor.whiteColor.CGColor;_glyph.fillColor=UIColor.clearColor.CGColor;_glyph.lineWidth=kRANControlStroke;_glyph.lineCap=kCALineCapRound;
+    _glyph.path=path.CGPath;_glyph.strokeColor=UIColor.whiteColor.CGColor;_glyph.fillColor=UIColor.clearColor.CGColor;_glyph.lineWidth=kRANControlStroke*unit;_glyph.lineCap=kCALineCapRound;
     [self place:_returnPill rect:r->ReturnPill visible:r->HasReturnPill origin:origin];_returnPill.backgroundColor=Color(RANThemeSurface());
     double rightInset=_input->InsetRight;
     _appIcon.frame=CGRectMake(12,11,26,26);_returnText.frame=CGRectMake(46,0,MAX(0,r->ReturnPill.W-rightInset-82),48);_returnText.textColor=Color(RANThemeInk());

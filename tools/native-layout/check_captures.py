@@ -13,7 +13,7 @@ import numpy as np
 
 MAPPING = dict(frame='Frame', picture='Creative', icon='Icon', headline='Headline',
                advertiser='Advertiser', body='Body', action='Action', badge='Badge',
-               choices='Choices', tab='Tab', control='Control', returnPill='ReturnPill')
+               choices='Choices', control='Control', returnPill='ReturnPill')
 
 
 def check(path):
@@ -46,10 +46,15 @@ def check(path):
         return p.size > 0 and np.max(np.std(p, axis=(0,1))) > .025
     require(visible_mark('Badge'), 'badge has no visible pixel detail')
     require(visible_mark('Choices'), 'AdChoices has no visible pixel detail')
-    if r.get('HasControl') and not r.get('HasTab'):
+    if r.get('HasControl'):
         c = r['Control']
         for name in ('Badge','Choices'):
             b=r[name]
+            # A control under its own mark, or beside it on the shortest panels, sits one mark gap (2-4) from it.
+            if 2-.01<=c['Y']-b['Y']-b['H']<=4+.01 and c['X']<b['X']+b['W'] and b['X']<c['X']+c['W']:
+                continue
+            if abs(c['Y']-b['Y'])<.01 and 2-.01<=max(c['X']-b['X']-b['W'],b['X']-c['X']-c['W'])<=4+.01:
+                continue
             dx=max(b['X']-c['X']-c['W'],c['X']-b['X']-b['W'],0)
             dy=max(b['Y']-c['Y']-c['H'],c['Y']-b['Y']-b['H'],0)
             require(math.hypot(dx,dy)>=8-.01, f'control less than 8 from {name}')
