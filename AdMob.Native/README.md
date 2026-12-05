@@ -167,7 +167,7 @@ hàng. Với safe height từ 32 dp/pt, control nằm dưới dấu; dưới ng�
 nằm bên phải Ad hoặc bên trái AdChoices. Dev kiểm dấu, glyph control và chữ số
 co theo khung; padding dọc nhường chỗ cho CTA khi hàng thấp. Dev dùng `PanelHeight`
 để đặt UI game sát panel; kích thước chi tiết và kiểm capture nằm trong
-[tools/native-layout/README.md](../tools/native-layout/README.md).
+[tools/native-layout/README.md](https://github.com/riseongamestudio/Ads/blob/6218b5a719053249f038dfeabb49d2eaeee2db63/tools/native-layout/README.md).
 
 Dev kiểm X/timer có cùng hình thức trên Android, iOS và Editor, đọc đúng số đếm
 ngay khi hiện và qua các lần xếp lại. Dev dùng nút pause/sound của SDK khi xem
