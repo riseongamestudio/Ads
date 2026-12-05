@@ -244,11 +244,11 @@ namespace RiseOn.Ads.Platforms.Editor {
 
     /// <summary>
     /// A close cross of two strokes, drawn rather than typed, as fonts draw ✕ each their own way.<br/>
-    /// One mark for every close of every format, AdMob.Native's and the device's included: Google's own, measured on a device, ink across 44% of its disc in strokes a tenth of it.
+    /// One mark for every close of every format, AdMob.Native's and the device's included: arms of 5 and strokes of 3 on the 30 disc, as Android and iOS draw them.
     /// </summary>
     internal sealed class EditorCrossGraphic : MaskableGraphic {
         // Shares of the disc's side: a stroke's center line from the middle to its end, and half its width; the round ends add the half width to the ink.
-        private const float Reach      = .17f;
+        private const float Reach      = 1 / 6f;
         private const float HalfStroke = .05f;
 
         protected override void OnPopulateMesh(VertexHelper mesh) {
@@ -256,8 +256,9 @@ namespace RiseOn.Ads.Platforms.Editor {
             var rect   = GetPixelAdjustedRect();
             var reach  = Mathf.Min(rect.width, rect.height) * Reach;
             var stroke = Mathf.Min(rect.width, rect.height) * HalfStroke;
-            EditorShapes.Line(mesh, rect.center + new Vector2(-reach, -reach), rect.center + new Vector2(reach, reach), stroke, color);
-            EditorShapes.Line(mesh, rect.center + new Vector2(-reach, reach), rect.center + new Vector2(reach, -reach), stroke, color);
+            var feather = EditorShapes.Feather(this);
+            EditorShapes.Line(mesh, rect.center + new Vector2(-reach, -reach), rect.center + new Vector2(reach, reach), stroke, color, feather);
+            EditorShapes.Line(mesh, rect.center + new Vector2(-reach, reach), rect.center + new Vector2(reach, -reach), stroke, color, feather);
         }
     }
 
@@ -269,8 +270,9 @@ namespace RiseOn.Ads.Platforms.Editor {
             var side   = Mathf.Min(rect.width, rect.height);
             var stroke = side * .07f;
             var tip    = rect.center + new Vector2(side * .14f, 0);
-            EditorShapes.Line(mesh, tip + new Vector2(-side * .26f, side * .28f), tip, stroke, color);
-            EditorShapes.Line(mesh, tip + new Vector2(-side * .26f, -side * .28f), tip, stroke, color);
+            var feather = EditorShapes.Feather(this);
+            EditorShapes.Line(mesh, tip + new Vector2(-side * .26f, side * .28f), tip, stroke, color, feather);
+            EditorShapes.Line(mesh, tip + new Vector2(-side * .26f, -side * .28f), tip, stroke, color, feather);
         }
     }
 
@@ -316,11 +318,86 @@ namespace RiseOn.Ads.Platforms.Editor {
             mesh.Clear();
             var rect   = GetPixelAdjustedRect();
             var radius = Mathf.Min(rect.width, rect.height) * .4f;
-            EditorShapes.Arc(mesh, rect.center, radius, 0, 270, radius * .14f, color);
+            EditorShapes.Arc(mesh, rect.center, radius, 0, 270, radius * .14f, color, 32, EditorShapes.Feather(this));
         }
 
         private void Update() {
             rectTransform.localEulerAngles = new Vector3(0, 0, -Time.realtimeSinceStartup * 360 % 360);
+        }
+    }
+
+    /// <summary>A texture inside a rounded rectangle, its edge faded over a pixel; a stencil mask would leave the curve jagged.</summary>
+    internal sealed class EditorRoundedImage : MaskableGraphic {
+        private const int Steps = 12;
+        private Texture texture;
+        private Vector4 radii;
+        private Rect uv = new(0, 0, 1, 1);
+        private Vector4 hard;
+
+        public override Texture mainTexture => texture ? texture : s_WhiteTexture;
+
+        internal Texture Texture {
+            get => texture;
+            set { texture = value; SetMaterialDirty(); }
+        }
+
+        internal float Radius { set => Radii = Vector4.one * value; }
+
+        /// <summary>Each corner's radius: top right, top left, bottom left, bottom right.</summary>
+        internal Vector4 Radii {
+            get => radii;
+            set { radii = value; SetVerticesDirty(); }
+        }
+
+        internal Rect UvRect {
+            get => uv;
+            set { uv = value; SetVerticesDirty(); }
+        }
+
+        /// <summary>Sides drawn without the feather, where the shape meets another one edge to edge: right, top, left, bottom.<br/>
+        /// Two feathers on one seam leave a line that neither side's colour explains.</summary>
+        internal Vector4 Hard {
+            get => hard;
+            set { hard = value; SetVerticesDirty(); }
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh) {
+            mesh.Clear();
+            var rect  = GetPixelAdjustedRect();
+            var limit = Mathf.Min(rect.width, rect.height) / 2;
+            var edge  = EditorShapes.Feather(this);
+            var corners = new[] { new Vector2(rect.xMax, rect.yMax), new Vector2(rect.xMin, rect.yMax), new Vector2(rect.xMin, rect.yMin), new Vector2(rect.xMax, rect.yMin) };
+            var inward  = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) };
+            mesh.AddVert(Vertex(rect.center, rect, uv, color, 1));
+            for (var k = 0; k < 4; k++) {
+                var round  = Mathf.Min(radii[k], limit);
+                var center = corners[k] + inward[k] * round;
+                for (var i = 0; i <= Steps; i++) {
+                    var angle  = (k * 90 + i * 90f / Steps) * Mathf.Deg2Rad;
+                    var normal = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                    // The side this normal faces: the corner's first side up to its middle, the next one after.
+                    var width  = hard[2 * i < Steps ? k : (k + 1) % 4] > 0 ? 0 : edge;
+                    mesh.AddVert(Vertex(center + normal * Mathf.Max(0, round - width), rect, uv, color, 1));
+                    mesh.AddVert(Vertex(center + normal * (round + width), rect, uv, color, width > 0 ? 0 : 1));
+                }
+            }
+
+            const int count = 4 * (Steps + 1);
+            for (var i = 0; i < count; i++) {
+                int inner = 1 + 2 * i, next = 1 + 2 * ((i + 1) % count);
+                mesh.AddTriangle(0, inner, next);
+                mesh.AddTriangle(inner, inner + 1, next + 1);
+                mesh.AddTriangle(inner, next + 1, next);
+            }
+
+            static UIVertex Vertex(Vector2 position, Rect rect, Rect uv, Color color, float alpha) {
+                var vertex = UIVertex.simpleVert;
+                vertex.position = position;
+                vertex.uv0      = new Vector2(uv.x + (position.x - rect.xMin) / rect.width * uv.width, uv.y + (position.y - rect.yMin) / rect.height * uv.height);
+                color.a        *= alpha;
+                vertex.color    = color;
+                return vertex;
+            }
         }
     }
 
@@ -418,54 +495,77 @@ namespace RiseOn.Ads.Platforms.Editor {
             mesh.AddTriangle(start, start + 1, start + 2);
         }
 
-        public static void Circle(VertexHelper mesh, Vector2 center, float radius, Color color, int segments = 24) {
-            var start = mesh.currentVertCount;
+        // Half a screen pixel in the graphic's units: a feather this wide either side of an edge smooths it at any canvas scale.
+        public static float Feather(Graphic graphic) => .5f / (graphic.canvas ? graphic.canvas.scaleFactor : 1);
+
+        public static void Circle(VertexHelper mesh, Vector2 center, float radius, Color color, int segments = 24, float feather = 0) {
+            var start  = mesh.currentVertCount;
+            var stride = feather > 0 ? 2 : 1;
             Vertex(mesh, center, color);
             for (var i = 0; i < segments; i++) {
                 var angle = i * Mathf.PI * 2 / segments;
-                Vertex(mesh, center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius, color);
+                var along = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                Vertex(mesh, center + along * Mathf.Max(0, radius - feather), color);
+                if (feather > 0) Vertex(mesh, center + along * (radius + feather), Faded(color));
             }
 
-            for (var i = 0; i < segments; i++) mesh.AddTriangle(start, start + 1 + i, start + 1 + (i + 1) % segments);
+            for (var i = 0; i < segments; i++) {
+                int inner = start + 1 + i * stride, next = start + 1 + (i + 1) % segments * stride;
+                mesh.AddTriangle(start, inner, next);
+                if (feather <= 0) continue;
+                mesh.AddTriangle(inner, inner + 1, next + 1);
+                mesh.AddTriangle(next + 1, next, inner);
+            }
         }
 
         // A band along a circle between two angles in degrees, counterclockwise from the right.
-        public static void Arc(VertexHelper mesh, Vector2 center, float radius, float from, float to, float halfWidth, Color color, int segments = 32) {
+        public static void Arc(VertexHelper mesh, Vector2 center, float radius, float from, float to, float halfWidth, Color color, int segments = 32, float feather = 0) {
+            var bands = Bands(halfWidth, feather);
             var start = mesh.currentVertCount;
             for (var i = 0; i <= segments; i++) {
                 var angle = Mathf.Lerp(from, to, i / (float) segments) * Mathf.Deg2Rad;
                 var along = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                Vertex(mesh, center + along * (radius - halfWidth), color);
-                Vertex(mesh, center + along * (radius + halfWidth), color);
+                foreach (var (offset, solid) in bands) Vertex(mesh, center + along * (radius + offset), solid ? color : Faded(color));
             }
 
-            for (var i = 0; i < segments; i++) {
-                var at = start + i * 2;
-                mesh.AddTriangle(at, at + 1, at + 3);
-                mesh.AddTriangle(at + 3, at + 2, at);
-            }
+            Strips(mesh, start, bands.Length, segments);
         }
 
         public static void Ring(VertexHelper mesh, Vector2 center, float radius, float halfWidth, Color color) => Arc(mesh, center, radius, 0, 360, halfWidth, color, 48);
 
         // A bar from one point to another, as wide as twice the half-width.
-        public static void Stroke(VertexHelper mesh, Vector2 from, Vector2 to, float halfWidth, Color color) {
-            var side  = Vector2.Perpendicular((to - from).normalized) * halfWidth;
+        public static void Stroke(VertexHelper mesh, Vector2 from, Vector2 to, float halfWidth, Color color, float feather = 0) {
+            var bands = Bands(halfWidth, feather);
+            var side  = Vector2.Perpendicular((to - from).normalized);
             var start = mesh.currentVertCount;
-            Vertex(mesh, from - side, color);
-            Vertex(mesh, from + side, color);
-            Vertex(mesh, to + side, color);
-            Vertex(mesh, to - side, color);
-            mesh.AddTriangle(start, start + 1, start + 2);
-            mesh.AddTriangle(start + 2, start + 3, start);
+            foreach (var end in new[] { from, to })
+                foreach (var (offset, solid) in bands) Vertex(mesh, end + side * offset, solid ? color : Faded(color));
+            Strips(mesh, start, bands.Length, 1);
         }
 
         // A stroke with round ends.
-        public static void Line(VertexHelper mesh, Vector2 from, Vector2 to, float halfWidth, Color color) {
-            Stroke(mesh, from, to, halfWidth, color);
-            Circle(mesh, from, halfWidth, color, 12);
-            Circle(mesh, to, halfWidth, color, 12);
+        public static void Line(VertexHelper mesh, Vector2 from, Vector2 to, float halfWidth, Color color, float feather = 0) {
+            Stroke(mesh, from, to, halfWidth, color, feather);
+            Circle(mesh, from, halfWidth, color, 12, feather);
+            Circle(mesh, to, halfWidth, color, 12, feather);
         }
+
+        // Offsets across a band of the half-width from its middle line, inked or clear; a feather fades each side over its width.
+        private static (float Offset, bool Solid)[] Bands(float halfWidth, float feather) => feather > 0
+            ? new[] { (-halfWidth - feather, false), (Mathf.Min(0, feather - halfWidth), true), (Mathf.Max(0, halfWidth - feather), true), (halfWidth + feather, false) }
+            : new[] { (-halfWidth, true), (halfWidth, true) };
+
+        // Quads between rows of the band's vertices, one row per step along it.
+        private static void Strips(VertexHelper mesh, int start, int width, int steps) {
+            for (var i = 0; i < steps; i++)
+                for (var j = 0; j < width - 1; j++) {
+                    int at = start + i * width + j, next = at + width;
+                    mesh.AddTriangle(at, at + 1, next + 1);
+                    mesh.AddTriangle(next + 1, next, at);
+                }
+        }
+
+        private static Color Faded(Color color) => new(color.r, color.g, color.b, 0);
 
         // A white box with corners of the radius in pixels, nine-sliced at it, its edge smoothed over one pixel; drawn once per radius.
         public static Sprite Rounded(int radius) {

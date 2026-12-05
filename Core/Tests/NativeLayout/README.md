@@ -20,6 +20,12 @@ returns the full line count independently of the whole-line height limit.
 Explicit newlines start new paragraphs. Empty text or nonpositive width/size
 returns zero lines; a positive sub-character width keeps one character per line.
 
+For maintainers comparing Editor text with these fixed-metric results, the
+production renderer takes the difference between the first and last retained
+`TextGenerator` lines' `topY`, adds the last line's height, and divides by the canvas
+pixel scale to get whole-line height. These tests use the fixed measurer above,
+not the Editor font measurer.
+
 The neighboring package convention is an Odin-gated `RiseOn.Ads.Tests` EditMode
 assembly using NUnit and Newtonsoft JSON. The runtime's existing Odin constraint
 still applies. `Runtime/NativeLayout/AssemblyInfo.cs` grants access to the internal
@@ -40,22 +46,38 @@ Unity.exe -batchmode -nographics -projectPath <sandbox> -buildTarget <target> -r
 Do not add `-quit` to the test-runner command. These tests run in the Editor;
 selecting a device target does not run a Java or Objective-C port on a device.
 
-`golden.json` records the current reference engine's output, including explicit layout
-rejections. Plain layouts center the listing with a marks line above it, without
-a separate card. Their control stays at the safe-area corner. Compact and
+For maintainers checking solver output, `golden.json` records the current reference
+engine's output, including explicit layout rejections. Plain layouts center the listing
+with a marks line above it, without a separate card. Their control stays at the safe-area corner. Compact and
 Background layouts put controls on a tab above the frame; their host includes
-the union of Frame and Tab. Stack creative clearance expands the control by 8.
-Icon stand-ins use a 72-point floor and retain their identity icon. The SDK
-MediaView floor remains 120. When a Plain listing cannot fit its identity icon,
-it retries without that icon; a stand-in never replaces its identity icon.
+the union of Frame and Tab. Stack creative clearance expands the control by 8 dp/pt.
+Row identity icons shrink down to 32 dp/pt to preserve name width, and rows try
+the smaller icon before shedding content. Icon stand-ins use a 72 dp/pt floor
+and retain their identity icon; SDK MediaView uses a 120 dp/pt floor. Stacks
+retry the height budget using a one-line headline estimate when the creative would
+fall below its floor. The final listing can still retain multiple headline lines.
+Side, Stack and Background layouts fit the sharp creative inside the frame's
+rounded corners; Ad/AdChoices follow its top corners in every arrangement with a
+creative. When a fitted creative corner falls outside the frame curve, all sides
+of its region keep at least ceil(0.293 × radius) dp/pt from the frame. Marks anchored
+to a rounded frame corner use the same inset on both axes. When a Plain listing
+cannot fit its identity icon, it retries without that icon; a stand-in never
+replaces its identity icon.
 Golden agreement is reproducibility
 evidence, not a visual acceptance check. Public result fields compare within
 0.01 for doubles and exactly for enums, flags, counts, and reason strings.
 Source SHA-256 is checked separately. Unexpected matrix exceptions fail tests.
-Argument tests check null input/measurer exceptions and reject NaN, both
-infinities and negative dimensions, insets, aspects and ReturnWidth as
+The creative-corner test independently checks frame curves only for renderable
+results with a sharp creative (`HasMedia`) and a positive frame radius from `cases.json`.
+This does not guarantee coverage of every input or every Background variant.
+Argument tests check null input/measurer exceptions and reject NaN, both infinities
+and negative dimensions, insets, aspects and ReturnWidth as
 `invalid-input`; zero dimensions also reject. Validation cases start with a
 renderable baseline and require an empty, finite rejection result.
+
+`tools/native-layout/run_java.py` first compiles the Java port alone with
+`javac --release 8`, matching the Android library’s Java 8 compilation level,
+then compiles the test harness and compares all 642 cases with the golden output.
 
 Golden generation is explicit and separate from tests. In the sandbox, set
 `NATIVE_LAYOUT_GOLDEN` to an output file outside the repo, then run:

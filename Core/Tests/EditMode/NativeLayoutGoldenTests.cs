@@ -89,6 +89,22 @@ namespace RiseOn.Ads.Tests {
             Assert.That(actual.Output.Renderable, Is.EqualTo(item.Expected.Value), item.Id + " declared renderability");
         }
 
+        // A sharp creative is always whole: none of its corners falls outside the frame's rounding.
+        [Test] public void CreativeCornersStayInsideTheFrameRounding() {
+            var inputs = JsonConvert.DeserializeObject<NativeCases>(File.ReadAllText(Path.Combine(DataDirectory, "cases.json")));
+            var clipped = new List<string>();
+            foreach (var item in inputs.Cases) {
+                var result = Evaluate(item).Output;
+                if (result == null || !result.Renderable || !result.HasMedia || result.Radius <= 0) continue;
+                var f = result.Frame; var c = result.Creative; double r = result.Radius;
+                foreach (var (x, y) in new[] { (c.X, c.Y), (c.Right, c.Y), (c.X, c.Bottom), (c.Right, c.Bottom) }) {
+                    double dx = Math.Min(x - f.X, f.Right - x), dy = Math.Min(y - f.Y, f.Bottom - y);
+                    if (dx < r && dy < r && (r - dx) * (r - dx) + (r - dy) * (r - dy) > r * r + .001) { clipped.Add(item.Id); break; }
+                }
+            }
+            Assert.That(clipped, Is.Empty);
+        }
+
         [Test] public void NullInputThrowsArgumentNullException() {
             var exception = Assert.Throws<ArgumentNullException>(() => NativeLayout.Layout(null, measure));
             Assert.That(exception.ParamName, Is.EqualTo("input"));

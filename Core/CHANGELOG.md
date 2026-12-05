@@ -8,13 +8,14 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ### Added
 
-- One native layout reference engine and 612 shared golden cases, with fixed text metrics restricted to tests.
+- One native layout reference engine and 642 shared golden cases, with fixed text metrics restricted to tests.
 
 ### Changed
 
-- Plain native layouts center the listing below its marks without drawing a separate card. Background and compact controls share an overhanging tab; stack controls reserve 8 points of creative clearance.
-- Editor app-open previews use a black 50% backdrop in both themes, measure the full one-line return label with its drawing font, and filter enlarged icon stand-ins smoothly.
-- Editor interstitial, rewarded end card, app open and MRec placeholders apply the shared engine's rectangles, real font metrics, whole text lines and fitted creative. Native previews share this renderer.
+- Plain native layouts center the listing below its marks without drawing a separate card. Background and compact controls share an overhanging tab; stack controls reserve 8 dp/pt of creative clearance. Rows shrink identity icons down to 32 dp/pt to preserve name width and try the smaller icon before shedding content. Icon stand-ins use a 72 dp/pt floor and retain their identity icon; media keeps its 120 dp/pt floor. Stack layouts can retain creatives in tighter slots. Side, Stack and Background layouts keep fitted creatives clear of the frame's rounded corners. When a sharp creative is present, Ad/AdChoices follow its top corners in every arrangement.
+- Editor app-open previews use a black 50% backdrop in both themes, measure the full one-line return label with its drawing font, and filter enlarged icon stand-ins smoothly. Return-pill app icons have smoother edges, with 6 pt corners for iOS targets and a circular shape for other targets; the spinner follows the theme's text color.
+- Editor interstitial, rewarded end card, app open and MRec placeholders use the shared layout, keeping whole text lines within their bounds and fitting the complete creative. Native previews share these improvements. Core Editor placeholders render text and AdChoices at the Game view's pixel density. Rounded edges, control discs and drawn strokes in native previews are smoother at the same density.
+- Editor close and timer controls match the native controls in both themes and over every backdrop. Rewarded countdown pills use a dark translucent fill with white text and close marks. Countdown values show correctly on entry and survive relayouts.
 - Suggested release: 5.1.0. Package version is unchanged pending release.
 
 ## [5.0.1] - 2026-12-05

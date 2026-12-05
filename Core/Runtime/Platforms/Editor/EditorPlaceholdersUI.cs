@@ -55,15 +55,8 @@ namespace RiseOn.Ads.Platforms.Editor {
         // The hairline round an icon's tile, as the pack's native ads draw it.
         private static readonly Color iconEdge = new(0, 0, 0, .12f);
 
-        // The close and the timer are tonal discs, as the pack's native ads draw them: a faint tint of what is behind them (#14000000, or #24FFFFFF over
-        // what is dark) and a glyph in the theme's secondary ink. The tint is blended here over the backdrop, opaque, so a linear project shows the
-        // device's color.
-        private static (Color Disc, Color Ink) Disc(Color backdrop) {
-            var dark = backdrop.grayscale < .5f;
-            var fill = Color.Lerp(backdrop, dark ? Color.white : Color.black, dark ? .14f : .078f);
-            fill.a   = 1;
-            return (fill, dark ? new Color(.89f, .89f, .89f, 1) : new Color(.267f, .278f, .275f, 1));
-        }
+        // The close and the timer as the pack's native ads draw them over any picture, panel or theme: black at 60% under white.
+        private static (Color Disc, Color Ink) Disc() => (Shade(.6f), Color.white);
 
         private GameObject banner;
         private GameObject mRec;
@@ -113,7 +106,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 column.SetParent(area, false);
                 var layout = column.gameObject.AddComponent<VerticalLayoutGroup>();
                 layout.childAlignment         = TextAnchor.UpperCenter;
-                layout.spacing                = 18 * Points();
+                layout.spacing                = 18;
                 layout.childControlWidth      = layout.childControlHeight = true;
                 layout.childForceExpandWidth  = true;
                 layout.childForceExpandHeight = false;
@@ -157,8 +150,8 @@ namespace RiseOn.Ads.Platforms.Editor {
                 var pitch = Fixed(column, 64);
                 var body  = Label(pitch, ad.Body, 15, colors.Gray, FontStyle.Normal, TextAnchor.UpperCenter);
                 Stretch(body.rectTransform);
-                body.rectTransform.offsetMin = new Vector2(28, 0) * Points();
-                body.rectTransform.offsetMax = new Vector2(-28, 0) * Points();
+                body.rectTransform.offsetMin = new Vector2(28, 0);
+                body.rectTransform.offsetMax = new Vector2(-28, 0);
 
                 var install = Cta(area, 16, Install, colors.Primary, colors.OnPrimary, 24, ad.Url);
 
@@ -166,7 +159,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 // as tall as fits under the pill, and the app, its figures, the pitch and Install down the right.
                 Responsive(area, size => {
                     var wide = size.x > size.y;
-                    layout.spacing = (wide ? 6 : 18) * Points();
+                    layout.spacing = wide ? 6 : 18;
                     band.Flexible = !wide;
                     pane.gameObject.SetActive(wide);
                     if (!wide) {
@@ -182,7 +175,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                     var width = Mathf.Min(size.x / 2 - 32, (size.y - 72) * 16 / 9);
                     video.SetParent(area, false);
                     Place(video, new Vector2(0, .5f), new Vector2(16, -8), new Vector2(width, width * 9 / 16));
-                    Place(pane, new Vector2(0, .5f), Vector2.zero, new Vector2(Screen.safeArea.xMin / Points() + 16 + width, back.rect.height / Points()));
+                    Place(pane, new Vector2(0, .5f), Vector2.zero, new Vector2(Screen.safeArea.xMin / Points() + 16 + width, back.rect.height));
                     var left = 16 + width + 16;
                     Span(column, left, 16, 76, 56, true);
                     var actionMargin = Mathf.Max(8, (size.x - left - 16 - 360) / 2);
@@ -246,9 +239,9 @@ namespace RiseOn.Ads.Platforms.Editor {
                 var box   = Slot("Banner Placeholder", new Vector2(320, 50), adaptive, position);
                 var inner = (RectTransform) box.GetChild(0);
                 if (adaptive) Responsive(box.parent, size => {
-                    var screenHeight = ((RectTransform) box.root).rect.height / Points();
+                    var screenHeight = ((RectTransform) box.root).rect.height;
                     var height = AnchoredAdaptiveHeight(Mathf.FloorToInt(size.x), screenHeight);
-                    box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height * Points());
+                    box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
                 });
 
                 Icon(inner, ad.Icon, ad.Advertiser, new Vector2(0, .5f), new Vector2(12, 0), 36, 8);
@@ -297,7 +290,6 @@ namespace RiseOn.Ads.Platforms.Editor {
                     IconAspect = ad.Icon ? 1 : 0, Headline = Headline, Advertiser = ad.Advertiser, Body = ad.Body, Action = Install
                 });
                 surface.Icon = ad.Icon; surface.Surface = colors.Surface; surface.Ink = colors.Ink; surface.Gray = colors.Gray; surface.Primary = colors.Primary;
-                surface.transform.localScale = Vector3.one * Points();
                 EditorNativeSurface.Set((RectTransform)surface.transform, new(0, 0, 300, 250)); surface.Apply();
                 surface.Click = () => { if (!string.IsNullOrEmpty(ad.Url)) Application.OpenURL(ad.Url); };
                 return box.root.gameObject;
@@ -312,7 +304,7 @@ namespace RiseOn.Ads.Platforms.Editor {
         // The pill a rewarded ad counts down in, at the top right, level with the Ad tag: its text, then, once the reward is earned, the close cross at its round end,
         // and the whole pill closes the ad. Colored as every format's close disc, over the page.
         private static (Button Button, Text Text, GameObject Cross) RewardPill(RectTransform area) {
-            var (fill, ink) = Disc(colors.Page);
+            var (fill, ink) = Disc();
             var body        = Box(area, fill, 18);
             body.raycastTarget = true;
             Place(body.rectTransform, Vector2.one, new Vector2(-12, -9), new Vector2(206, 36));
@@ -361,14 +353,10 @@ namespace RiseOn.Ads.Platforms.Editor {
             });
             surface.Icon = ad.Icon; surface.Surface = colors.Surface; surface.Ink = colors.Ink; surface.Gray = colors.Gray; surface.Primary = colors.Primary;
             surface.Click = () => { if (!string.IsNullOrEmpty(ad.Url)) Application.OpenURL(ad.Url); };
-            var canvas = root.GetComponent<Canvas>();
-            // Use one device-point scale for text metrics and all output rects.
-            var scale = Points();
-            surface.transform.localScale = Vector3.one * scale;
+            var pixels = root.GetComponent<Canvas>().scaleFactor;
             Responsive(root, _ => {
                 var input = surface.Input;
-                input.Width = root.rect.width / scale; input.Height = root.rect.height / scale;
-                var pixels = canvas.scaleFactor * scale;
+                input.Width = root.rect.width; input.Height = root.rect.height;
                 input.InsetLeft = Screen.safeArea.xMin / pixels; input.InsetRight = (Screen.width - Screen.safeArea.xMax) / pixels;
                 input.InsetTop = (Screen.height - Screen.safeArea.yMax) / pixels; input.InsetBottom = Screen.safeArea.yMin / pixels;
                 EditorNativeSurface.Set((RectTransform)surface.transform, new(0, 0, input.Width, input.Height));
@@ -383,7 +371,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             var rect    = (RectTransform) watcher.transform;
             rect.SetParent(parent, false);
             Stretch(rect);
-            watcher.Resized = size => layout(size / Points());
+            watcher.Resized = layout;
             watcher.Check();
         }
 
@@ -393,14 +381,14 @@ namespace RiseOn.Ads.Platforms.Editor {
             var headline = Label(parent, Headline, points, colors.Ink, FontStyle.Bold, TextAnchor.MiddleLeft);
             headline.rectTransform.anchorMin = new Vector2(0, 1);
             headline.rectTransform.anchorMax = Vector2.one;
-            headline.rectTransform.offsetMin = new Vector2(left, -(top + 21)) * Points();
-            headline.rectTransform.offsetMax = new Vector2(-right, -top) * Points();
+            headline.rectTransform.offsetMin = new Vector2(left, -(top + 21));
+            headline.rectTransform.offsetMax = new Vector2(-right, -top);
             if (tagged) Tag(parent, "Ad", new Vector2(0, 1), new Vector2(left, -(top + 22)));
             var advertiser = Label(parent, $"{ad.Advertiser} · {Rating}", 12, colors.Gray, FontStyle.Normal, TextAnchor.MiddleLeft);
             advertiser.rectTransform.anchorMin = new Vector2(0, 1);
             advertiser.rectTransform.anchorMax = Vector2.one;
-            advertiser.rectTransform.offsetMin = new Vector2(tagged ? left + 32 : left, -(top + 40)) * Points();
-            advertiser.rectTransform.offsetMax = new Vector2(-right, -(top + 22)) * Points();
+            advertiser.rectTransform.offsetMin = new Vector2(tagged ? left + 32 : left, -(top + 40));
+            advertiser.rectTransform.offsetMax = new Vector2(-right, -(top + 22));
         }
 
         // An empty layer over the whole parent, for parts shown together.
@@ -415,7 +403,7 @@ namespace RiseOn.Ads.Platforms.Editor {
         private static RectTransform Fixed(Transform parent, float height) {
             var rect = new GameObject("Row", typeof(RectTransform), typeof(LayoutElement)).GetComponent<RectTransform>();
             rect.SetParent(parent, false);
-            rect.GetComponent<LayoutElement>().preferredHeight = height * Points();
+            rect.GetComponent<LayoutElement>().preferredHeight = height;
             return rect;
         }
 
@@ -425,7 +413,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             line.anchorMin        = new Vector2(0, top ? 1 : 0);
             line.anchorMax        = new Vector2(1, top ? 1 : 0);
             line.pivot            = new Vector2(.5f, top ? 1 : 0);
-            line.sizeDelta        = new Vector2(-2 * inset * Points(), 1);
+            line.sizeDelta        = new Vector2(-2 * inset, 1 / Points());
             line.anchoredPosition = Vector2.zero;
         }
 
@@ -439,7 +427,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             rect.anchorMin        = fullWidth ? new Vector2(0, anchor.y) : anchor;
             rect.anchorMax        = fullWidth ? new Vector2(1, anchor.y) : anchor;
             rect.pivot            = anchor;
-            rect.sizeDelta        = new Vector2(fullWidth ? 0 : points.x * Points(), points.y * Points());
+            rect.sizeDelta        = new Vector2(fullWidth ? 0 : points.x, points.y);
             rect.anchoredPosition = Vector2.zero;
             box.raycastTarget     = true;
             var inner = Box(rect, colors.Surface).rectTransform;
@@ -494,11 +482,11 @@ namespace RiseOn.Ads.Platforms.Editor {
             var name  = Label(media, FormatName(ad.Format), small ? 24 : 32, Color.white, FontStyle.Bold, TextAnchor.LowerCenter);
             Span(name.rectTransform, 12, 12, 0, 0, true);
             name.rectTransform.anchorMin = new Vector2(0, .5f);
-            name.rectTransform.offsetMin = new Vector2(12, small ? -2 : -4) * Points();
+            name.rectTransform.offsetMin = new Vector2(12, small ? -2 : -4);
             var test = Label(media, "Test ad", small ? 12 : 15, new Color(1, 1, 1, .8f), FontStyle.Normal, TextAnchor.UpperCenter);
             Span(test.rectTransform, 12, 12, 0, 0, true);
             test.rectTransform.anchorMax = new Vector2(1, .5f);
-            test.rectTransform.offsetMax = new Vector2(-12, small ? -4 : -6) * Points();
+            test.rectTransform.offsetMax = new Vector2(-12, small ? -4 : -6);
             return media;
         }
 
@@ -515,7 +503,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 image.transform.SetParent(tile.transform, false);
                 image.texture       = icon;
                 image.raycastTarget = false;
-                Stretch(image.rectTransform, clip ? 0 : corner * .3f * Points());
+                Stretch(image.rectTransform, clip ? 0 : corner * .3f);
             } else {
                 tile.color = colors.Line;
                 var mark = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(EditorNativePlaceholderIconGraphic)).GetComponent<EditorNativePlaceholderIconGraphic>();
@@ -527,6 +515,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 var edge = Box(tile.transform, iconEdge);
                 edge.sprite = EditorShapes.RoundedRing(Mathf.Max(1, Mathf.RoundToInt(corner * Points())), Mathf.Max(1, Mathf.RoundToInt(.5f * Points())));
                 edge.type   = Image.Type.Sliced;
+                edge.pixelsPerUnitMultiplier = Points();
                 Stretch(edge.rectTransform);
             }
 
@@ -599,6 +588,8 @@ namespace RiseOn.Ads.Platforms.Editor {
             var canvas = root.GetComponent<Canvas>();
             canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = sortingOrder;
+            // Laid out in device points: text, glyphs and sprites rasterize at the screen's own pixels.
+            canvas.scaleFactor  = Points();
             Object.DontDestroyOnLoad(root);
             return root;
         }
@@ -622,6 +613,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             if (corner > 0) {
                 image.sprite = EditorShapes.Rounded(Mathf.Max(1, Mathf.RoundToInt(corner * Points())));
                 image.type   = Image.Type.Sliced;
+                image.pixelsPerUnitMultiplier = Points();
             }
 
             return image;
@@ -631,7 +623,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             var label = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text)).GetComponent<Text>();
             label.transform.SetParent(parent, false);
             label.font               = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize           = Mathf.RoundToInt(points * Points());
+            label.fontSize           = Mathf.RoundToInt(points);
             label.fontStyle          = style;
             label.alignment          = alignment;
             label.color              = color;
@@ -645,19 +637,18 @@ namespace RiseOn.Ads.Platforms.Editor {
         // At the anchor, its pivot there too, offset and sized in device points.
         private static void Place(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size) {
             rect.anchorMin        = rect.anchorMax = rect.pivot = anchor;
-            rect.anchoredPosition = position * Points();
-            rect.sizeDelta        = size * Points();
+            rect.anchoredPosition = position;
+            rect.sizeDelta        = size;
         }
 
         // Across the parent, the sides in device points from its edges; at its bottom with the given height, at its top when asked,
         // or between the two offsets when stretched.
         private static void Span(RectTransform rect, float left, float right, float bottom, float height, bool stretched = false, bool atTop = false) {
-            var scale = Points();
             if (stretched) {
                 rect.anchorMin = Vector2.zero;
                 rect.anchorMax = Vector2.one;
-                rect.offsetMin = new Vector2(left, bottom) * scale;
-                rect.offsetMax = new Vector2(-right, -height) * scale;
+                rect.offsetMin = new Vector2(left, bottom);
+                rect.offsetMax = new Vector2(-right, -height);
                 return;
             }
 
@@ -665,8 +656,8 @@ namespace RiseOn.Ads.Platforms.Editor {
             rect.anchorMin        = new Vector2(0, y);
             rect.anchorMax        = new Vector2(1, y);
             rect.pivot            = new Vector2(.5f, y);
-            rect.sizeDelta        = new Vector2(-(left + right), height) * scale;
-            rect.anchoredPosition = new Vector2((left - right) / 2, atTop ? -bottom : bottom) * scale;
+            rect.sizeDelta        = new Vector2(-(left + right), height);
+            rect.anchoredPosition = new Vector2((left - right) / 2, atTop ? -bottom : bottom);
         }
 
         private static void Stretch(RectTransform rect, float inset = 0) {
