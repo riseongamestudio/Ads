@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-05
+
 ### Thay đổi
 
 - Dev dùng Native AdMob cài Ads Core từ 6.0.0 theo renderer preview dùng chung hiện hành.
