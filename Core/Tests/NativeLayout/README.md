@@ -1,8 +1,9 @@
 # Native layout reference tests
 
-`cases.json` contains 612 inputs: 72 per full-screen form, 360 collapsible inputs,
-and 36 in-feed inputs. Forms and controls use the enum values in the reference
-engine. Every in-feed pixel size, including 381 x 120, uses density 2.625.
+`cases.json` contains 642 inputs: 72 per full-screen form, 360 collapsible inputs,
+and 66 in-feed inputs. Forms and controls use the enum values in the reference
+engine. The four capture pixel classes (600x600, 1016x300, 1016x200 and 600x1400)
+cover both density 2.625 (Android/Editor) and 3 (iOS); additional sizes use 2.625.
 Unspecified iOS insets are zero. Collapsible content height is the percentage of the full screen height; its
 frame height adds the bottom inset. Panel insets retain the bottom and both side
 insets, with top zero. The 36 landscape-screen 6% cases have `expected=false`
@@ -44,6 +45,9 @@ rejections. Plain layouts center the listing with a marks line above it, without
 a separate card. Their control stays at the safe-area corner. Compact and
 Background layouts put controls on a tab above the frame; their host includes
 the union of Frame and Tab. Stack creative clearance expands the control by 8.
+Icon stand-ins use a 72-point floor and retain their identity icon. The SDK
+MediaView floor remains 120. When a Plain listing cannot fit its identity icon,
+it retries without that icon; a stand-in never replaces its identity icon.
 Golden agreement is reproducibility
 evidence, not a visual acceptance check. Public result fields compare within
 0.01 for doubles and exactly for enums, flags, counts, and reason strings.
@@ -70,10 +74,10 @@ From the Ads repository root, render the checked-in inputs and golden with Pillo
 python tools/native-layout/wireframe.py
 ```
 
-The default output is `D:/Temp/native_redesign/v3/wire`: 612 case PNGs at 2x,
+The default output is `D:/Temp/native_redesign/v3/wire`: 642 case PNGs at 2x,
 five form contact sheets, and HTML/JSON indexes. Tab overhang gets extra canvas
 above the input frame; the geometry scale remains 2 pixels per dp/pt. Failed
 cases retain the shell geometry and display the engine's reason. The diagram
 labels annotate asset rectangles and kept line counts; they do not simulate a
 platform font. Current renderer verification is reported in
-`D:/Temp/native_redesign/v3/B4.md`.
+`D:/Temp/native_redesign/v3/B5.md`.

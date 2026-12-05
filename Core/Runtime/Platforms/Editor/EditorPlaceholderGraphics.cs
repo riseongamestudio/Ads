@@ -186,7 +186,7 @@ namespace RiseOn.Ads.Platforms.Editor {
     }
 
     /// <summary>
-    /// The AdChoices mark's glyph as the pack's native ads show it on a device: a cyan i in a ring, the same in either appearance, over its chip.
+    /// The AdChoices mark as the SDK draws it on a device: a cyan i in a ring on a white rounded tile, the same in either appearance.
     /// </summary>
     internal sealed class EditorAdChoicesGraphic : MaskableGraphic {
         private Texture2D glyph;
@@ -209,7 +209,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 var side = Mathf.Min(width, height);
                 // Sample edge coverage at the rendered size, as in the native preview.
                 for (var y = 0; y < height; ++y) for (var x = 0; x < width; ++x) {
-                    var coverage = 0f;
+                    float coverage = 0f, tile = 0f;
                     for (var sy = 0; sy < 4; ++sy) for (var sx = 0; sx < 4; ++sx) {
                         var at = new Vector2(x + (sx + .5f) / 4f, y + (sy + .5f) / 4f);
                         var p = (at - new Vector2(width, height) / 2f) / side;
@@ -217,8 +217,12 @@ namespace RiseOn.Ads.Platforms.Editor {
                         var dot = Vector2.Distance(p, new(0f, .144f)) <= .06f;
                         var stem = Vector2.Distance(p, new(0f, Mathf.Clamp(p.y, -.16f, .032f))) <= .048f;
                         if (ring || dot || stem) coverage += 1f / 16f;
+                        // The tile: a square of the mark's side with corners rounded by a fifth of it.
+                        if (new Vector2(Mathf.Max(Mathf.Abs(p.x) - .3f, 0f), Mathf.Max(Mathf.Abs(p.y) - .3f, 0f)).magnitude <= .2f) tile += 1f / 16f;
                     }
-                    pixels[y * width + x] = new Color(0f, .68f, .8f, coverage);
+                    var ink = Color.Lerp(Color.white, new Color(0f, .68f, .8f), coverage / Mathf.Max(tile, coverage, 1e-4f));
+                    ink.a = Mathf.Max(tile, coverage);
+                    pixels[y * width + x] = ink;
                 }
                 glyph.SetPixels(pixels);
                 glyph.Apply();

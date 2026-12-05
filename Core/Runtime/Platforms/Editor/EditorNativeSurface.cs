@@ -59,6 +59,9 @@ namespace RiseOn.Ads.Platforms.Editor {
         internal Action Click;
         internal Texture Icon;
         internal Color Surface = Color.white, Ink = new(.12f, .12f, .12f), Gray = new(.27f, .28f, .27f), Primary = new(.04f, .34f, .82f);
+        // The close and timer control, alike over any picture, panel or theme, as on Android and iOS:
+        // a dark disc with white strokes, 5.7:1 even where the disc sits on white.
+        private static readonly Color ControlDisc = new(0, 0, 0, .6f);
         private RectTransform frame;
         private Image veil, tab, control, returnPill;
         private RawImage blur, creative, icon;
@@ -117,13 +120,36 @@ namespace RiseOn.Ads.Platforms.Editor {
             if (appIcon.texture == null) foreach (var texture in UnityEditor.PlayerSettings.GetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, UnityEditor.IconKind.Any)) {
                 if (texture == null) continue; appIcon.texture = texture; break;
             }
+            // A RawImage without a texture paints a white tile; a project without an icon shows none.
+            appIcon.gameObject.SetActive(appIcon.texture != null);
             Glyph<EditorChevronGraphic>(returnPill.transform, "Chevron");
             spinner = Glyph<EditorSpinnerGraphic>(returnPill.transform, "Spinner");
-            picture = new Texture2D(160, 90, TextureFormat.RGBA32, true);
-            var pixels = new Color[160 * 90];
-            for (var y = 0; y < 90; y++) for (var x = 0; x < 160; x++)
-                pixels[y * 160 + x] = Color.Lerp(new(.09f, .28f, .66f), new(.26f, .52f, .96f), (x / 160f + y / 90f) / 2);
-            picture.SetPixels(pixels); picture.Apply();
+            picture = Picture();
+
+            // A stand-in creative with its own content and edges, so its fit and the blur around it read as on a device.
+            static Texture2D Picture() {
+                const int width = 480, height = 270, samples = 4;
+                var texture = new Texture2D(width, height, TextureFormat.RGBA32, true);
+                var pixels = new Color[width * height];
+                for (var y = 0; y < height; y++) for (var x = 0; x < width; x++) {
+                    var sum = Color.clear;
+                    for (var sy = 0; sy < samples; sy++) for (var sx = 0; sx < samples; sx++)
+                        sum += Scene((x + (sx + .5f) / samples) / width, (y + (sy + .5f) / samples) / height);
+                    pixels[y * width + x] = sum / (samples * samples);
+                }
+                texture.SetPixels(pixels); texture.Apply();
+                return texture;
+
+                // Sky, sun, two hills and a field; v runs up, the sun's distance is in heights.
+                static Color Scene(float u, float v) {
+                    var color = Color.Lerp(new(.86f, .93f, 1f), new(.36f, .62f, .95f), v);
+                    if (new Vector2((u - .725f) * 16 / 9f, v - .71f).magnitude <= .133f) color = new(1f, .8f, .26f);
+                    if (v < .378f + .333f * (1 - Mathf.Abs(u - .3f) / .3f)) color = new(.2f, .5f, .34f);
+                    if (v < .289f + .244f * (1 - Mathf.Abs(u - .72f) / .28f)) color = new(.13f, .4f, .27f);
+                    if (v < .178f) color = new(.32f, .62f, .3f);
+                    return color;
+                }
+            }
         }
 
         internal void Apply(int remaining = 0) {
@@ -157,8 +183,8 @@ namespace RiseOn.Ads.Platforms.Editor {
             Set((RectTransform)frame.Find("Choices"), r.Choices, r.Frame.X, r.Frame.Y);
             Paint(tab, r.Tab, r.HasTab, new(0, Top, 0, 0)); tab.color = Surface;
             Paint(control, r.Control, r.HasControl, new(0, Top, 0, 0));
-            control.color = r.Veil ? new(0, 0, 0, .6f) : Color.Lerp(Surface, Ink, .08f);
-            cross.color = count.color = r.Veil ? Color.white : Ink;
+            control.color = ControlDisc;
+            cross.color = count.color = Color.white;
             cross.gameObject.SetActive(Input.Control == NativeControl.Close); Stretch(cross.rectTransform);
             timerGlyph.gameObject.SetActive(Input.Control == NativeControl.Timer); timerGlyph.color = cross.color; Stretch(timerGlyph.rectTransform);
             count.gameObject.SetActive(Input.Control == NativeControl.Timer); count.text = remaining.ToString(); Stretch(count.rectTransform);
@@ -235,7 +261,8 @@ namespace RiseOn.Ads.Platforms.Editor {
     internal sealed class EditorNativeTimerGraphic : MaskableGraphic {
         protected override void OnPopulateMesh(VertexHelper mesh) {
             mesh.Clear(); var rect = rectTransform.rect;
-            EditorShapes.Arc(mesh, rect.center, Mathf.Min(rect.width, rect.height) * .4f, 0, 270, 1.5f, color);
+            // From twelve o'clock clockwise round to nine, as on Android and iOS; angles here run counterclockwise.
+            EditorShapes.Arc(mesh, rect.center, Mathf.Min(rect.width, rect.height) * .4f, 180, 450, 1.5f, color);
         }
     }
 

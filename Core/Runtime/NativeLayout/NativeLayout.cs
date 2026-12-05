@@ -88,7 +88,7 @@ namespace RiseOn.Ads {
     /// </summary>
     internal static class NativeLayout {
         // Kept value for value in the Java and Objective-C ports.
-        public const double MediaFloor = 120, CompactHeight = 120, Disc = 30, ControlInset = 8, MarkHeight = 18, BadgeWidth = 26,
+        public const double MediaFloor = 120, IconFloor = 72, CompactHeight = 120, Disc = 30, ControlInset = 8, MarkHeight = 18, BadgeWidth = 26,
             ChoicesWidth = 18, MarkGap = 4, TabWidth = 46, TabHeight = 40, ReturnHeight = 48, IconColumn = 56,
             IconRail = 40, IconRowMin = 32, ActionMax = 360, ActionPadding = 24, ActionHeight = 48, ActionMin = 32, ArrangementBias = 1.2;
 
@@ -174,7 +174,7 @@ namespace RiseOn.Ads {
                 result.Media = new NativeRect(frame.X, frame.Y, media, frame.H);
                 result.Info = new NativeRect(frame.X + media, frame.Y, frame.W - media, frame.H);
                 result.Creative = result.Media.Intersect(safe).Fit(aspect);
-                if (!Fits(result.Creative)) return null;
+                if (!Fits(result.Creative, kind == NativeCreative.Icon ? IconFloor : MediaFloor)) return null;
                 Marks(result, result.Creative, recipe.Radius);
                 // The control takes the info region's top corner on its side.
                 var area = result.Info.Intersect(safe);
@@ -184,7 +184,7 @@ namespace RiseOn.Ads {
                     area = area.Below(result.Control.Bottom);
                 }
 
-                return Listing(input, measure, result, area.Inset(recipe.Pad), recipe.Sizes, recipe.ActionGap, false, true) ? result : null;
+                return Listing(input, measure, result, area.Inset(recipe.Pad), recipe.Sizes, recipe.ActionGap, false, true, false) ? result : null;
             }
 
             // Stacked: the control takes a frame corner; a blur strip keeps it off the creative when they would touch.
@@ -202,14 +202,14 @@ namespace RiseOn.Ads {
             // The listing first takes all spare height to keep as much copy as it can; what it leaves is shared,
             // half widening the blur around the creative, half staying around the listing.
             double mediaBottom = safe.Y + strip + height;
-            if (!Listing(input, measure, result, InfoArea(frame, safe, recipe.Pad, mediaBottom), recipe.Sizes, recipe.ActionGap, false, true)) return null;
+            if (!Listing(input, measure, result, InfoArea(frame, safe, recipe.Pad, mediaBottom), recipe.Sizes, recipe.ActionGap, false, true, false)) return null;
             mediaBottom += (InfoArea(frame, safe, recipe.Pad, mediaBottom).H - result.Listing.H) / 2;
             result.Media = new NativeRect(frame.X, frame.Y, frame.W, mediaBottom - frame.Y);
             result.Info = new NativeRect(frame.X, mediaBottom, frame.W, frame.Bottom - mediaBottom);
             result.Creative = new NativeRect(safe.X, safe.Y + strip, safe.W, mediaBottom - safe.Y - strip).Fit(aspect);
-            if (!Fits(result.Creative)) return null;
+            if (!Fits(result.Creative, kind == NativeCreative.Icon ? IconFloor : MediaFloor)) return null;
             Marks(result, result.Creative, recipe.Radius);
-            return Listing(input, measure, result, InfoArea(frame, safe, recipe.Pad, mediaBottom), recipe.Sizes, recipe.ActionGap, false, true) ? result : null;
+            return Listing(input, measure, result, InfoArea(frame, safe, recipe.Pad, mediaBottom), recipe.Sizes, recipe.ActionGap, false, true, false) ? result : null;
 
             static NativeRect InfoArea(NativeRect frame, NativeRect safe, double pad, double top) =>
                 new NativeRect(frame.X, top, frame.W, frame.Bottom - top).Intersect(safe).Inset(pad);
@@ -228,9 +228,9 @@ namespace RiseOn.Ads {
             if (!PlaceControl(input, recipe, result)) return null;
             // The sharp image sits under the marks, never beneath them.
             result.Creative = result.Safe.Below(result.Badge.Bottom + MarkGap).Fit(aspect);
-            if (!Fits(result.Creative)) return null;
+            if (!Fits(result.Creative, MediaFloor)) return null;
             // The listing may cover at most the lower half; beyond that the image is no longer what the viewer sees.
-            return Listing(input, measure, result, area, recipe.Sizes, recipe.ActionGap, true, false) && result.Listing.H <= result.Safe.H / 2 ? result : null;
+            return Listing(input, measure, result, area, recipe.Sizes, recipe.ActionGap, true, false, false) && result.Listing.H <= result.Safe.H / 2 ? result : null;
         }
 
         // No creative: one row on compact frames; elsewhere the copy is centred with the marks on its top corners,
@@ -247,7 +247,7 @@ namespace RiseOn.Ads {
                 double left = Math.Max(safe.X, result.Badge.Right + MarkGap);
                 var row = new NativeRect(left, safe.Y, Math.Min(safe.Right, result.Choices.X - MarkGap) - left, safe.H);
                 if (!PlaceControl(input, recipe, result)) return null;
-                return Listing(input, measure, result, row, 2, recipe.ActionGap, false, false) ? result : null;
+                return Listing(input, measure, result, row, 2, recipe.ActionGap, false, false, true) ? result : null;
             }
 
             var area = result.Safe.Inset(recipe.Pad);
@@ -259,7 +259,7 @@ namespace RiseOn.Ads {
 
             // The listing is centred below a line for the marks, which centres the two together.
             double line = MarkHeight + MarkGap;
-            if (!Listing(input, measure, result, area.Inset(0, line, 0, 0), recipe.Sizes, recipe.ActionGap, false, true)) return null;
+            if (!Listing(input, measure, result, area.Inset(0, line, 0, 0), recipe.Sizes, recipe.ActionGap, false, true, true)) return null;
             Marks(result, new NativeRect(result.Listing.X, result.Listing.Y - line, result.Listing.W, MarkHeight), recipe.Radius);
             return result;
         }
@@ -308,36 +308,40 @@ namespace RiseOn.Ads {
         }
 
         // Changes style before dropping content: every allowed style is tried before the next shed step
-        // (body lines, the wide CTA gap, the advertiser, CTA height, the second headline line).
-        private static bool Listing(NativeLayoutInput input, INativeTextMeasure measure, NativeLayoutResult result, NativeRect area, int sizes, double actionGap, bool bottom, bool column) {
+        // (body lines, the wide CTA gap, the advertiser, CTA height, the second headline line). Without a creative a listing
+        // that cannot fit its identity icon at all is laid out again without it, so a tight slot still shows the ad;
+        // beside a stand-in the icon stays, the stand-in never replaces it.
+        private static bool Listing(NativeLayoutInput input, INativeTextMeasure measure, NativeLayoutResult result, NativeRect area, int sizes, double actionGap, bool bottom, bool column, bool iconOptional) {
             if (area.Empty) return false;
             var styles = bottom ? new[] { NativeListingStyle.Row, NativeListingStyle.Rail }
                 : column && sizes < 2 ? new[] { NativeListingStyle.Column, NativeListingStyle.Rail, NativeListingStyle.Row }
                 : new[] { NativeListingStyle.Rail, NativeListingStyle.Row };
             // A listing over the veiled image is the most compact one and never carries body lines, so the image stays visible.
-            for (int shed = bottom ? 1 : 0; shed <= 5; shed++) {
-                foreach (var style in styles) {
-                    if (sizes == 2 && style != NativeListingStyle.Row) continue;
-                    if (TryListing(input, measure, result, area, sizes, actionGap, bottom, style, shed)) return true;
+            for (int pass = 0; pass < (iconOptional && input.IconAspect > 0 ? 2 : 1); pass++) {
+                for (int shed = bottom ? 1 : 0; shed <= 5; shed++) {
+                    foreach (var style in styles) {
+                        if (sizes == 2 && style != NativeListingStyle.Row) continue;
+                        if (TryListing(input, measure, result, area, sizes, actionGap, bottom, style, shed, pass == 0)) return true;
+                    }
                 }
             }
 
             return false;
         }
 
-        private static bool TryListing(NativeLayoutInput input, INativeTextMeasure measure, NativeLayoutResult result, NativeRect area, int sizes, double actionGap, bool bottom, NativeListingStyle style, int shed) {
+        private static bool TryListing(NativeLayoutInput input, INativeTextMeasure measure, NativeLayoutResult result, NativeRect area, int sizes, double actionGap, bool bottom, NativeListingStyle style, int shed, bool withIcon) {
             double headSize = textSizes[sizes, 0], adSize = textSizes[sizes, 1], bodySize = textSizes[sizes, 2], actSize = textSizes[sizes, 3];
-            bool icon = input.IconAspect > 0, action = input.Action.Length > 0, advertiser = input.Advertiser.Length > 0 && shed < 3;
+            bool icon = withIcon && input.IconAspect > 0, action = input.Action.Length > 0, advertiser = input.Advertiser.Length > 0 && shed < 3;
             double gap = shed >= 2 ? 8 : actionGap;
             double actionHeight = shed >= 4 ? Math.Max(ActionMin, Math.Min(ActionHeight, area.H)) : ActionHeight;
             double actionWidth = action ? Math.Min(ActionMax, measure.Width(NativeTextRole.Action, actSize, input.Action) + 2 * ActionPadding) : 0;
             if (actionWidth > area.W || actionHeight > area.H) return false;
 
-            double iconSize = !icon ? 0 : style switch {
-                NativeListingStyle.Column => IconColumn,
-                NativeListingStyle.Rail => IconRail,
-                _ => Math.Max(IconRowMin, Math.Min(IconColumn, area.H))
-            };
+            // A row icon shrinks before the names lose their width, down to IconRowMin; only below that does the icon go.
+            double iconSize = !icon ? 0
+                : style == NativeListingStyle.Column ? IconColumn
+                : style == NativeListingStyle.Rail ? IconRail
+                : Math.Max(IconRowMin, Math.Floor(Math.Min(Math.Min(IconColumn, area.H), area.W - (action ? actionWidth + 8 : 0) - Math.Min(120, area.W * .4) - 8)));
             if (iconSize > area.H) return false;
             double textX = style == NativeListingStyle.Column ? area.X : area.X + (iconSize > 0 ? iconSize + (style == NativeListingStyle.Rail ? 12 : 8) : 0);
             double textW = area.Right - textX - (style == NativeListingStyle.Row && action ? actionWidth + 8 : 0);
@@ -421,7 +425,7 @@ namespace RiseOn.Ads {
 
         private static NativeRect Grow(NativeRect r, double by) => r.Inset(-by);
 
-        private static bool Fits(NativeRect creative) => creative.W >= MediaFloor - .001 && creative.H >= MediaFloor - .001;
+        private static bool Fits(NativeRect creative, double floor) => creative.W >= floor - .001 && creative.H >= floor - .001;
 
         private static bool Positive(double v) => v > 0 && !double.IsInfinity(v);
 
