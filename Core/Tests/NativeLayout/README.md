@@ -120,7 +120,7 @@ headline uses one scrolling line and the CTA keeps a text label. Use timed
 renderer checks for scrolling. The recorded golden has no true scrolling flags;
 its agreement does not establish scrolling coverage.
 
-Maintainers use [`tools/native-layout/README.md`](../../../tools/native-layout/README.md)
+Maintainers use [`tools/native-layout/README.md`](https://github.com/riseongamestudio/Ads/blob/6218b5a719053249f038dfeabb49d2eaeee2db63/tools/native-layout/README.md)
 for capture evidence and checker limits. Treat golden agreement as solver
 reproducibility evidence. Compare public doubles within 0.01 and enums, flags,
 counts and reason strings exactly; check source SHA-256 separately. Fail
