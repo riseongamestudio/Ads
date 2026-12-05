@@ -8,6 +8,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ### Sửa
 
+- Dev chỉnh giá trị Remote Config trên trang Ads hẹp đọc nhãn bool/float có dấu ba chấm khi thiếu chỗ; tooltip giữ tên đầy đủ và phần giải thích, checkbox/ô số cùng thao tác sửa, Undo và chỉ đọc giữ nguyên.
+
 - Dev chỉnh Remove Ads đọc đủ tên định dạng và dùng checkbox ở trang Ads rộng 300–360 điểm; cột nhãn của riêng bảng có đủ chỗ cho Rewarded Interstitial, thao tác sửa và Undo giữ nguyên.
 
 ### Đổi

@@ -15,8 +15,13 @@ namespace RiseOn.Ads.Editor {
 #endif
 
         protected override void DrawPropertyLayout(GUIContent label) {
+            if (label != null) {
+                label = new GUIContent(label) {
+                    tooltip = string.IsNullOrEmpty(label.tooltip) ? label.text : label.text + "\n" + label.tooltip
+                };
+            }
             var rect   = EditorGUILayout.GetControlRect(label != null);
-            var field  = label == null ? rect : EditorGUI.PrefixLabel(rect, label);
+            var field  = label == null ? rect : EditorGUI.PrefixLabel(rect, label, Section.CutLabel);
             var indent = EditorGUI.indentLevel;
             EditorGUI.indentLevel = 0;
             var remote = false;
