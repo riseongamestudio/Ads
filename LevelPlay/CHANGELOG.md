@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads.levelplay` được ghi ở 
 
 ## [Unreleased]
 
+### Thay đổi
+
+- Dev dùng LevelPlay cài Ads Core từ 6.0.0 và Utils từ 5.0.0 để nhận tích hợp RemoteConfig mới cùng hỗ trợ build desktop/WebGL không chạy SDK.
+- Người bảo trì tìm kiểm unit ID và tạo banner ngay cuối helper khởi động format; context được truyền rõ ràng, giữ callback/load/retry/paid.
+
+
 ## [1.2.2] - 2026-12-05
 
 ### Sửa

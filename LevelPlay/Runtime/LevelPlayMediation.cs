@@ -134,13 +134,13 @@ namespace RiseOn.Ads.LevelPlay {
                         if (!HasUnitId(format, context.banner)) return;
 
                         var bannerSettings = context.context.Formats.Banner;
-                        context.bannerAd = context.CreateBanner(format, context.banner.Value, bannerSettings.Adaptive ? LevelPlayAdSize.CreateAdaptiveAdSize() : LevelPlayAdSize.BANNER, bannerSettings.Position);
+                        context.bannerAd = CreateBanner(context, format, context.banner.Value, bannerSettings.Adaptive ? LevelPlayAdSize.CreateAdaptiveAdSize() : LevelPlayAdSize.BANNER, bannerSettings.Position);
                         break;
 
                     case AdFormat.MRec:
                         if (!HasUnitId(format, context.mRec)) return;
 
-                        context.mRecAd = context.CreateBanner(format, context.mRec.Value, LevelPlayAdSize.MEDIUM_RECTANGLE, context.context.Formats.MRec.Position);
+                        context.mRecAd = CreateBanner(context, format, context.mRec.Value, LevelPlayAdSize.MEDIUM_RECTANGLE, context.context.Formats.MRec.Position);
                         break;
 
                     case AdFormat.Interstitial:
@@ -170,6 +170,41 @@ namespace RiseOn.Ads.LevelPlay {
 
                     default:
                         throw new ArgumentOutOfRangeException(nameof(format), format, null);
+                }
+
+                static bool HasUnitId(AdFormat format, in AdUnitId unitId) {
+                    if (!unitId.IsEmpty) return true;
+
+                    Debug.LogError($"{LogTag}: no {format} unit id for {Application.platform}, it does not load");
+                    return false;
+                }
+
+                static LevelPlayBannerAd CreateBanner(LevelPlayMediation context, AdFormat format, string unitId, LevelPlayAdSize size, AdScreenPosition position) {
+                    var config = new LevelPlayBannerAd.Config.Builder();
+                    config.SetSize(size);
+                    config.SetPosition(ToLevelPlay(position));
+                    config.SetDisplayOnLoad(false);
+
+                    // A banner refreshes and retries by itself.
+                    var ad = new LevelPlayBannerAd(unitId, config.Build());
+                    ad.OnAdLoaded              += _ => context.context?.ReportLoaded(format);
+                    ad.OnAdLoadFailed          += error => context.context?.ReportLoadFailed(format, new AdError(error.ErrorCode, error.ErrorMessage));
+                    ad.OnAdImpressionDataReady += data => context.ReportPaid(format, data.AdNetwork, data.MediationAdUnitId, data.Revenue ?? 0);
+                    ad.LoadAd();
+                    return ad;
+
+                    static LevelPlayBannerPosition ToLevelPlay(AdScreenPosition position) {
+                        switch (position) {
+                            case AdScreenPosition.TopLeft:     return LevelPlayBannerPosition.TopLeft;
+                            case AdScreenPosition.Top:         return LevelPlayBannerPosition.TopCenter;
+                            case AdScreenPosition.TopRight:    return LevelPlayBannerPosition.TopRight;
+                            case AdScreenPosition.Center:      return LevelPlayBannerPosition.Center;
+                            case AdScreenPosition.BottomLeft:  return LevelPlayBannerPosition.BottomLeft;
+                            case AdScreenPosition.Bottom:      return LevelPlayBannerPosition.BottomCenter;
+                            case AdScreenPosition.BottomRight: return LevelPlayBannerPosition.BottomRight;
+                            default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
+                        }
+                    }
                 }
             }
         }
@@ -209,47 +244,12 @@ namespace RiseOn.Ads.LevelPlay {
             IsInitialized  = false;
         }
 
-        private static bool HasUnitId(AdFormat format, in AdUnitId unitId) {
-            if (!unitId.IsEmpty) return true;
-
-            Debug.LogError($"{LogTag}: no {format} unit id for {Application.platform}, it does not load");
-            return false;
-        }
-
         // ---- Banner, MRec
 
         public void ShowBanner() => bannerAd?.ShowAd();
         public void HideBanner() => bannerAd?.HideAd();
         public void ShowMRec()   => mRecAd?.ShowAd();
         public void HideMRec()   => mRecAd?.HideAd();
-
-        private LevelPlayBannerAd CreateBanner(AdFormat format, string unitId, LevelPlayAdSize size, AdScreenPosition position) {
-            var config = new LevelPlayBannerAd.Config.Builder();
-            config.SetSize(size);
-            config.SetPosition(ToLevelPlay(position));
-            config.SetDisplayOnLoad(false);
-
-            // A banner refreshes and retries by itself.
-            var ad = new LevelPlayBannerAd(unitId, config.Build());
-            ad.OnAdLoaded              += _ => context?.ReportLoaded(format);
-            ad.OnAdLoadFailed          += error => context?.ReportLoadFailed(format, new AdError(error.ErrorCode, error.ErrorMessage));
-            ad.OnAdImpressionDataReady += data => ReportPaid(format, data.AdNetwork, data.MediationAdUnitId, data.Revenue ?? 0);
-            ad.LoadAd();
-            return ad;
-
-            static LevelPlayBannerPosition ToLevelPlay(AdScreenPosition position) {
-                switch (position) {
-                    case AdScreenPosition.TopLeft:     return LevelPlayBannerPosition.TopLeft;
-                    case AdScreenPosition.Top:         return LevelPlayBannerPosition.TopCenter;
-                    case AdScreenPosition.TopRight:    return LevelPlayBannerPosition.TopRight;
-                    case AdScreenPosition.Center:      return LevelPlayBannerPosition.Center;
-                    case AdScreenPosition.BottomLeft:  return LevelPlayBannerPosition.BottomLeft;
-                    case AdScreenPosition.Bottom:      return LevelPlayBannerPosition.BottomCenter;
-                    case AdScreenPosition.BottomRight: return LevelPlayBannerPosition.BottomRight;
-                    default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
-                }
-            }
-        }
 
         // ---- Full screen
 
