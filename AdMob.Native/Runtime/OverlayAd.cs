@@ -35,6 +35,8 @@ namespace RiseOn.Ads.AdMob.Native {
           , in CloseSettings controls
           , FullScreenLayout layout)
             : base(adUnitId, format) {
+            if (!AdPlatformRegistry.IsSupported) return;
+
             var platform = AdPlatformRegistry.Installed;
             if (platform == null) {
                 throw new InvalidOperationException(
@@ -79,7 +81,7 @@ namespace RiseOn.Ads.AdMob.Native {
             string rejectedError = null;
             lock (nativeAdStateLock) {
                 if (releasedManaged || client == null) {
-                    rejectedError = AdReleasedError;
+                    rejectedError = AdPlatformRegistry.IsSupported ? AdReleasedError : $"AdMob.Native is unsupported on {Application.platform}";
                 } else if (showPendingOrActive) {
                     rejectedError = AdAlreadyShowingError;
                 } else {

@@ -12,9 +12,6 @@ namespace RiseOn.Ads.AdMob.Native.Editor {
         }
 
         internal static string Issue(BuildTarget target) {
-            if (target is not BuildTarget.Android and not BuildTarget.iOS) {
-                return "AdMob.Native supports Android and iOS players. Remove com.riseon.ads.admob.native for this player target; Editor preview remains available.";
-            }
             if (target is not BuildTarget.Android) return null;
 
             var asset = Resources.Load<ScriptableObject>("GoogleMobileAdsSettings");

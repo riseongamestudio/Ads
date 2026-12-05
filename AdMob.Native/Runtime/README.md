@@ -49,13 +49,15 @@ micros sang đơn vị tiền trước khi callback tới game.
 
 ## Build và khởi tạo
 
-Dev cài Google Mobile Ads và Odin theo README chính. Player chỉ hỗ trợ Android và
-iOS; bước kiểm build dừng target khác, còn preview dùng được trong Editor. Android
+Dev cài Google Mobile Ads và Odin theo README chính. Player desktop/WebGL đi qua
+bước kiểm build mà không cần cấu hình ID mobile. Pack ghi một lỗi khi khởi tạo,
+không tạo native client trên player này; API sau không lặp lỗi nền tảng. Dev phát
+quảng cáo thật dùng Android/iOS; preview dùng được trong Editor. Android
 phải chọn Standard trong Google Mobile Ads Settings. Nếu adapter AdMob được cài,
 trang Ads đưa cùng lỗi lên đầu và có nút **Use Standard**.
 
 Dev tạo ad sau bootstrap `SubsystemRegistration` và sau khi SDK Google khởi tạo.
-Thiếu platform bootstrap ném `InvalidOperationException` ngay khi tạo. Người bảo
+Thiếu platform bootstrap trên nền tảng hỗ trợ ném `InvalidOperationException` ngay khi tạo. Người bảo
 trì giữ `AlwaysLinkAssembly` cho hai transport: không có scene reference trực tiếp
 tới bootstrap. Editor compile cả Android/iOS để lộ lỗi C# sớm; player chỉ chứa
 transport của nền tảng đích. Assembly preview dùng constraint `UNITY_EDITOR` cùng

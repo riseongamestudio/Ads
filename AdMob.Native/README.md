@@ -35,6 +35,7 @@ Ads, và không biết gì về thứ được vẽ trên dưới nó ngoài b�
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Pack không dùng Odin, nhưng mọi pack RiseOn đều cần nó, để cài đặt như nhau |
 | `com.google.ads.mobile` 11.5.0 | Tự cài theo `package.json`, từ OpenUPM | Plugin Google Mobile Ads cho Unity. Plugin này mang theo SDK native (Android `play-services-ads`, iOS pod `Google-Mobile-Ads-SDK`) |
+| `com.riseon.ads` 6.0.0 | Tự cài theo `package.json`, từ registry RiseOn | Renderer preview dùng chung |
 | `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Bản xem trước trong Editor |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
@@ -45,7 +46,7 @@ project trước. Thiếu Odin thì project báo một lỗi từ
 ## Cài đặt
 
 **Registry RiseOn** (khuyên dùng): thêm registry RiseOn với scope `com.riseon`, và
-OpenUPM với scope `com.google` (plugin Google Mobile Ads), vào `Packages/manifest.json`,
+OpenUPM với scope `com.google`, `com.cysharp` (plugin Google Mobile Ads và UniTask của Core), vào `Packages/manifest.json`,
 rồi thêm package:
 
 <!-- riseon:self-install -->
@@ -60,7 +61,7 @@ rồi thêm package:
     {
       "name": "OpenUPM",
       "url": "https://package.openupm.com",
-      "scopes": ["com.google"]
+      "scopes": ["com.google", "com.cysharp"]
     }
   ],
   "dependencies": {
@@ -70,7 +71,7 @@ rồi thêm package:
 ```
 <!-- /riseon:self-install -->
 
-**Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần OpenUPM như ví
+**Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần registry RiseOn và OpenUPM như ví
 dụ trên. Rồi *Package Manager → + → Add package from git URL*:
 
 ```
@@ -139,7 +140,10 @@ safe area và lớp canvas; preview không chứng nhận creative mà mạng s�
 
 ## Build và khởi tạo
 
-Dev build player cho Android hoặc iOS; bước kiểm build dừng các target khác.
+Dev phát quảng cáo thật chọn Android hoặc iOS. Dev build desktop hoặc WebGL vẫn
+giữ package, không cần cấu hình ID mobile; pack ghi một lỗi khi khởi tạo trước
+scene đầu tiên và không tạo native client. Các lần gọi API sau không lặp lỗi nền
+tảng, readiness giữ false và lệnh hiện overlay trả sự kiện lỗi không hỗ trợ.
 Android dùng **Standard** trong Assets > Google Mobile Ads > Settings; Next-Gen
 thiếu class native-ad classic nên bị chặn. Khi cài adapter AdMob, trang Ads hiển
 thị lỗi này ở đầu trang với nút **Use Standard**. Preview vẫn chạy trong Editor.

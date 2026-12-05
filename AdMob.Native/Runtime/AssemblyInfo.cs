@@ -1,4 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
+using UnityEngine.Scripting;
+
+[assembly: AlwaysLinkAssembly]
 
 // The platform assemblies implement the internal client SPI; nobody else
 // gets to see it.

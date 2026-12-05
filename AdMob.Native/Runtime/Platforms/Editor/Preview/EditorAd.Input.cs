@@ -25,13 +25,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             if (inputDocument != null) CreateAction(action);
         }
 
-        private void RemoveAction(RectTransform rect) {
-            var index = actions.FindIndex(action => action.rect == rect);
-            if (index < 0) return;
-            actions[index].button?.RemoveFromHierarchy();
-            actions.RemoveAt(index);
-        }
-
         // Retire a replaced subtree before Unity destroys its transforms.
         private void RemoveActions(Transform parent) {
             for (var i = actions.Count - 1; i >= 0; --i) {
@@ -41,18 +34,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 action.rect = null;
                 actions.RemoveAt(i);
             }
-        }
-
-        private void CreateInput() {
-            inputSettings = ScriptableObject.CreateInstance<PanelSettings>();
-            var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(EditorAd).Assembly);
-            inputSettings.themeStyleSheet = UnityEditor.AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(package.assetPath + "/Editor/NativeAdPreview.tss");
-            if (inputSettings.themeStyleSheet == null) throw new InvalidOperationException("Native ad preview theme is missing.");
-            inputSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
-            inputSettings.sortingOrder = GetComponent<Canvas>().sortingOrder + .5f;
-            inputDocument = gameObject.AddComponent<UIDocument>();
-            inputDocument.panelSettings = inputSettings;
-            RebuildInput();
         }
 
         private void RebuildInput() {

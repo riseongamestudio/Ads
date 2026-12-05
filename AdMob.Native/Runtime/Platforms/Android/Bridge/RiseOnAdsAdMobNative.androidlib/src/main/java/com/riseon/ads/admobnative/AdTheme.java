@@ -5,13 +5,10 @@ import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
-import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
-import android.view.View;
-import android.view.ViewOutlineProvider;
 import android.widget.ImageView;
 
 // The colors every ad of the pack draws with, in the device's light or dark
@@ -33,14 +30,6 @@ final class AdTheme {
     // white text, solid so it reads the same over any picture - Google's
     // grey 700, 6:1 against the white.
     static final int ATTRIBUTION = 0xFF5F6368;
-    static final int ATTRIBUTION_TEXT = 0xFFFFFFFF;
-
-    // The rating's stars: Google's yellow filled on both appearances; the
-    // empty ones a grey that reads on the surface - Google's grey 300 on
-    // light, 700 on dark.
-    private static final int STAR_FILLED = 0xFFFBBC04;
-    private static final int LIGHT_STAR_EMPTY = 0xFFDADCE0;
-    private static final int DARK_STAR_EMPTY = 0xFF5F6368;
 
     // An app icon's corners, as a launcher rounds them.
     static final float ICON_CORNER_RATIO = 0.22f;
@@ -66,12 +55,7 @@ final class AdTheme {
         return IsDark(context) ? DARK_SURFACE : LIGHT_SURFACE;
     }
 
-    static Drawable ListingSurface(Context context) {
-        android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
-        surface.setColor(IsDark(context) ? 0xCC151517 : 0xD9FFFFFF);
-        surface.setCornerRadius(0);
-        return surface;
-    }
+
 
     static int Ink(Context context) {
         return IsDark(context) ? DARK_INK : LIGHT_INK;
@@ -81,13 +65,9 @@ final class AdTheme {
         return IsDark(context) ? DARK_GREY : LIGHT_GREY;
     }
 
-    static int StarFilled() {
-        return STAR_FILLED;
-    }
 
-    static int StarEmpty(boolean onDark) {
-        return onDark ? DARK_STAR_EMPTY : LIGHT_STAR_EMPTY;
-    }
+
+
 
     static int Primary(Context context) {
         return IsDark(context) ? DARK_PRIMARY : LIGHT_PRIMARY;

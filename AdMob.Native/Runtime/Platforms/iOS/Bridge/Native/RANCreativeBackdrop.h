@@ -15,7 +15,7 @@
 // on its own copy, which runs out from it to the band's edges.
 
 #import <UIKit/UIKit.h>
-#import "RANMeasureLayout.h"
+
 
 @class RANAdTextLabel;
 
@@ -29,23 +29,6 @@ NS_ASSUME_NONNULL_BEGIN
 // copy centred on the picture. An empty creative centres it on the band.
 - (void)ran_placeInBand:(CGRect)band creative:(CGRect)creative;
 
-@end
-
-// The bottom text block and its protection gradient, shared by cells and panels.
-@interface RANProtectionScrimView : RANFrameLayoutView
-@property (nonatomic, strong, nullable) UIImageView *icon;
-@property (nonatomic, weak, nullable) UIView *attribution;
-@property (nonatomic, readonly) CGRect attributionFrame;
-@property (nonatomic, strong, nullable) RANAdTextLabel *headline;
-@property (nonatomic, strong, nullable) RANAdTextLabel *body;
-@property (nonatomic, strong, nullable) RANAdTextLabel *advertiser;
-@property (nonatomic, strong, nullable) UIView *rating;
-@property (nonatomic, strong, nullable) UIButton *callToAction;
-@property (nonatomic) CGSize panelSize;
-@property (nonatomic) CGFloat minimumTextTop;
-// Extend only the protection surface, without granting space to content.
-@property (nonatomic) CGFloat bottomSurfaceInset;
-@property (nonatomic, readonly) CGFloat textTop;
 @end
 
 NS_ASSUME_NONNULL_END

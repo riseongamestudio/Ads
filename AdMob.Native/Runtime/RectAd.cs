@@ -29,6 +29,8 @@ namespace RiseOn.Ads.AdMob.Native {
         private IRectAdClient client;
 
         public RectAd(in Settings settings) : base(settings.AdUnitId, settings.Format) {
+            if (!AdPlatformRegistry.IsSupported) return;
+
             var platform = AdPlatformRegistry.Installed;
             if (platform == null) {
                 throw new InvalidOperationException(
@@ -39,9 +41,8 @@ namespace RiseOn.Ads.AdMob.Native {
         }
 
         /// <summary>
-        /// Sizes the rect, with its corner radius; 0 keeps the corners square.<br/>
-        /// Required before it can be placed or shown, and calling it again resizes it.<br/>
-        /// Every asset keeps clear of the curve - inset by just enough that its own corner touches the arc - except the background picture of the scrim layout, which fills the rect and is clipped by the curve instead.
+        /// Sizes the rect in pixels. The shared native layout recipe controls its 12 dp/pt frame radius.<br/>
+        /// The <paramref name="roundCornerPx"/> argument does not override the native recipe.
         /// </summary>
         public void SetSize(Vector2Int sizePx, int roundCornerPx = 0) {
             lock (nativeAdStateLock) {
@@ -57,7 +58,7 @@ namespace RiseOn.Ads.AdMob.Native {
         /// <summary>Where the rect's top-left corner goes, in pixels from the screen's top-left corner.</summary>
         public void SetPosition(Vector2Int positionPx) {
             lock (nativeAdStateLock) {
-                if (releasedManaged || WarnIfNotSized(nameof(SetPosition))) return;
+                if (releasedManaged || client == null || WarnIfNotSized(nameof(SetPosition))) return;
 
                 client?.SetPosition(positionPx);
             }
@@ -66,7 +67,7 @@ namespace RiseOn.Ads.AdMob.Native {
         /// <summary>Puts it on screen; <paramref name="onDisplayed"/> comes once an ad is on screen in it, which may be after an ad arrives.</summary>
         public void Show(Action onDisplayed = null) {
             lock (nativeAdStateLock) {
-                if (releasedManaged || WarnIfNotSized(nameof(Show))) return;
+                if (releasedManaged || client == null || WarnIfNotSized(nameof(Show))) return;
 
                 pendingOnDisplayed = onDisplayed;
                 visibleRequested = true;

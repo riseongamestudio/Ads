@@ -28,9 +28,6 @@ import java.util.ArrayList;
 final class RectAdPresentation extends FrameLayout
         implements NativeAdPresentation {
     private static final String TAG = "RectAd";
-    private static final int MIN_STABLE_LAYOUT_PASSES = 3;
-    private static final long MIN_FINAL_LAYOUT_OBSERVATION_MS = 80L;
-    private static final long MAX_FINAL_LAYOUT_OBSERVATION_MS = 500L;
     private static final long ROOT_READY_RECHECK_DELAY_MS = 50L;
     private static final long MAX_ROOT_WAIT_MS = 10_000L;
 
@@ -41,21 +38,14 @@ final class RectAdPresentation extends FrameLayout
     private int requestedY;
     private final int requestedWidth;
     private final int requestedHeight;
-    private final int roundCornerPx;
     private final NativeAdPresentation.Listener listener;
-    private final RectAdViewFactory viewFactory;
-    private final RectAdLayoutValidator validator;
-    private final RectAdLayoutEngine layoutEngine;
-    private final ArrayList<RectAdLayoutEngine.LayoutPlan>
-            layoutPlans = new ArrayList<>();
-
+    private NativeAdSurface surface;
     private NativeAdView nativeAdView;
-    private RectAdViewFactory.AssetViews boundViews;
-    private RectAdLayoutEngine.LayoutPlan activePlan;
-    private Drawable mainImage;
-    private int nextLayoutPlanIndex;
-    private String lastLayoutFailure;
-    private long finalLayoutObservationStartedAtMs;
+    private Slot activePlan;
+    private static final class Slot {
+        final int width, height;
+        Slot(int width, int height) { this.width=width; this.height=height; }
+    }
     private ViewGroup contentRoot;
     private Dialog hostDialog;
     private View.OnLayoutChangeListener rootLayoutListener;
@@ -100,33 +90,7 @@ final class RectAdPresentation extends FrameLayout
         this.requestedY = yPx;
         this.requestedWidth = widthPx;
         this.requestedHeight = heightPx;
-        // A radius past half the short side is a pill that no longer has
-        // straight edges to inset from; the cell caps it there.
-        this.roundCornerPx = Math.max(
-                0
-              , Math.min(roundCornerPx, Math.min(widthPx, heightPx) / 2));
         this.listener = listener;
-
-        float density =
-                activity.getResources().getDisplayMetrics().density;
-        viewFactory = new RectAdViewFactory(
-                activity
-              , nativeAd
-              , density
-              , Math.min(widthPx, heightPx)
-              , this.roundCornerPx);
-        validator = new RectAdLayoutValidator(
-                nativeAd
-              , density
-              , viewFactory);
-        layoutEngine = new RectAdLayoutEngine(
-                nativeAd
-              , xPx
-              , yPx
-              , widthPx
-              , heightPx
-              , viewFactory
-              , validator);
 
         setClickable(false);
         setFocusable(false);
@@ -151,6 +115,7 @@ final class RectAdPresentation extends FrameLayout
 
     void CommitAdClick() {
         clickCommitted = true;
+        if(surface!=null) surface.CommitAdClick();
     }
 
     @Override
@@ -184,45 +149,19 @@ final class RectAdPresentation extends FrameLayout
                     "Rect ad creative is missing required headline or CTA");
         }
 
-        mainImage = viewFactory.FindMainImage();
-        boolean hasVideo = viewFactory.HasVideoContent();
-        boolean hasMainImage = viewFactory.CanRenderMainImage(mainImage);
-        layoutPlans.clear();
-        layoutPlans.addAll(
-                layoutEngine.ChoosePlans(
-                        screenWidth
-                      , screenHeight
-                      , hasVideo
-                      , hasMainImage));
-        nextLayoutPlanIndex = 0;
-        lastLayoutFailure = null;
-        if (layoutPlans.isEmpty()) {
-            String rejectionSummary =
-                    layoutEngine.DescribeLastRejections();
-            return Fail(
-                    "Rect ad cannot build a policy-safe layout for "
-                            + DescribeRequestedRect()
-                            + "; hasVideo=" + hasVideo
-                            + "; hasMainImage=" + hasMainImage
-                            + (TextUtils.isEmpty(rejectionSummary)
-                                    ? ""
-                                    : "; rejected={"
-                                            + rejectionSummary + "}"));
-        }
-
-        if (!ActivateNextLayoutPlan()) {
-            return Fail(
-                    "Rect ad could not bind any policy-safe layout for "
-                            + DescribeRequestedRect()
-                            + DescribeLastLayoutFailure());
-        }
-
+        if (requestedWidth>screenWidth || requestedHeight>screenHeight || requestedWidth<=0 || requestedHeight<=0)
+            return Fail("Rect ad slot is outside the content root");
+        float density=getResources().getDisplayMetrics().density;
+        surface=new NativeAdSurface(activity,nativeAd,NativeAdSurface.Input(nativeAd,
+                NativeLayout.NativeForm.InFeed,requestedWidth/density,requestedHeight/density));
+        if(!surface.result.Renderable) { surface.Release(); return Fail(surface.result.Reason); }
+        activePlan=new Slot(requestedWidth,requestedHeight);
+        nativeAdView=surface.adView;
+        addView(surface,new FrameLayout.LayoutParams(-1,-1));
         setVisibility(INVISIBLE);
         if (!CreateAndShowHostDialog()) {
             return Fail("Rect ad could not create its presentation window");
         }
-        finalLayoutObservationStartedAtMs =
-                SystemClock.uptimeMillis();
         ObserveContentRootResize();
         ObserveFinalAssetGeometry();
         return true;
@@ -395,70 +334,6 @@ final class RectAdPresentation extends FrameLayout
         contentRoot.addOnLayoutChangeListener(rootLayoutListener);
     }
 
-    private boolean ActivateNextLayoutPlan() {
-        DestroyNativeAdView();
-        while (nextLayoutPlanIndex < layoutPlans.size()) {
-            RectAdLayoutEngine.LayoutPlan plan =
-                    layoutPlans.get(nextLayoutPlanIndex);
-            ++nextLayoutPlanIndex;
-            try {
-                RectAdViewFactory.NativeAdViewResult viewResult =
-                        viewFactory.BuildNativeAdView(plan, mainImage);
-                nativeAdView = viewResult.nativeAdView;
-                boundViews = viewResult.assetViews;
-                activePlan = plan;
-                ConfigureBackground();
-                addView(
-                        nativeAdView
-                      , new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                          , ViewGroup.LayoutParams.MATCH_PARENT));
-                if (getParent() != null
-                        && !UpdateHostLayoutForActivePlan()) {
-                    lastLayoutFailure =
-                            "layout no longer fits content root: "
-                                    + DescribePlan(plan);
-                    DestroyNativeAdView();
-                    continue;
-                }
-                return true;
-            } catch (RuntimeException exception) {
-                lastLayoutFailure =
-                        "failed to bind " + DescribePlan(plan)
-                                + ": " + exception.getMessage();
-                Log.d(TAG, lastLayoutFailure, exception);
-                DestroyNativeAdView();
-            }
-        }
-        return false;
-    }
-
-    private void RejectActivePlanAndTryNext(String reason) {
-        String rejectedPlan = DescribePlan(activePlan);
-        lastLayoutFailure = reason + "; rejected=" + rejectedPlan;
-        Log.d(TAG, lastLayoutFailure);
-        layoutReady = false;
-        setVisibility(INVISIBLE);
-
-        if (ActivateNextLayoutPlan()) {
-            Log.d(
-                    TAG
-                  , "Rect ad trying fallback layout "
-                            + DescribePlan(activePlan)
-                            + " after " + rejectedPlan);
-            ObserveFinalAssetGeometry();
-            RequestObservationPass();
-            return;
-        }
-
-        RecordFailure(
-                "Rect ad exhausted " + layoutPlans.size()
-                        + " policy-safe layout candidate(s) for "
-                        + DescribeRequestedRect()
-                        + DescribeLastLayoutFailure());
-        Dismiss(true);
-    }
-
     private boolean CreateAndShowHostDialog() {
         if (hostDialog != null || activePlan == null) return false;
 
@@ -563,11 +438,11 @@ final class RectAdPresentation extends FrameLayout
             return false;
         }
 
-        int actualX = RectAdLayoutEngine.Clamp(
+        int actualX = Clamp(
                 requestedX
               , 0
               , rootWidth - activePlan.width);
-        int actualY = RectAdLayoutEngine.Clamp(
+        int actualY = Clamp(
                 requestedY
               , 0
               , rootHeight - activePlan.height);
@@ -599,152 +474,24 @@ final class RectAdPresentation extends FrameLayout
     }
 
     private void DestroyNativeAdView() {
-        if (nativeAdView != null) {
-            removeView(nativeAdView);
-            nativeAdView.destroy();
-        }
-        nativeAdView = null;
-        boundViews = null;
-        activePlan = null;
-        layoutReady = false;
+        if(surface!=null) { surface.Release(); removeView(surface); }
+        surface=null; nativeAdView=null; activePlan=null; layoutReady=false;
     }
 
     private void ObserveFinalAssetGeometry() {
-        getViewTreeObserver().addOnPreDrawListener(
-                new ViewTreeObserver.OnPreDrawListener() {
-                    private int stablePasses;
-                    private int invalidStablePasses;
-                    private long lastGeometrySignature = Long.MIN_VALUE;
-                    private long lastInvalidGeometrySignature =
-                            Long.MIN_VALUE;
-                    private final long candidateObservationStartedAtMs =
-                            SystemClock.uptimeMillis();
-
-                    @Override
-                    public boolean onPreDraw() {
-                        ViewTreeObserver observer = getViewTreeObserver();
-                        if (dismissed || getParent() == null) {
-                            if (observer.isAlive()) {
-                                observer.removeOnPreDrawListener(this);
-                            }
-                            if (!dismissed) Dismiss(true, false);
-                            return true;
-                        }
-
-                        long nowMs = SystemClock.uptimeMillis();
-                        long candidateObservationMs = nowMs
-                                - candidateObservationStartedAtMs;
-                        long totalObservationMs = nowMs
-                                - finalLayoutObservationStartedAtMs;
-                        boolean validationDeadlineReached =
-                                totalObservationMs
-                                        >= MAX_FINAL_LAYOUT_OBSERVATION_MS;
-                        boolean hostFits = FitHostInsideContentRoot();
-                        boolean valid = hostFits
-                                && validator.ValidateAssetGeometry(
-                                        nativeAdView
-                                      , boundViews
-                                      , activePlan
-                                      , validationDeadlineReached);
-                        if (!valid) {
-                            long invalidGeometrySignature =
-                                    validator.GeometrySignature(
-                                            RectAdPresentation.this
-                                          , nativeAdView
-                                          , boundViews);
-                            if (invalidGeometrySignature
-                                    == lastInvalidGeometrySignature) {
-                                ++invalidStablePasses;
-                            } else {
-                                lastInvalidGeometrySignature =
-                                        invalidGeometrySignature;
-                                invalidStablePasses = 1;
-                            }
-                            boolean deterministicFailure =
-                                    invalidStablePasses
-                                            >= MIN_STABLE_LAYOUT_PASSES;
-                            boolean invalidObservationComplete =
-                                    deterministicFailure
-                                    || candidateObservationMs
-                                            >= MIN_FINAL_LAYOUT_OBSERVATION_MS;
-                            if (!invalidObservationComplete) {
-                                stablePasses = 0;
-                                lastGeometrySignature = Long.MIN_VALUE;
-                                RectAdPresentation.this
-                                        .RequestObservationPass();
-                                return true;
-                            }
-                            if (observer.isAlive()) {
-                                observer.removeOnPreDrawListener(this);
-                            }
-                            String validationReason =
-                                    hostFits
-                                            ? validator.GetLastFailureReason()
-                                            : "layout host is outside "
-                                                    + "content root";
-                            RejectActivePlanAndTryNext(
-                                    "Rect ad rejected after final layout; "
-                                            + "required asset is clipped, "
-                                            + "empty, or overlapping"
-                                            + (TextUtils.isEmpty(
-                                                    validationReason)
-                                                    ? ""
-                                                    : ": "
-                                                            + validationReason));
-                            return true;
-                        }
-                        invalidStablePasses = 0;
-                        lastInvalidGeometrySignature = Long.MIN_VALUE;
-
-                        long geometrySignature =
-                                validator.GeometrySignature(
-                                        RectAdPresentation.this
-                                      , nativeAdView
-                                      , boundViews);
-                        if (geometrySignature == lastGeometrySignature) {
-                            ++stablePasses;
-                        } else {
-                            lastGeometrySignature = geometrySignature;
-                            stablePasses = 1;
-                        }
-                        boolean observedLongEnough =
-                                candidateObservationMs
-                                        >= MIN_FINAL_LAYOUT_OBSERVATION_MS;
-                        if (stablePasses < MIN_STABLE_LAYOUT_PASSES
-                                || !observedLongEnough) {
-                            boolean stabilizationDeadlineReached =
-                                    candidateObservationMs
-                                            >= MAX_FINAL_LAYOUT_OBSERVATION_MS
-                                    || totalObservationMs
-                                                    >= MAX_FINAL_LAYOUT_OBSERVATION_MS
-                                            && observedLongEnough;
-                            if (stabilizationDeadlineReached) {
-                                if (observer.isAlive()) {
-                                    observer.removeOnPreDrawListener(this);
-                                }
-                                RejectActivePlanAndTryNext(
-                                        "Rect ad rejected after final layout; "
-                                                + "asset geometry did not "
-                                                + "become stable");
-                                return true;
-                            }
-                            RectAdPresentation.this
-                                    .RequestObservationPass();
-                            return true;
-                        }
-                        if (observer.isAlive()) {
-                            observer.removeOnPreDrawListener(this);
-                        }
-                        layoutReady = true;
-                        if (!readyNotified && listener != null) {
-                            readyNotified = true;
-                            listener.OnReady();
-                        }
-                        ApplyRequestedVisibility();
-                        return true;
-                    }
-                });
+        getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            public boolean onPreDraw() {
+                if(dismissed || surface==null) { Remove(); return true; }
+                if(surface.getWidth()<=0 || surface.getHeight()<=0) return true;
+                Remove();
+                layoutReady=true;
+                if(!readyNotified && listener!=null) { readyNotified=true; listener.OnReady(); }
+                ApplyRequestedVisibility(); return true;
+            }
+            private void Remove() { if(getViewTreeObserver().isAlive()) getViewTreeObserver().removeOnPreDrawListener(this); }
+        });
     }
+    private static int Clamp(int value,int min,int max) { return Math.max(min,Math.min(max,value)); }
 
     boolean SetVisible(boolean visible) {
         if (dismissed) return false;
@@ -766,7 +513,7 @@ final class RectAdPresentation extends FrameLayout
 
         requestedX = xPx;
         requestedY = yPx;
-        layoutEngine.SetPosition(xPx, yPx);
+
 
         boolean fitted = FitHostInsideContentRoot();
         if (fitted) RequestObservationPass();
@@ -880,8 +627,8 @@ final class RectAdPresentation extends FrameLayout
             ViewParentCompat.RemoveFromParent(this);
         }
         DestroyNativeAdView();
-        layoutPlans.clear();
-        layoutEngine.Clear();
+
+
 
         if (notify && listener != null) listener.OnDismissed();
     }
@@ -936,50 +683,10 @@ final class RectAdPresentation extends FrameLayout
     }
 
     // The cell is the theme's surface, as every panel of the pack is.
-    private void ConfigureBackground() {
-        int backgroundColor = AdTheme.Surface(activity);
-        if (roundCornerPx <= 0) {
-            setBackgroundColor(backgroundColor);
-            setClipToOutline(false);
-            return;
-        }
-        // The rounded backdrop doubles as the clip: everything inside the
-        // cell is cut to the same curve, which is what lets the scrim
-        // layout's background picture fill the cell edge to edge and still
-        // end at the corner. The assets in front keep clear of the curve
-        // on their own (RectAdViewFactory's corner inset); the clip is
-        // only ever visible on the one view that is meant to run under it.
-        GradientDrawable background = new GradientDrawable();
-        background.setShape(GradientDrawable.RECTANGLE);
-        background.setColor(backgroundColor);
-        setBackground(background);
-        RoundedSurface.Apply(this, roundCornerPx, 0f);
-    }
+    private void ConfigureBackground() { setBackgroundColor(Color.TRANSPARENT); setClipToOutline(false); }
 
-    private void LogAdjustmentIfNeeded(
-            RectAdLayoutEngine.LayoutPlan plan
-          , int actualX
-          , int actualY) {
-        if (actualX == requestedX
-                && actualY == requestedY
-                && plan.width == requestedWidth
-                && plan.height == requestedHeight) {
-            return;
-        }
-        Log.d(
-                TAG
-              , "Rect ad adjusted: requested=["
-                        + requestedX + "," + requestedY + ","
-                        + requestedWidth + "," + requestedHeight
-                        + "] actual=[" + actualX + "," + actualY + ","
-                        + plan.width + "," + plan.height
-                        + "] template="
-                        + RectAdLayoutEngine.TemplateName(
-                                plan.template)
-                        + " tier="
-                        + RectAdLayoutEngine.TierName(plan.tier)
-                        + " media="
-                        + RectAdLayoutEngine.MediaName(plan));
+    private void LogAdjustmentIfNeeded(Slot plan,int x,int y) {
+        Log.d(TAG,"Rect ad ["+x+","+y+","+plan.width+","+plan.height+"]");
     }
 
     private boolean Fail(String message) {
@@ -1006,28 +713,6 @@ final class RectAdPresentation extends FrameLayout
                 + Math.round(requestedWidth / density) + ","
                 + Math.round(requestedHeight / density) + "]dp"
                 + " (density=" + density + ")";
-    }
-
-    private String DescribeLastLayoutFailure() {
-        return TextUtils.isEmpty(lastLayoutFailure)
-                ? ""
-                : "; lastFailure=" + lastLayoutFailure;
-    }
-
-    private static String DescribePlan(
-            RectAdLayoutEngine.LayoutPlan plan) {
-        if (plan == null) return "none";
-        return RectAdLayoutEngine.TemplateName(plan.template)
-                + "/" + RectAdLayoutEngine.TierName(plan.tier)
-                + "/" + RectAdLayoutEngine.MediaName(plan)
-                + "/icon=" + plan.showIcon
-                + "/body=" + plan.showBody
-                + "/advertiser=" + plan.showAdvertiser
-                + "/rating=" + plan.showRating
-                + "/textx" + plan.textScale
-                + "/marq=" + (plan.marqueeHeadline
-                        ? "all"
-                        : plan.marqueeSecondary ? "sec" : "none");
     }
 
 

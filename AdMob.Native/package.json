@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "com.google.ads.mobile": "11.5.0",
-    "com.unity.ugui": "2.0.0"
+    "com.unity.ugui": "2.0.0",
+    "com.riseon.ads": "6.0.0"
   },
   "repository": {
     "type": "git",

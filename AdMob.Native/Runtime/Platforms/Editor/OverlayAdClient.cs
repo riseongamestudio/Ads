@@ -76,6 +76,13 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                   , callbacks.OnDisplayed
                   , slideIn
                   , slideOutOnClose);
+                if (preview.IsLayoutUnrenderable) {
+                    var reason = preview.LayoutFailure;
+                    preview.Release();
+                    preview = null;
+                    callbacks.OnShowCompleted(showId, reason, true, adReady ? 1 : 0);
+                    return;
+                }
                 // A panel that slides reports itself once it has arrived;
                 // anything else is on screen already.
                 if (!slideIn || config.Mode is not EditorAdMode.Collapsible) {

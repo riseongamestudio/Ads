@@ -6,6 +6,22 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+### Thay đổi
+
+- Dev dùng Native AdMob cài Ads Core từ 6.0.0 theo renderer preview dùng chung hiện hành.
+
+- Dev build desktop/WebGL giữ package mà không cấu hình ID mobile; Native AdMob ghi một lỗi khi khởi tạo, không tạo native client và không lặp lỗi ở từng API. Lệnh hiện overlay báo lỗi không hỗ trợ qua callback, readiness giữ false.
+- Dev build Android vẫn phải chọn Standard trong Google Mobile Ads Settings; Next-Gen vẫn dừng build với lỗi cấu hình.
+- Người bảo trì tìm helper tạo input preview ngay cuối `Show` với context tường minh; helper xóa action không còn caller được bỏ sau khi owner thay layout chung.
+
+
+### Changed
+
+- Android, iOS and Editor native forms use the shared reference layout for interstitials, end cards, app open, collapsible panels and in-feed cells. Media uses a blurred backdrop and a complete fitted creative; icon stand-ins keep the identity icon, and compact controls use the returned tab.
+- Production text measurement shares the renderer's fonts and whole-line settings. Java and Objective-C ports have 612 golden cases each; retired per-form layout searches and fallbacks are removed.
+- Editor previews now require `com.riseon.ads` 6.0.0 for the shared solver and renderer. In-feed corner radius follows the 12 dp/pt recipe; `roundCornerPx` no longer changes AdMob Native cells. Existing slot sizes and positions remain in pixels.
+- Người bảo trì phát hành Native AdMob major 5.0.0 khi gộp layout hiện hành: `RectAd.SetSize(..., roundCornerPx)` giữ tham số nhưng không còn đổi bán kính; dev dùng recipe 12 dp/pt. Version package giữ nguyên tới bước phát hành.
+
 ## [4.0.3] - 2026-12-05
 
 ### Phát hành

@@ -2,7 +2,10 @@
     "name": "RiseOn.Ads.AdMob.Native.Platforms.Editor",
     "rootNamespace": "RiseOn.Ads.AdMob.Native.Platforms.Editor",
     "references": [
-        "RiseOn.Ads.AdMob.Native"
+        "RiseOn.Ads.AdMob.Native",
+        "RiseOn.Ads",
+        "RiseOn.Ads.Platforms.Editor",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
