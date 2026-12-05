@@ -9,12 +9,17 @@ namespace RiseOn.Ads.Platforms.IOS {
         [DllImport("__Internal")]
         private static extern float ROAdsScreenScale();
 
+        [DllImport("__Internal")]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool ROAdsIsDark();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Install() {
             if (Application.platform is not RuntimePlatform.IPhonePlayer) return;
 
-            BannerViewport.WidthInUnits = ROAdsViewWidth;
-            BannerViewport.NativePixelsPerUnit = ROAdsScreenScale;
+            AdsToolkitView.isDark = ROAdsIsDark;
+            BannerViewport.widthInUnits = ROAdsViewWidth;
+            BannerViewport.nativePixelsPerUnit = ROAdsScreenScale;
         }
     }
 }

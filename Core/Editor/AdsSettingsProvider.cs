@@ -67,6 +67,14 @@ namespace RiseOn.Ads.Editor {
                 }, settings, field);
             }
 
+            if (settings.debuggerSortingOrder is < 20000 or > 29999) {
+                var field = nameof(AdsSettings.debuggerSortingOrder);
+                yield return new SettingsIssue(BuildTarget.NoTarget, true, "Debugger Sorting Order must be between 20000 and 29999.", "Edit debugger order", () => {
+                    Open();
+                    SettingsFocus.Request(settings, field);
+                }, settings, field);
+            }
+
             foreach (var issue in AdsSetupIssues.Collect(settings)) yield return issue;
 
             var candidates = Candidates();

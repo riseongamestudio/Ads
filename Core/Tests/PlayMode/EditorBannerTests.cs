@@ -6,6 +6,7 @@ using NUnit.Framework;
 using RiseOn.Consent;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace RiseOn.Ads.Tests.PlayMode {
@@ -28,13 +29,13 @@ namespace RiseOn.Ads.Tests.PlayMode {
                     JsonUtility.FromJsonOverwrite("{\"adaptive\":" + (adaptive ? "true" : "false") + "}", settings.Formats.Banner);
                     standIn.RefreshBanner();
                     standIn.ShowBanner();
-                    Canvas.ForceUpdateCanvases();
+                    yield return null;
+                    yield return null;
                     var root = GameObject.Find("Banner Placeholder");
                     Assert.That(root, Is.Not.Null);
-                    var slot = (RectTransform) root.transform.GetChild(0).GetChild(0);
-                    var corners = new Vector3[4];
-                    slot.GetWorldCorners(corners);
-                    var pixels = Mathf.Abs(RectTransformUtility.WorldToScreenPoint(null, corners[1]).y - RectTransformUtility.WorldToScreenPoint(null, corners[0]).y);
+                    var document = root.GetComponent<UIDocument>();
+                    var slot = document.rootVisualElement.Q("banner-slot");
+                    var pixels = slot.worldBound.height * document.panelSettings.scale;
                     Assert.That(snapshot.HeightPx, Is.GreaterThan(0));
                     Assert.That(pixels, Is.EqualTo(snapshot.HeightPx).Within(.01f));
                     standIn.HideBanner();

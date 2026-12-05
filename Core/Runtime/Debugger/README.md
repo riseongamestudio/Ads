@@ -56,13 +56,13 @@ của game và tester dùng nó trên máy.
 
 ## Lớp và chạm
 
-- Cửa sổ là một canvas uGUI `Screen Space - Overlay`, sorting order 25000 (dưới các canvas ad ở dải OS), có lớp
-  nền mờ phủ cả màn hình. Lớp nền nhận mọi chạm qua EventSystem, nên nút uGUI và
-  raycaster của game nằm dưới không nhận được. Code của game đọc chạm thẳng từ
-  `Input` hay Input System thì vẫn nhận, game tự bỏ qua khi `AdsDebugger.IsShowing`.
-- Scene chưa có EventSystem thì cửa sổ tự tạo một cái (dùng
-  `InputSystemUIInputModule` khi project bật Input System, không thì
-  `StandaloneInputModule`) và xóa nó khi đóng.
+- Dev mở cửa sổ nhận một `UIDocument`, panel sorting order lấy từ **Debugger Sorting
+  Order** của trang Ads (20000–29999, mặc định 25000), dưới preview quảng cáo. Cửa sổ
+  dùng skin Editor khi giả lập, giao diện sáng/tối của Android/iOS trên thiết bị.
+- Dev không cần thêm EventSystem. Pack không tạo, thay thế hoặc xóa EventSystem và
+  input module của game; Unity tự kết hợp UI Toolkit với EventSystem nếu có.
+  Nền mờ của cửa sổ nhận chạm, phần nội dung cuộn được trên màn hình nhỏ. Code game
+  đọc input trực tiếp vẫn phải bỏ qua input khi `AdsDebugger.IsShowing`.
 - Banner, MRec và native là view của nền tảng, nằm **trên** mọi thứ Unity vẽ, kể
   cả cửa sổ này. Ẩn các ad đó trước khi mở cửa sổ: chạm vào chỗ ad đè lên là bấm
   vào ad, một click người chơi không định bấm.

@@ -7,3 +7,6 @@ extern "C" float ROAdsViewWidth() {
 extern "C" float ROAdsScreenScale() {
     return UIScreen.mainScreen.scale;
 }
+extern "C" bool ROAdsIsDark() {
+    return UnityGetGLView().traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+}

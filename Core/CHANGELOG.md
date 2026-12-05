@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+### Đổi
+
+- Dev thử banner, MRec, full-screen và AdsDebugger dùng UI Toolkit/UIDocument; pack không tạo EventSystem hoặc input module. CTA, nút đóng, pause và bộ đếm thưởng chạy qua Toolkit; panel và ảnh end card được giải phóng khi đóng view.
+- Dev đặt Debugger Order tại trang Ads (20000–29999, mặc định 25000). Debugger theo skin Editor hoặc appearance Android/iOS; preview giữ Editor Sorting Order.
+- Người bảo trì dùng field nội bộ lowerCamelCase, SafeWidth dạng block và helper chiều cao adaptive là static local của BannerHeight.
+
 ### Thêm
 
 - BannerInset áp chiều cao banner Ads cung cấp lên anchors của container nội dung; event sticky BannerInsetChanged nhận snapshot ngay, gồm vị trí và pixel Unity, không có safe margin.

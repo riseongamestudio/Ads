@@ -94,7 +94,7 @@ namespace RiseOn.Ads.Tests.PlayMode {
             thread.Join();
             Assert.That(snapshot.HeightPx, Is.Zero);
             // Invalidate a queued report as a viewport change does, before Unity drains its queue.
-            Interlocked.Increment(ref context.Revision);
+            Interlocked.Increment(ref context.revision);
             yield return null;
             Assert.That(snapshot.HeightPx, Is.Zero);
             thread = new Thread(() => context.ReportBannerHeight(240));

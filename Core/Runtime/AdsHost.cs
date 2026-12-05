@@ -60,7 +60,7 @@ namespace RiseOn.Ads {
                         if (mediation.Id != id || mediation is not IAdMediationBanner) continue;
                         if (!standIns.ContainsKey(mediation) && !mediation.IsInitialized) continue;
 
-                        if (mediationContexts.TryGetValue(mediation, out var context)) height = context.Height ?? 0;
+                        if (mediationContexts.TryGetValue(mediation, out var context)) height = context.height ?? 0;
                         found = true;
                         break;
                     }
@@ -83,8 +83,8 @@ namespace RiseOn.Ads {
             bannerPosition = banner.Position;
             bannerAdaptive = banner.Adaptive;
             foreach (var context in mediationContexts.Values) {
-                Interlocked.Increment(ref context.Revision);
-                context.Height = null;
+                Interlocked.Increment(ref context.revision);
+                context.height = null;
             }
             refreshingBanner = true;
             try {
@@ -672,8 +672,8 @@ namespace RiseOn.Ads {
             private readonly AdsHost owner;
             private readonly IAdMediation mediation;
             private string MediationId => mediation.Id;
-            internal int Revision;
-            internal float? Height;
+            internal int revision;
+            internal float? height;
 
             internal MediationContext(AdsHost owner, IAdMediation mediation, AdFormatSettings formats) {
                 this.owner = owner;
@@ -682,19 +682,19 @@ namespace RiseOn.Ads {
             }
 
             public void ReportBannerHeight(float? heightPx) {
-                var revision = Volatile.Read(ref Revision);
+                var revision = Volatile.Read(ref this.revision);
                 if (PlayerLoopHelper.IsMainThread) Apply(this, revision, heightPx);
                 else UniTask.Post(() => Apply(this, revision, heightPx));
 
                 static void Apply(MediationContext context, int revision, float? height) {
-                    if (context.owner.disposed || revision != context.Revision
+                    if (context.owner.disposed || revision != context.revision
                         || !context.owner.mediationContexts.TryGetValue(context.mediation, out var current) || current != context) return;
 
                     if (height.HasValue && (float.IsNaN(height.Value) || float.IsInfinity(height.Value) || height.Value < 0)) {
                         Debug.LogError($"Ads: {context.MediationId} reported an invalid banner height: {height}");
                         height = null;
                     }
-                    context.Height = height;
+                    context.height = height;
                     context.owner.PublishBannerInset();
                 }
             }

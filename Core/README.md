@@ -38,7 +38,8 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 | `com.riseon.utils` 3.0.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
 | `com.riseon.serializables` 2.0.1 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
 | `com.cysharp.unitask` 2.5.11 | Tự cài theo `package.json`, từ OpenUPM | Các hàm `async` |
-| `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Màn che và ad mẫu trong Editor, cửa sổ `AdsDebugger` |
+| `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Màn che chỉ vẽ trong Editor và RectTransform nội dung game |
+| `com.unity.modules.uielements` 1.0.0 | Tự cài theo `package.json` | UI Toolkit cho placeholder và AdsDebugger |
 | Ít nhất một adapter | `com.riseon.ads.admob`, `com.riseon.ads.max` hoặc `com.riseon.ads.levelplay` | Mediation chạy quảng cáo |
 | `com.riseon.firebase.remoteconfig` (tùy chọn) | Cài tay | Mở các ô chọn key Remote Config: ô cuối dòng **Mediations** của mỗi format trong mục Formats, và ô cuối dòng của mỗi field `AdRemoteSetting` của lớp manager (giãn cách, end card... của `DefaultAdsManager`). Không có pack thì các ô đó mờ, ghi **No Remote Config** |
 
@@ -235,6 +236,7 @@ Inspector của asset chỉ có nút mở trang này.
 |---|---|
 | Editor Sorting Order | Ô số trên thanh: sorting order chung của các canvas ad giả và preview native trong Editor, mặc định **30000**, nhận **30000–32767**. Dev đặt canvas game dưới số này; mở mục để xem từng canvas. Giá trị asset ngoài dải được báo lỗi tại field để dev chủ động sửa |
 | Manager | Lớp manager của project: ô script trên thanh (chỉ đọc). Field của lớp hiện bên trong; lớp không có field nào thì thanh không gập mở |
+| Debugger Order | Dev đặt thứ tự panel UI Toolkit của AdsDebugger trong dải 20000–29999, mặc định 25000; game UI đặt dưới, preview quảng cáo đặt trên |
 | Mediations | Các SDK quảng cáo. Mỗi class mediation trong project, cả adapter của pack lẫn class game tự viết, tự có một dòng gập mở; trang tự thêm khi class mới compile, không có bước thêm vào danh sách. Mediation không format nào dùng thì không khởi động. Alt+click mở hay gập cả nhánh. Bên trong, trên cùng là thiết lập của mediation (như App Key của LevelPlay) và của SDK, phần của SDK đọc và ghi thẳng vào file settings của chính SDK (xem README của từng mediation); dưới đó là mục con **Networks**, gập sẵn: các network mà SDK của mediation mediate, phiên bản adapter của từng network trong project, và cài, cập nhật, gỡ adapter theo đúng cách của SDK đó (LevelPlay chỉ có nút mở Network Manager của nó; xem mục Network trong README của từng adapter); dưới cùng là mục con **Formats** của mediation, mỗi format một mục con, unit id Android và iOS nằm ngay trên thanh của mục con; format có thêm thiết lập (như **Cache Size** của format native AdMob) thì gập mở được, và format không có thì đứng trước. Adapter của pack (AdMob, MAX, LevelPlay) có dòng dù chưa cài, như network trong mục **Networks**: cột giá trị ghi phiên bản trong project (chưa cài thì **Not installed**), kèm nút cuối dòng. **Install** thêm package của adapter qua Package Manager. Core cài từ thư mục local thì lấy từ thư mục cùng tên adapter cạnh `Core`; thiếu thư mục đó thì dòng không có **Install**, tooltip ghi đường dẫn thiếu. Core cài từ registry thì **Install** hỏi phiên bản, liệt kê các phiên bản registry có, mới nhất trước; danh sách chưa đọc xong (đang đọc, registry lỗi) thì **Install** cài thẳng bản mới nhất. Đã cài từ registry thì bấm vào phiên bản để chọn phiên bản khác, cũ hơn cũng được; có phiên bản mới hơn thì cột ghi `cũ → mới` kèm nút **Update**, và **Update All** trên thanh cập nhật mọi adapter cũ. Danh sách phiên bản đọc từ registry lần đầu mở trang trong mỗi phiên Editor; nút làm mới trên thanh đọc lại. **Uninstall** (khi manifest có tên adapter) hỏi lại một lần, kèm danh sách format đang dùng mediation, bỏ mediation khỏi danh sách và khỏi mọi format, rồi gỡ package. Unit id và thiết lập format của nó trong asset của pack mất theo; file settings của SDK trong `Assets` giữ nguyên, và package SDK chỉ được gỡ theo khi manifest không ghi nó trực tiếp. Cài, cập nhật, gỡ lỗi (ví dụ manifest thiếu scoped registry của SDK, xem README của adapter) thì Console báo `Installing … failed: …` (hay `Updating`, `Uninstalling`). Từ lúc bấm tới khi Package Manager xong, nút vừa bấm quay tại chỗ (di chuột lên nó thì ghi việc đang chạy, như **Uninstalling LevelPlay**), và mọi nút cài, gỡ trên trang mờ đi, vì Package Manager resolve lại mọi package rồi Unity mới compile |
 | Formats | Mỗi format một mục con, theo thứ tự Banner, MRec, Interstitial, Rewarded, Rewarded Interstitial, App Open, rồi các format native. Thanh của mục luôn một dòng: tên format, nút tách, ô mediation, rồi ô key Remote Config. Cột tên rộng bằng tên format dài nhất, nên mọi thanh thẳng cột. Ô mediation ghi các mediation phục vụ format theo thứ tự thử, như `AdMob → MAX`; ô hẹp không đủ chỗ cho tên thì mỗi tên thành icon của mediation, mũi tên giữ nguyên (mediation không có icon thì giữ tên, cắt bằng "…"); di chuột lên ô thì tooltip ghi đủ. Không mediation nào thì ô ghi **Off** và format tắt. Bấm ô thì mở drop-down chọn như mọi ô chọn của trang: các mediation đang dùng có dấu tích, theo thứ tự, cuối dòng có tay cầm; dưới đó là các mediation khác của trang phục vụ được format (format native chỉ AdMob; App Open có AdMob, MAX; Rewarded Interstitial chỉ AdMob). Bấm một dòng thì bỏ mediation khỏi format, hoặc thêm vào cuối; kéo một dòng có dấu tích lên xuống để đổi thứ tự, các dòng khác dạt ra nhường chỗ. Drop-down mở tới khi bấm ra ngoài hay Esc; mỗi thay đổi là một bước Ctrl+Z, và file asset chỉ ghi xuống đĩa một lần khi drop-down đóng. Nút tách (trước ô mediation) cho format mà mỗi nền tảng dùng mediation khác: bấm thì ô thành hai ô trên cùng dòng, ô sau icon Android và ô sau icon Apple, iOS bắt đầu bằng danh sách đang có; khi đã tách, nút là icon xích: bấm thì gộp lại, giữ danh sách Android. Phần sau nút chia ba phần bằng nhau cho ô Android, ô iOS và ô key, không kể icon và khoảng cách; chưa tách thì ô mediation lấy chỗ của hai ô ấy cùng icon và khoảng cách giữa chúng, nên ô key đứng cùng một cột ở mọi thanh và cả ba co giãn theo cửa sổ. Ô key ở cuối thanh chọn một key kiểu chuỗi của `com.riseon.firebase.remoteconfig` cho danh sách mediation (khai key ở trang **RiseOn > Firebase > Remote Config**), **No Remote Key** là không dùng key; project không có pack đó thì ô mờ, ghi **No Remote Config**. Một key dùng cho cả hai nền tảng; muốn mỗi nền tảng một giá trị thì đặt condition theo nền tảng trên console. Giá trị là id mediation cách nhau bằng dấu phẩy, tốt nhất trước, ví dụ `max,admob`; `off` tắt format; giá trị rỗng thì dùng danh sách trên thanh. Id không có trong Mediations bị bỏ, kèm cảnh báo trong Console; id nào cũng bị bỏ thì format tắt, như `off`. Có ít nhất một format chọn key thì mediation khởi động sau khi Remote Config xong lần mở game, theo giá trị nó có lúc đó. Format có cách hiện để chỉnh thì mục gập mở được, gập sẵn với format native; bên trong là cách hiện đó, mediation nào phục vụ format cũng làm theo, chung cho cả hai nền tảng: Banner có **Position** (bốn góc, giữa trên, giữa dưới, chính giữa vùng an toàn) và **Adaptive** (bật thì rộng hết màn hình, cao theo banner adaptive của mạng; tắt thì 320×50); MRec có **Position**; Native Interstitial, Native App Open, Native End Card có **Close** (số giây chờ, cạnh đặt nút đóng, chỗ đồng hồ, bấm đóng thì mở quảng cáo); Native Collapsible có **Height Ratio** (phần chiều cao màn hình panel chiếm, từ đáy) và **Close**. **Close** là cách đóng khi lời gọi hiện ad không truyền `close` của riêng nó (xem `AdsSdk`). Format không có gì để chỉnh thì mục chỉ có thanh. Màu ad native theo theme sáng hay tối của máy. |
 
@@ -421,76 +423,34 @@ cho mọi target khác); unit id thì dùng của Android, ô Android trống th
 Mediation có tên trong các danh sách ưu tiên coi như khởi động không cần SDK và có ad
 sẵn cho các định dạng đó; mediation có cả native thì ad giả có sau khi SDK của nó
 khởi động xong cho native, và không có nếu lần khởi động đó lỗi. Pack vẽ ad giả ghi
-tên mediation đang phục vụ, cùng bố cục với ad native của pack AdMob.Native:
+tên mediation đang phục vụ qua `UIDocument`; các nút dùng UI Toolkit nên dev không
+cần thêm EventSystem. Scene có EventSystem thì Unity dùng cơ chế kết hợp input của
+UI Toolkit; pack không tạo, sửa hoặc xóa EventSystem/input module của game.
 
-- Interstitial: phủ cả màn hình trên màu mặt của theme, như ad full-screen của các
-  mạng (ảnh rộng hết màn hình, logo, tên, nhà quảng cáo, mô tả, nút Install hình viên
-  thuốc ở đáy, badge Ad và AdChoices trên góc ảnh), nút đóng tròn ở góc
-  phải trên.
-- Rewarded và rewarded interstitial: trang app (icon, tên, điểm, thể loại, video,
-  nút Install ở đáy) với nhãn "Reward in N seconds" ở góc phải trên. Video có nút dừng
-  rồi nút loa (dấu trắng) trong ô chữ nhật 72×40 point phủ đen 30%, sát góc trái dưới,
-  như player của ad video. Hai nút bấm được: nút dừng dừng bộ đếm thưởng và đổi thành
-  dấu chạy, bấm lại thì đếm tiếp; nút loa đổi giữa dấu loa và dấu tắt tiếng (ad giả
-  không có tiếng). Badge Ad và AdChoices sát hai góc trên. Màn dọc thì dải
-  video cao hết phần trang còn trống, chỗ video không phủ là bản mờ của video, đồng
-  tâm với video, không tối đi; màn ngang thì bản mờ chạy từ mép trái màn hình tới mép
-  phải video, cao hết màn hình. Hết 5 giây nhãn thành "Reward granted", end card hiện
-  lên và ad đóng được; đóng là nhận thưởng. End card đứng trên trang làm mờ nhẹ (vẫn
-  nhận ra hình trang) và phủ đen 60% (trang còn khoảng 40% độ sáng), như end card của
-  Google; badge Ad ở góc trái trên của thẻ end card, lùi vừa đủ khỏi góc bo.
-- App open: thanh trên cùng có icon và tên game, spinner trong 2 giây đầu rồi
-  "Continue to app"; bấm thanh để đóng. Dưới thanh là một thẻ bo góc (cùng nội dung
-  như interstitial) giữa màn hình, game tối đi phía sau.
-- Banner 320×50 point (Adaptive thì rộng hết vùng an toàn, cao theo bảng chiều cao
-  anchored adaptive banner của Google Mobile Ads SDK cho chiều rộng đó, trong khoảng 50
-  đến 90 point và không quá 15% chiều cao màn hình) và MRec 300×250 point, mỗi
-  cái ở chỗ chọn trong mục Formats; hai cái cùng chỗ thì đè lên nhau, như trên máy.
-  MRec có badge Ad và AdChoices trên hai góc trên của ảnh, dòng nhà quảng cáo thẳng
-  hàng với headline; banner không có ảnh nên badge Ad đứng trước dòng nhà quảng cáo.
+- Dev thử interstitial thấy creative, icon, nhà quảng cáo, điểm, mô tả và nút Install;
+  nút đóng ở góc phải trên dùng được ngay. Màn ngang đặt creative cạnh nội dung,
+  màn dọc xếp thành cột; nội dung dài cuộn được.
+- Dev thử rewarded/rewarded interstitial nhận bộ đếm 5 giây; nút pause dừng rồi tiếp
+  tục bộ đếm, nút âm thanh đổi nhãn vì ad giả không có tiếng. Hết bộ đếm hiện end card
+  trên bản chụp trang được box-blur 3 lượt, bán kính 2px, phủ đen 60%; đóng mới nhận
+  thưởng. Batchmode/nographics không có frame chụp, nên test chỉ kiểm state end card.
+- Dev thử app open thấy tên game và nút Continue to app, chỉ đóng được sau 2 giây;
+  game tối đi phía sau thẻ quảng cáo.
+- Dev thử banner nhận slot chuẩn 320×50 point; Adaptive rộng bằng safe area, dùng
+  cùng hàm chiều cao anchored adaptive với snapshot BannerInset (50–90 point, cap 15%
+  chiều cao màn hình). MRec dùng 300×250 point. Vị trí lấy từ Formats, chỉ slot quảng
+  cáo nhận chạm; vùng ngoài slot tiếp tục tới game.
+- Dev bấm Install mở trang của mediation; Ad và AdChoices đánh dấu quảng cáo thử.
+  Mọi preview theo skin Editor và Editor Sorting Order; panel được hủy khi ẩn view.
 
-Bản mờ của creative trong ad giả làm như trên máy: creative giả (gradient, đĩa sáng,
-chữ) vẽ nhỏ còn 48px cạnh dài rồi box-blur 3 lượt bán kính 2px, nên thấy được màu và
-hình nhòe của creative, cùng độ sáng với creative.
+Dev đặt canvas/panel game dưới **Editor Sorting Order** (mặc định 30000, dải
+30000–32767). `AdsEditorLayers` cung cấp cùng số cho các lớp ad; `Step` bằng 0,
+nên dev không đặt UI game xen giữa các lớp. Debugger dùng **Debugger Order** riêng,
+mặc định 25000. Asset có số ngoài dải được báo lỗi để dev chủ động sửa trên trang Ads.
 
-Badge Ad và AdChoices của mọi ad giả theo build target đang chọn: Android thì vuông
-góc, iOS thì bo góc, như ad thật trên từng nền tảng.
-
-Theme của Editor (sáng/tối) chọn màu cho mọi ad giả. Kích thước tính như trên điện
-thoại rộng 360 point. Game view nằm ngang thì interstitial và thẻ app open để ảnh bên
-trái, chữ bên phải, và rewarded để video bên trái, trang app bên phải. Chữ và nút của
-interstitial không rộng quá 560 point, thẻ app open không rộng quá 440 point (ngang
-760 point), nên trên tablet chúng đứng giữa thay vì kéo hết bề ngang. Nút Install mở
-trang của mediation phục vụ ad (AdMob, MAX, LevelPlay), như ad thật mở trang của nhà
-quảng cáo; ad vẫn ở trên màn hình. Native vẫn dùng bản xem trước của mediation, nên
-mediation phục vụ native vẫn khởi động SDK cho các định dạng native.
-
-Dev đặt canvas game dưới **Editor Sorting Order**. Các canvas Screen Space Overlay
-của ad giả dùng trực tiếp số này, mặc định **30000**, trong dải OS **30000–32767**:
-
-| Canvas | Sorting order |
-|---|---|
-| Banner, MRec, view không đánh dấu | Editor Sorting Order |
-| Native in-feed, native MRec | Editor Sorting Order |
-| Màn che half-screen | Editor Sorting Order |
-| Collapsible | Editor Sorting Order |
-| Màn che full-screen | Editor Sorting Order |
-| Ad full-screen | Editor Sorting Order |
-
-Dev dùng `AdsEditorLayers` để lấy số cho từng canvas; các lớp cùng số,
-`AdsEditorLayers.Step` bằng **0**, nên không đặt canvas game xen giữa các lớp ad.
-Adapter AdMob gán số tương ứng cho preview native; Native dùng riêng cũng mặc định
-**30000**. Debugger dùng **25000**, bên dưới các canvas ad. Với mặc định, ad preview
-nằm dưới hộp Consent **31000** và fake store IAP **32000**; dev tự cân nhắc thứ tự
-khi chọn số khác. Asset cũ có số ngoài dải giữ nguyên dữ liệu và báo lỗi; dev sửa
-**Editor Sorting Order** trên trang Ads, không có bước tự di chuyển canvas game.
-
-Dev dùng ad giả để kiểm luồng game; native AdMob có preview riêng của
-`com.riseon.ads.admob.native`. Người chơi trên bản build Android/iOS nhận giao diện
-SDK hoặc native, nên ảnh giả không chứng nhận creative mạng sẽ gửi. Trong preview,
-creative và thông tin nằm trong safe area, nền/blur phủ phần ngoài; chữ, nút đóng,
-đồng hồ và AdChoices giữ chỗ theo form đang hiện. Banner adaptive dùng chiều rộng
-safe area, cao 50–90pt và không quá 15% chiều cao; MRec chỉ có một badge Ad.
+Dev thử native AdMob vẫn dùng preview riêng của `com.riseon.ads.admob.native`;
+mediation phục vụ native vẫn khởi động SDK cho native. Ảnh giả chỉ giúp dev kiểm
+luồng game, không chứng nhận creative hoặc kích thước banner thực do mạng gửi.
 
 ## Nền tảng khác
 

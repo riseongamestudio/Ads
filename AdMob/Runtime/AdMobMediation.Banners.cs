@@ -132,7 +132,7 @@ namespace RiseOn.Ads.AdMob {
                         if (heightPx <= 0) throw new InvalidOperationException("AdMob: the native banner slot has no size");
 
                         var scale = BannerViewport.PixelsPerUnit;
-                        var density = BannerViewport.NativePixelsPerUnit();
+                        var density = BannerViewport.nativePixelsPerUnit();
                         if (density <= 0) throw new InvalidOperationException("AdMob: the native display has no scale");
 
                         var height = heightPx / density;

@@ -6,8 +6,17 @@ namespace RiseOn.Ads.Platforms.Android {
         private static void Install() {
             if (Application.platform is not RuntimePlatform.Android) return;
 
-            BannerViewport.WidthInUnits = Read;
-            BannerViewport.NativePixelsPerUnit = ReadDensity;
+            AdsToolkitView.isDark = IsDark;
+            BannerViewport.widthInUnits = Read;
+            BannerViewport.nativePixelsPerUnit = ReadDensity;
+
+            static bool IsDark() {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var resources = activity.Call<AndroidJavaObject>("getResources");
+                using var configuration = resources.Call<AndroidJavaObject>("getConfiguration");
+                return (configuration.Get<int>("uiMode") & 0x30) is 0x20;
+            }
 
             static float ReadDensity() {
                 using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
