@@ -6,6 +6,21 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+### Changed
+
+- Maintainers compare solver results with 642 golden cases and fixed text metrics in tests; populate internal control placement through `NativeLayoutInput.Control` and `ControlLeft`.
+
+- Maintainers check fallback in order: media at recipe text sizes → media at the final tier → icon stand-in only for `MediaAspect <= 0` with an icon → Plain at recipe sizes and the final tier. Stand-ins use Side/Stack at recipe sizes, a 120 dp/pt floor on both axes and no Background layout. Images that cannot fit yield to Plain; listing icons stay in place. Video requires a fitting media layout.
+- Maintainers check Plain and Background Collapsible/InFeed panels with Ad/AdChoices at the safe top corners and X/timer under its own mark. Both corners use equal exclusions and reserve both control positions when a control is present. At each content-shedding limit, test full-width content centered on the whole panel against both corner exclusions. If it clears them, center that same content below the corner band. Otherwise try a full-height centered band between the corners, then full width centered below them, before raising the shedding limit. Background listings occupy at most half the safe height; sharp images avoid both control positions.
+- Maintainers check compact Plain rows below 120 dp/pt between the corner groups, with marks vertically centered when there is no control or the control is beside its mark. Below 32 dp/pt safe height, check side-by-side controls and row-height CTA/icon sizing; otherwise check controls below their marks. Check scaled marks, control glyphs and countdown digits.
+- When both Side and Stack fit, maintainers check Stack for portrait frames and Side for landscape or square frames, unless the other yields more than 1.2 times the creative area. With creative and copy fixed, check each frame size; increasing both dimensions can change the arrangement more than once. Check Stack preserving the 120 dp/pt creative floor before retaining extra copy, and Column listing icons fitting their region width.
+- Maintainers check Side blur over the full media column, including insets, and sharp creatives centered in its safe portion. For full-screen Plain layouts of at least 120 dp/pt safe height, check marks above the listing and controls at the safe-area corner; app open uses its return pill.
+- Maintainers retain identity icons through listing attempts and check smaller Row icons before content shedding. At the final tier, check 11 sp/pt text and text CTA labels, with `HeadlineScroll`/`ActionScroll` for constrained rows. Check each renderer's scrolling over time as well as its geometry.
+- Developers check Editor app open with a black 50% backdrop and a one-line “Continue to app” exit pill, spinner while waiting and chevron when ready, without a separate X. Check app-icon corners for the selected build target and spinner ink against the theme.
+- Developers checking rewarded and rewarded-interstitial Editor stubs receive `OnRewarded` once the countdown completes. Check the centered Google-style end card over a blurred, darkened store page and the “Reward granted ✕” close pill; the card has no Ad badge.
+- Developers checking rewarded Editor playback pause the countdown, moving bubbles and code-generated music together, and mute music with the sound button. Maintainers check creative blur against Android/iOS settings: 48-pixel long-side sample, radius 2 and three box-blur passes. Developers open the mediation URL through Install; the rewarded video has no URL click handler. Validate SDK video taps opening the store/link on device.
+- Maintainers check Editor placeholder drawing at Game view pixel density and close/timer controls with countdown values retained through relayouts.
+
 ## [6.0.0] - 2026-12-05
 
 ### Thay đổi

@@ -3,13 +3,17 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace RiseOn.Ads.Platforms.Editor {
-    // The font and TextGenerator settings are shared by measurement and drawing.
+    // The font and TextGenerator settings are shared by measurement and drawing. A Text lays its lines out at its canvas's
+    // scale and rounds them there, so the measure works at that same scale and reports points.
     internal sealed class EditorNativeTextMeasure : INativeTextMeasure {
         internal static readonly Font Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        private readonly float pixels;
+        internal EditorNativeTextMeasure(float pixels) { this.pixels = pixels > 0 ? pixels : 1; }
         internal static FontStyle Style(NativeTextRole role) => role is NativeTextRole.Headline or NativeTextRole.Action ? FontStyle.Bold : FontStyle.Normal;
-        internal static TextGenerationSettings Settings(NativeTextRole role, double size, double width) => new() {
+        // As Text passes them: extents in canvas units, scaleFactor in pixels per unit; lines come back in pixels.
+        private TextGenerationSettings Settings(NativeTextRole role, double size, double width) => new() {
             font = Font, fontSize = (int)size, fontStyle = Style(role), color = Color.white,
-            lineSpacing = 1, scaleFactor = 1, richText = false, textAnchor = TextAnchor.UpperLeft,
+            lineSpacing = 1, scaleFactor = pixels, richText = false, textAnchor = TextAnchor.UpperLeft,
             generationExtents = new((float)width, 100000), horizontalOverflow = HorizontalWrapMode.Wrap,
             verticalOverflow = VerticalWrapMode.Overflow, generateOutOfBounds = true, updateBounds = true
         };
@@ -20,29 +24,30 @@ namespace RiseOn.Ads.Platforms.Editor {
             generator.Populate(text, Settings(role, size, width));
             lines = generator.lineCount;
             var kept = maxLines > 0 ? Math.Min(lines, maxLines) : lines;
-            double height = 0;
-            for (var i = 0; i < kept; i++) height += generator.lines[i].height;
-            return height;
+            if (kept == 0) return 0;
+            // Lines step by their top, which runs a pixel past each line's own height; summing heights falls short.
+            var last = generator.lines[kept - 1];
+            return (generator.lines[0].topY - last.topY + last.height) / pixels;
         }
         public double Width(NativeTextRole role, double size, string text) {
             var settings = Settings(role, size, 100000);
             settings.horizontalOverflow = HorizontalWrapMode.Overflow;
-            return new TextGenerator().GetPreferredWidth(text ?? "", settings);
+            return new TextGenerator().GetPreferredWidth(text ?? "", settings) / pixels;
         }
-        internal static string Ellipsis(NativeTextRole role, double size, string text, double width, int lines) {
-            var measure = new EditorNativeTextMeasure();
-            measure.Height(role, size, text, width, 0, out var count);
-            if (count <= lines) return text;
+        internal string Ellipsis(NativeTextRole role, double size, string text, double width, int lines) {
+            if (string.IsNullOrEmpty(text) || lines <= 0 || width <= 0) return "";
+            Height(role, size, text, width, 0, out var count);
+            if (count <= lines && (lines != 1 || Width(role, size, text) <= width)) return text;
             var low = 0;
             var high = text.Length;
             while (low < high) {
                 var mid = (low + high + 1) / 2;
-                measure.Height(role, size, text.Substring(0, mid) + "…", width, 0, out count);
-                if (count <= lines) low = mid;
+                Height(role, size, text.Substring(0, mid) + "…", width, 0, out count);
+                if (count <= lines && (lines != 1 || Width(role, size, text.Substring(0, mid) + "…") <= width)) low = mid;
                 else high = mid - 1;
             }
             if (low > 0 && char.IsHighSurrogate(text[low - 1])) low--;
-            return text.Substring(0, low).TrimEnd() + "…";
+            return Width(role, size, "…") <= width ? text.Substring(0, low).TrimEnd() + "…" : "";
         }
     }
 
@@ -58,18 +63,27 @@ namespace RiseOn.Ads.Platforms.Editor {
         internal Action Click;
         internal Texture Icon;
         internal Color Surface = Color.white, Ink = new(.12f, .12f, .12f), Gray = new(.27f, .28f, .27f), Primary = new(.04f, .34f, .82f);
+        // The close and timer control, alike over any picture, panel or theme, as on Android and iOS:
+        // a dark disc with white strokes, 5.7:1 even where the disc sits on white.
+        private static readonly Color ControlDisc = new(0, 0, 0, .6f);
         private RectTransform frame;
-        private Image veil, card, tab, control, returnPill;
-        private RawImage blur, creative, icon;
-        private RawImage appIcon;
+        // Rounded shapes are meshes with a pixel's feather: a sprite stretched to the canvas scale goes soft, a stencil mask leaves curves jagged.
+        // The frame's visible edge comes from the pieces tiling it, the surface behind the copy and the media, each feathered once;
+        // a backing a pixel inside fills the seam between them without a second feather darkening the curve.
+        private EditorRoundedImage frameShape, backing, surface, blur, veil, actionShape, control;
+        private Image returnPill;
+        private RawImage creative, icon;
+        private EditorRoundedImage appIcon;
         private Text headline, advertiser, body, action, badge, count, returnText;
         private EditorCrossGraphic cross;
+        private EditorTicker headlineTicker, actionTicker;
         private EditorSpinnerGraphic spinner;
         private EditorNativeTimerGraphic timerGlyph;
         private Texture2D picture, blurred;
         private Texture seenTexture;
         private bool built;
-        internal double Top => Result != null && Result.HasTab ? Math.Min(Result.Frame.Y, Result.Tab.Y) : 0;
+        private EditorNativeTextMeasure measure;
+        private int remaining;
 
         internal static EditorNativeSurface Create(Transform parent, NativeLayoutInput input) {
             var root = new GameObject("Native Surface", typeof(RectTransform), typeof(EditorNativeSurface));
@@ -81,26 +95,27 @@ namespace RiseOn.Ads.Platforms.Editor {
 
         private void Build() {
             built = true;
-            frame = Box(transform, "Frame", Surface, 0).rectTransform;
-            frame.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            blur = Raw(frame, "Media");
+            frameShape = Glyph<EditorRoundedImage>(transform, "Frame"); frame = frameShape.rectTransform;
+            backing = Glyph<EditorRoundedImage>(frame, "Backing");
+            surface = Glyph<EditorRoundedImage>(frame, "Surface");
+            blur = Glyph<EditorRoundedImage>(frame, "Media");
             creative = Raw(frame, "Creative");
-            veil = Box(frame, "Veil", new(0, 0, 0, .6f), 0);
-            card = Box(frame, "Card", Surface, 16);
+            veil = Glyph<EditorRoundedImage>(frame, "Veil"); veil.color = new(0, 0, 0, .6f);
             icon = Raw(frame, "Icon");
-            headline = Label(frame, "Headline"); advertiser = Label(frame, "Advertiser");
+            headlineTicker = EditorTicker.Create(frame, "Headline"); headline = Label(headlineTicker.transform, "Text"); headlineTicker.Echo = Label(headlineTicker.transform, "Echo");
+            advertiser = Label(frame, "Advertiser");
             body = Label(frame, "Body"); action = Label(frame, "Action");
-            var actionBox = Box(frame, "Action Background", Primary, 24);
-            actionBox.transform.SetSiblingIndex(action.transform.GetSiblingIndex());
-            action.transform.SetParent(actionBox.transform, false);
-            actionBox.gameObject.AddComponent<Button>().onClick.AddListener(() => Click?.Invoke());
+            actionShape = Glyph<EditorRoundedImage>(frame, "Action Background"); actionShape.Radius = 24;
+            actionShape.transform.SetSiblingIndex(action.transform.GetSiblingIndex());
+            actionTicker = EditorTicker.Create(actionShape.transform, "Clip");
+            action.transform.SetParent(actionTicker.transform, false); actionTicker.Echo = Label(actionTicker.transform, "Echo");
+            actionShape.gameObject.AddComponent<Button>().onClick.AddListener(() => Click?.Invoke());
             badge = Label(frame, "Ad"); badge.text = "Ad"; badge.fontSize = 11; badge.color = Color.white; badge.alignment = TextAnchor.MiddleCenter;
-            var badgeBack = Box(frame, "Badge", new(.373f, .388f, .408f), 0);
+            var badgeBack = Box(frame, "Badge", new(.373f, .388f, .408f));
             badgeBack.transform.SetSiblingIndex(badge.transform.GetSiblingIndex()); badge.transform.SetParent(badgeBack.transform, false);
             var choices = new GameObject("Choices", typeof(RectTransform), typeof(CanvasRenderer), typeof(EditorAdChoicesGraphic));
             choices.transform.SetParent(frame, false);
-            tab = Box(transform, "Tab", Surface, 6);
-            control = Box(transform, "Control", Color.clear, 15);
+            control = Glyph<EditorRoundedImage>(transform, "Control"); control.Radius = 15;
             control.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (Input.Control == NativeControl.Close) Close?.Invoke(); });
             cross = Glyph<EditorCrossGraphic>(control.transform, "Cross");
             timerGlyph = Glyph<EditorNativeTimerGraphic>(control.transform, "Timer");
@@ -108,75 +123,120 @@ namespace RiseOn.Ads.Platforms.Editor {
             returnPill = Glyph<EditorNativePillImage>(transform, "Return Pill"); returnPill.color = Surface;
             returnPill.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (Input.Control == NativeControl.Close) Close?.Invoke(); });
             returnText = Label(returnPill.transform, "Return Label"); returnText.fontSize = 14; returnText.alignment = TextAnchor.MiddleLeft;
+            returnText.horizontalOverflow = HorizontalWrapMode.Overflow;
             returnText.text = Application.productName + "   Continue to app";
-            appIcon = Raw(returnPill.transform, "App Icon");
             var target = UnityEditor.Build.NamedBuildTarget.FromBuildTargetGroup(UnityEditor.BuildPipeline.GetBuildTargetGroup(UnityEditor.EditorUserBuildSettings.activeBuildTarget));
+            // The icon wears the device's app icon shape: iOS rounds its corners, a stock Android launcher draws a circle.
+            appIcon = Glyph<EditorRoundedImage>(returnPill.transform, "App Icon");
+            appIcon.Radius = target == UnityEditor.Build.NamedBuildTarget.iOS ? 6 : 13;
             var icons = UnityEditor.PlayerSettings.GetIcons(target, UnityEditor.IconKind.Any);
-            foreach (var texture in icons) { if (texture == null) continue; appIcon.texture = texture; break; }
-            if (appIcon.texture == null) foreach (var texture in UnityEditor.PlayerSettings.GetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, UnityEditor.IconKind.Any)) {
-                if (texture == null) continue; appIcon.texture = texture; break;
+            foreach (var texture in icons) { if (texture == null) continue; appIcon.Texture = texture; break; }
+            if (appIcon.Texture == null) foreach (var texture in UnityEditor.PlayerSettings.GetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, UnityEditor.IconKind.Any)) {
+                if (texture == null) continue; appIcon.Texture = texture; break;
             }
+            // Without a texture the graphic paints a white tile; a project without an icon shows none.
+            appIcon.gameObject.SetActive(appIcon.Texture != null);
             Glyph<EditorChevronGraphic>(returnPill.transform, "Chevron");
             spinner = Glyph<EditorSpinnerGraphic>(returnPill.transform, "Spinner");
-            picture = new Texture2D(160, 90, TextureFormat.RGBA32, false);
-            var pixels = new Color[160 * 90];
-            for (var y = 0; y < 90; y++) for (var x = 0; x < 160; x++)
-                pixels[y * 160 + x] = Color.Lerp(new(.09f, .28f, .66f), new(.26f, .52f, .96f), (x / 160f + y / 90f) / 2);
-            picture.SetPixels(pixels); picture.Apply();
+            picture = Picture();
+
+            // A stand-in creative with its own content and edges, so its fit and the blur around it read as on a device.
+            static Texture2D Picture() {
+                const int width = 480, height = 270, samples = 4;
+                var texture = new Texture2D(width, height, TextureFormat.RGBA32, true);
+                var pixels = new Color[width * height];
+                for (var y = 0; y < height; y++) for (var x = 0; x < width; x++) {
+                    var sum = Color.clear;
+                    for (var sy = 0; sy < samples; sy++) for (var sx = 0; sx < samples; sx++)
+                        sum += Scene((x + (sx + .5f) / samples) / width, (y + (sy + .5f) / samples) / height);
+                    pixels[y * width + x] = sum / (samples * samples);
+                }
+                // Clamped: a repeating texture blends its top row into the bottom edge.
+                texture.SetPixels(pixels); texture.wrapMode = TextureWrapMode.Clamp; texture.Apply();
+                return texture;
+
+                // Sky, sun, two hills and a field; v runs up, the sun's distance is in heights.
+                static Color Scene(float u, float v) {
+                    var color = Color.Lerp(new(.86f, .93f, 1f), new(.36f, .62f, .95f), v);
+                    if (new Vector2((u - .725f) * 16 / 9f, v - .71f).magnitude <= .133f) color = new(1f, .8f, .26f);
+                    if (v < .378f + .333f * (1 - Mathf.Abs(u - .3f) / .3f)) color = new(.2f, .5f, .34f);
+                    if (v < .289f + .244f * (1 - Mathf.Abs(u - .72f) / .28f)) color = new(.13f, .4f, .27f);
+                    if (v < .178f) color = new(.32f, .62f, .3f);
+                    return color;
+                }
+            }
         }
 
-        internal void Apply(int remaining = 0) {
+        // The countdown is kept across relayouts, so a resize never shows a stale digit.
+        internal void Apply(int remaining) { this.remaining = remaining; Apply(); }
+
+        internal void Apply() {
             if (!built) Build();
-            Input.ReturnWidth = new EditorNativeTextMeasure().Width(NativeTextRole.Advertiser, 14, returnText.text) + 80;
-            Result = NativeLayout.Layout(Input, new EditorNativeTextMeasure());
+            var canvas = GetComponentInParent<Canvas>();
+            var measure = new EditorNativeTextMeasure(canvas ? canvas.scaleFactor : 1);
+            this.measure = measure;
+            Input.ReturnWidth = measure.Width(NativeTextRole.Advertiser, returnText.fontSize, Application.productName + "   Continue to app") + 82;
+            Result = NativeLayout.Layout(Input, measure);
             var r = Result;
             var group = GetComponent<CanvasGroup>();
             if (group == null) group = gameObject.AddComponent<CanvasGroup>();
             group.alpha = r.Renderable ? 1 : 0; group.interactable = group.blocksRaycasts = r.Renderable;
             frame.gameObject.SetActive(r.Renderable);
-            Set(frame, r.Frame, 0, Top);
-            var frameImage = frame.GetComponent<Image>(); frameImage.color = Surface;
-            frameImage.sprite = r.Radius > 0 ? EditorShapes.Rounded((int)r.Radius) : null; frameImage.type = Image.Type.Sliced;
+            Set(frame, r.Frame, 0, 0);
+            frameShape.color = Color.clear;
+            var pixel = 1.0 / (canvas ? canvas.scaleFactor : 1);
+            Paint(backing, r.Frame.Inset(pixel), true, r.Frame); backing.color = Surface; backing.Radius = (float)Math.Max(0, r.Radius - pixel);
+            var copy = r.HasMedia ? r.Info : r.Frame;
+            Paint(surface, copy, !copy.Empty, r.Frame); surface.color = Surface; surface.Radii = Corners(copy, r); surface.Hard = Inner(copy, r.Frame);
             var source = r.CreativeKind == NativeCreative.Icon ? Icon : picture;
             if (source != seenTexture) { seenTexture = source; if (blurred) DestroyImmediate(blurred); blurred = Blur(source); }
-            Paint(blur, r.Media, r.HasMedia, r.Frame); blur.texture = blurred;
-            if (source) blur.uvRect = Fill(source.width / (float)source.height, r.Media);
+            Paint(blur, r.Media, r.HasMedia, r.Frame); blur.Texture = blurred; blur.Radii = Corners(r.Media, r); blur.Hard = Inner(r.Media, r.Frame);
+            if (source) blur.UvRect = Fill(source.width / (float)source.height, r.Media);
+            if (source) source.filterMode = FilterMode.Trilinear;
             Paint(creative, r.Creative, r.HasMedia, r.Frame); creative.texture = source;
-            Paint(veil, r.Frame, r.Veil, r.Frame);
-            Paint(card, r.Card, r.HasCard, r.Frame); card.color = Surface;
+            Paint(veil, r.Frame, r.Veil, r.Frame); veil.Radius = (float)r.Radius;
             Paint(icon, r.Icon, r.HasIcon, r.Frame); icon.texture = Icon;
-            LabelAt(headline, NativeTextRole.Headline, Input.Headline, r.Headline, r.HasHeadline, r.HeadlineSize, r.HeadlineLines);
+            LabelAt(headline, NativeTextRole.Headline, Input.Headline, r.Headline, r.HasHeadline, r.HeadlineSize, r.HeadlineLines, r.HeadlineScroll);
             LabelAt(advertiser, NativeTextRole.Advertiser, Input.Advertiser, r.Advertiser, r.HasAdvertiser, r.AdvertiserSize, 1);
             LabelAt(body, NativeTextRole.Body, Input.Body, r.Body, r.HasBody, r.BodySize, r.BodyLines);
-            Paint(action.transform.parent.GetComponent<Image>(), r.Action, r.HasAction, r.Frame);
+            Paint(actionShape, r.Action, r.HasAction, r.Frame); actionShape.color = Primary;
             action.color = Color.white; action.fontSize = (int)r.ActionSize; action.fontStyle = FontStyle.Bold;
-            action.text = EditorNativeTextMeasure.Ellipsis(NativeTextRole.Action, r.ActionSize, Input.Action, r.Action.W, 1);
-            action.alignment = TextAnchor.MiddleCenter; Stretch(action.rectTransform);
+            // A CTA narrower than its words scrolls them inside its ends, as AdMob forbids cutting them short.
+            action.text = r.ActionScroll ? Input.Action : measure.Ellipsis(NativeTextRole.Action, r.ActionSize, Input.Action, r.Action.W, 1);
+            action.alignment = r.ActionScroll ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter; Stretch((RectTransform)actionTicker.transform);
+            actionTicker.Run(action, r.ActionScroll, (float)measure.Width(NativeTextRole.Action, r.ActionSize, Input.Action), (float)NativeLayout.ActionPaddingMin);
             Paint(badge.transform.parent.GetComponent<Image>(), r.Badge, true, r.Frame); Stretch(badge.rectTransform);
+            // Marks and the control may be shrunk on a short panel; their drawing keeps its proportions.
+            badge.fontSize = Mathf.RoundToInt((float)(11 * r.Badge.H / NativeLayout.MarkHeight));
+            if (r.HasControl) { control.Radius = (float)r.Control.W / 2; count.fontSize = Mathf.RoundToInt((float)(15 * r.Control.W / NativeLayout.Disc)); }
             Set((RectTransform)frame.Find("Choices"), r.Choices, r.Frame.X, r.Frame.Y);
-            Paint(tab, r.Tab, r.HasTab, new(0, Top, 0, 0)); tab.color = Surface;
-            Paint(control, r.Control, r.HasControl, new(0, Top, 0, 0));
-            control.color = r.Veil ? new(0, 0, 0, .6f) : Color.Lerp(Surface, Ink, .08f);
-            cross.color = count.color = r.Veil ? Color.white : Ink;
+            Paint(control, r.Control, r.HasControl, new(0, 0, 0, 0));
+            control.color = ControlDisc;
+            cross.color = count.color = Color.white;
             cross.gameObject.SetActive(Input.Control == NativeControl.Close); Stretch(cross.rectTransform);
             timerGlyph.gameObject.SetActive(Input.Control == NativeControl.Timer); timerGlyph.color = cross.color; Stretch(timerGlyph.rectTransform);
             count.gameObject.SetActive(Input.Control == NativeControl.Timer); count.text = remaining.ToString(); Stretch(count.rectTransform);
-            Paint(returnPill, r.ReturnPill, r.HasReturnPill, new(0, Top, 0, 0)); returnPill.color = Surface;
+            Paint(returnPill, r.ReturnPill, r.HasReturnPill, new(0, 0, 0, 0)); returnPill.color = Surface;
             returnText.color = Ink; Set(returnText.rectTransform, new(46, 0, Math.Max(0, r.ReturnPill.W - Input.InsetRight - 82), r.ReturnPill.H));
+            returnText.text = measure.Ellipsis(NativeTextRole.Advertiser, returnText.fontSize, Application.productName + "   Continue to app", returnText.rectTransform.rect.width, 1);
             Set(appIcon.rectTransform, new(12, 11, 26, 26));
             var chevron = returnPill.transform.Find("Chevron").GetComponent<Graphic>();
             chevron.color = Ink; chevron.gameObject.SetActive(Input.Control == NativeControl.Close);
             Set(chevron.rectTransform, new(r.ReturnPill.W - Input.InsetRight - 32, 14, 20, 20));
-            spinner.gameObject.SetActive(Input.Control == NativeControl.Timer); spinner.color = Primary;
+            spinner.gameObject.SetActive(Input.Control == NativeControl.Timer); spinner.color = Ink;
             Set(spinner.rectTransform, new(r.ReturnPill.W - Input.InsetRight - 32, 14, 20, 20));
         }
 
-        private void LabelAt(Text view, NativeTextRole role, string text, NativeRect rect, bool visible, double size, int lines) {
+        private void LabelAt(Text view, NativeTextRole role, string text, NativeRect rect, bool visible, double size, int lines, bool scroll = false) {
             view.fontSize = (int)size; view.fontStyle = EditorNativeTextMeasure.Style(role);
             view.color = Result.Veil ? Color.white : role == NativeTextRole.Headline ? Ink : Gray;
-            view.alignment = Result.ListingStyle == NativeListingStyle.Column ? TextAnchor.UpperCenter : TextAnchor.UpperLeft;
-            view.text = visible ? EditorNativeTextMeasure.Ellipsis(role, size, text, rect.W, lines) : "";
-            Paint(view, rect, visible, Result.Frame);
+            view.alignment = Result.ListingStyle == NativeListingStyle.Column && !scroll ? TextAnchor.UpperCenter : TextAnchor.UpperLeft;
+            view.text = !visible ? "" : scroll ? text : measure.Ellipsis(role, size, text, rect.W, lines);
+            var ticker = view.transform.parent.GetComponent<EditorTicker>();
+            if (ticker == null) { Paint(view, rect, visible, Result.Frame); return; }
+            // A line narrower than its words scrolls them inside a clip at its rect.
+            ticker.gameObject.SetActive(visible); Set((RectTransform)ticker.transform, rect, Result.Frame.X, Result.Frame.Y);
+            ticker.Run(view, scroll, (float)measure.Width(role, size, text), 0);
         }
         private static Rect Fill(float aspect, NativeRect rect) {
             if (rect.Empty) return new(0, 0, 1, 1);
@@ -190,7 +250,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             Texture2D result;
             try {
                 Graphics.Blit(source, rt); RenderTexture.active = rt;
-                result = new Texture2D(48, 48, TextureFormat.RGBA32, false);
+                result = new Texture2D(48, 48, TextureFormat.RGBA32, true);
                 result.ReadPixels(new(0, 0, 48, 48), 0, 0);
             } finally { RenderTexture.active = previous; RenderTexture.ReleaseTemporary(rt); }
             var pixels = result.GetPixels();
@@ -205,11 +265,24 @@ namespace RiseOn.Ads.Platforms.Editor {
             }
             result.SetPixels(pixels); result.Apply(); result.wrapMode = TextureWrapMode.Clamp; return result;
         }
-        private static Image Box(Transform parent, string name, Color color, int radius) {
+        private static Image Box(Transform parent, string name, Color color) {
             var view = Glyph<Image>(parent, name); view.color = color;
-            if (radius > 0) { view.sprite = EditorShapes.Rounded(radius); view.type = Image.Type.Sliced; }
             return view;
         }
+
+        // The frame's radius on each corner of the rect that lies on one of the frame's corners, square elsewhere.
+        private static Vector4 Corners(NativeRect rect, NativeLayoutResult r) {
+            var frame = r.Frame; var radius = (float)r.Radius;
+            bool top = Near(rect.Y, frame.Y), bottom = Near(rect.Bottom, frame.Bottom), left = Near(rect.X, frame.X), right = Near(rect.Right, frame.Right);
+            return new(top && right ? radius : 0, top && left ? radius : 0, bottom && left ? radius : 0, bottom && right ? radius : 0);
+
+            static bool Near(double a, double b) => Math.Abs(a - b) < .5;
+        }
+
+        // The sides of a rect inside the frame, which meet another piece of it rather than the host: right, top, left, bottom.
+        private static Vector4 Inner(NativeRect rect, NativeRect frame) => new(
+            Math.Abs(rect.Right - frame.Right) < .5 ? 0 : 1, Math.Abs(rect.Y - frame.Y) < .5 ? 0 : 1,
+            Math.Abs(rect.X - frame.X) < .5 ? 0 : 1, Math.Abs(rect.Bottom - frame.Bottom) < .5 ? 0 : 1);
         private static RawImage Raw(Transform parent, string name) => Glyph<RawImage>(parent, name);
         private static T Glyph<T>(Transform parent, string name) where T : Graphic {
             var root = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(T)); root.transform.SetParent(parent, false);
@@ -230,10 +303,58 @@ namespace RiseOn.Ads.Platforms.Editor {
         private void OnDestroy() { if (picture) DestroyImmediate(picture); if (blurred) DestroyImmediate(blurred); }
     }
 
+    /// <summary>A clip whose line, when narrower than its words, runs them left in a loop with a copy following a gap behind,
+    /// as Android's marquee and the iOS surface run theirs.</summary>
+    internal sealed class EditorTicker : MonoBehaviour {
+        private const float Speed = 30, Gap = 32;
+        internal Text Echo;
+        private Text line;
+        private RectMask2D clip;
+        private float period, start, offset;
+
+        internal static EditorTicker Create(Transform parent, string name) {
+            var root = new GameObject(name, typeof(RectTransform), typeof(RectMask2D), typeof(EditorTicker));
+            root.transform.SetParent(parent, false);
+            var ticker = root.GetComponent<EditorTicker>(); ticker.clip = root.GetComponent<RectMask2D>(); return ticker;
+        }
+
+        internal void Run(Text text, bool scroll, float width, float pad) {
+            line = text; offset = 0; start = scroll ? pad : 0; period = scroll ? width + Gap : 0;
+            clip.padding = scroll ? new Vector4(pad, 0, pad, 0) : Vector4.zero;
+            Echo.gameObject.SetActive(scroll);
+            text.horizontalOverflow = scroll ? HorizontalWrapMode.Overflow : HorizontalWrapMode.Wrap;
+            if (!scroll) { Fill(text.rectTransform); return; }
+            Echo.font = text.font; Echo.fontSize = text.fontSize; Echo.fontStyle = text.fontStyle; Echo.color = text.color;
+            Echo.alignment = text.alignment; Echo.horizontalOverflow = HorizontalWrapMode.Overflow; Echo.text = text.text;
+            Place(text.rectTransform, width, start); Place(Echo.rectTransform, width, start + period);
+        }
+
+        private void Update() {
+            if (period <= 0 || line == null) return;
+            offset = (offset + Speed * Time.unscaledDeltaTime) % period;
+            line.rectTransform.anchoredPosition = new(start - offset, 0); Echo.rectTransform.anchoredPosition = new(start - offset + period, 0);
+        }
+
+        private static void Place(RectTransform rect, float width, float x) {
+            rect.anchorMin = Vector2.zero; rect.anchorMax = new(0, 1); rect.pivot = new(0, .5f);
+            rect.sizeDelta = new(width + 1, 0); rect.anchoredPosition = new(x, 0);
+        }
+
+        private static void Fill(RectTransform rect) { rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = rect.offsetMax = Vector2.zero; }
+    }
+
     internal sealed class EditorNativeTimerGraphic : MaskableGraphic {
         protected override void OnPopulateMesh(VertexHelper mesh) {
             mesh.Clear(); var rect = rectTransform.rect;
-            EditorShapes.Arc(mesh, rect.center, Mathf.Min(rect.width, rect.height) * .4f, 0, 270, 1.5f, color);
+            // From twelve o'clock clockwise round to nine, as on Android and iOS; angles here run counterclockwise.
+            var radius  = Mathf.Min(rect.width, rect.height) * .4f;
+            // The stroke scales with the disc, which shrinks on a short panel.
+            var half = 1.5f * Mathf.Min(rect.width, rect.height) / (float)NativeLayout.Disc;
+            var feather = EditorShapes.Feather(this);
+            EditorShapes.Arc(mesh, rect.center, radius, 180, 450, half, color, 48, feather);
+            // Round ends, as both platforms cap the stroke.
+            EditorShapes.Circle(mesh, rect.center + Vector2.left * radius, half, color, 12, feather);
+            EditorShapes.Circle(mesh, rect.center + Vector2.up * radius, half, color, 12, feather);
         }
     }
 

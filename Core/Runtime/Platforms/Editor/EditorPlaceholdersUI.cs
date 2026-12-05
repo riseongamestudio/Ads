@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
@@ -65,7 +66,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             // An app open ad dims the game rather than hiding it: the game is right there, and the card still reads on its own. An interstitial is the theme's
             // surface edge to edge; a rewarding format's page draws its own.
             var back = Box(root.transform, format switch {
-                AdFormat.AppOpen                                      => Shade(.72f)
+                AdFormat.AppOpen                                      => new Color(0, 0, 0, .5f)
               , AdFormat.Rewarded or AdFormat.RewardedInterstitial => Color.black
               , _                                                     => colors.Surface
             });
@@ -103,7 +104,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 column.SetParent(area, false);
                 var layout = column.gameObject.AddComponent<VerticalLayoutGroup>();
                 layout.childAlignment         = TextAnchor.UpperCenter;
-                layout.spacing                = 18 * Points();
+                layout.spacing                = 18;
                 layout.childControlWidth      = layout.childControlHeight = true;
                 layout.childForceExpandWidth  = true;
                 layout.childForceExpandHeight = false;
@@ -141,14 +142,15 @@ namespace RiseOn.Ads.Platforms.Editor {
                 var across = media.gameObject.AddComponent<AspectRatioFitter>();
                 across.aspectMode  = AspectRatioFitter.AspectMode.WidthControlsHeight;
                 across.aspectRatio = 16 / 9f;
+                holder.Video = media.GetComponentInChildren<EditorMediaGraphic>();
                 VideoControls(media, holder);
                 Marks(media);
 
                 var pitch = Fixed(column, 64);
                 var body  = Label(pitch, ad.Body, 15, colors.Gray, FontStyle.Normal, TextAnchor.UpperCenter);
                 Stretch(body.rectTransform);
-                body.rectTransform.offsetMin = new Vector2(28, 0) * Points();
-                body.rectTransform.offsetMax = new Vector2(-28, 0) * Points();
+                body.rectTransform.offsetMin = new Vector2(28, 0);
+                body.rectTransform.offsetMax = new Vector2(-28, 0);
 
                 var install = Cta(area, 16, Install, colors.Primary, colors.OnPrimary, 24, ad.Url);
 
@@ -156,7 +158,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 // as tall as fits under the pill, and the app, its figures, the pitch and Install down the right.
                 Responsive(area, size => {
                     var wide = size.x > size.y;
-                    layout.spacing = (wide ? 6 : 18) * Points();
+                    layout.spacing = wide ? 6 : 18;
                     band.Flexible = !wide;
                     pane.gameObject.SetActive(wide);
                     if (!wide) {
@@ -172,7 +174,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                     var width = Mathf.Min(size.x / 2 - 32, (size.y - 72) * 16 / 9);
                     video.SetParent(area, false);
                     Place(video, new Vector2(0, .5f), new Vector2(16, -8), new Vector2(width, width * 9 / 16));
-                    Place(pane, new Vector2(0, .5f), Vector2.zero, new Vector2(Screen.safeArea.xMin / Points() + 16 + width, back.rect.height / Points()));
+                    Place(pane, new Vector2(0, .5f), Vector2.zero, new Vector2(Screen.safeArea.xMin / Points() + 16 + width, back.rect.height));
                     var left = 16 + width + 16;
                     Span(column, left, 16, 76, 56, true);
                     var actionMargin = Mathf.Max(8, (size.x - left - 16 - 360) / 2);
@@ -181,8 +183,7 @@ namespace RiseOn.Ads.Platforms.Editor {
 
                 var end = EndCard(area, ad);
                 var reward = RewardPill(area);
-                end.GetComponent<EditorNativeSurface>().Close = holder.Close;
-                holder.Begin(listener, RewardSeconds, reward.Button, null, reward.Cross, reward.Text, null, end);
+                holder.Begin(listener, RewardSeconds, reward.Button, null, reward.Cross, reward.Text, null, end.Group, pageCopy: end.PageCopy);
 
                 // The player's controls as a video ad draws them: a translucent dark square flush on the picture's bottom left corner, the pause then the sound
                 // in it, white; sized as measured on a device.
@@ -202,9 +203,10 @@ namespace RiseOn.Ads.Platforms.Editor {
                         glyph.Pause         = pause;
                         glyph.raycastTarget = false;
                         Place(glyph.rectTransform, Vector2.zero, new Vector2(x - (pause ? 0 : 36), 8), new Vector2(24, 24));
+                        if (!pause) holder.Sound = glyph;
                         button.onClick.AddListener(() => {
                             if (pause) glyph.paused = holder.TogglePause();
-                            else glyph.muted = !glyph.muted;
+                            else holder.ToggleSound();
                             glyph.SetVerticesDirty();
                         });
                     }
@@ -213,7 +215,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 // The pill a rewarded ad counts down in, at the top right, level with the Ad tag: its text, then, once the reward is earned, the close cross at its round end,
                 // and the whole pill closes the ad. Colored as every format's close disc, over the page.
                 static (Button Button, Text Text, GameObject Cross) RewardPill(RectTransform area) {
-                    var (fill, ink) = Disc(colors.Page);
+                    var (fill, ink) = Disc();
                     var body        = Box(area, fill, 18);
                     body.raycastTarget = true;
                     Place(body.rectTransform, Vector2.one, new Vector2(-12, -9), new Vector2(206, 36));
@@ -227,22 +229,9 @@ namespace RiseOn.Ads.Platforms.Editor {
                     button.transition = Selectable.Transition.None;
                     return (button, text, end.gameObject);
 
-                    // The close and the timer are tonal discs, as the pack's native ads draw them: a faint tint of what is behind them (#14000000, or #24FFFFFF over
-                    // what is dark) and a glyph in the theme's secondary ink. The tint is blended here over the backdrop, opaque, so a linear project shows the
-                    // device's color.
-                    static (Color Disc, Color Ink) Disc(Color backdrop) {
-                        var dark = backdrop.grayscale < .5f;
-                        var fill = Color.Lerp(backdrop, dark ? Color.white : Color.black, dark ? .14f : .078f);
-                        fill.a   = 1;
-                        return (fill, dark ? new Color(.89f, .89f, .89f, 1) : new Color(.267f, .278f, .275f, 1));
-                    }
-
-                    // An empty layer over the whole parent, for parts shown together.
-                    static RectTransform Group(Transform parent) {
-                        var group = new GameObject("Group", typeof(RectTransform)).GetComponent<RectTransform>();
-                        group.SetParent(parent, false);
-                        Stretch(group);
-                        return group;
+                    // Reward controls use white ink over a dark veil.
+                    static (Color Disc, Color Ink) Disc() {
+                        return (Shade(.6f), Color.white);
                     }
 
                     static GameObject Cross(Transform parent, Color color) {
@@ -256,11 +245,38 @@ namespace RiseOn.Ads.Platforms.Editor {
                     }
                 }
 
-                // The rewarded end card uses the same engine and drawing tree as the device and native preview.
-                static GameObject EndCard(RectTransform area, Content ad) {
-                    var surface = NativeFace((RectTransform)area.root, ad, NativeForm.EndCard);
-                    surface.gameObject.SetActive(false);
-                    return surface.gameObject;
+                // The rewarded end card overlays a blurred store page.
+                static (GameObject Group, RawImage PageCopy) EndCard(RectTransform area, Content ad) {
+                    var group = Group(area);
+                    var copy  = new GameObject("Page Copy", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage)).GetComponent<RawImage>();
+                    copy.transform.SetParent(group, false);
+                    copy.raycastTarget = false;
+                    copy.enabled       = false;
+                    // Google's veil leaves the page two fifths of its light.
+                    var veil = Box(group, Shade(.6f)).rectTransform;
+                    // Safe area pixels become canvas points.
+                    Responsive(area, _ => {
+                        var safe = Screen.safeArea;
+                        foreach (var cover in new[] { copy.rectTransform, veil }) {
+                            Stretch(cover);
+                            cover.offsetMin = -safe.min / Points();
+                            cover.offsetMax = new Vector2(Screen.width - safe.xMax, Screen.height - safe.yMax) / Points();
+                        }
+                    });
+
+                    var center = new Vector2(.5f, .5f);
+                    // The store row fits between the app name and Install.
+                    var card   = Box(group, colors.Page, 28).rectTransform;
+                    Place(card, center, Vector2.zero, new Vector2(296, 338));
+                    Icon(card, ad.Icon, ad.Advertiser, center, new Vector2(0, 85), 104, 24);
+                    Place(Label(card, Headline, 28, colors.Ink, FontStyle.Bold, TextAnchor.MiddleCenter).rectTransform, center, new Vector2(0, -10), new Vector2(256, 38));
+                    var store = EditorUserBuildSettings.activeBuildTarget is BuildTarget.iOS ? "App Store" : "Google Play";
+                    Place(Label(card, store, 12, colors.Gray, FontStyle.Normal, TextAnchor.MiddleCenter).rectTransform, center, new Vector2(0, -47), new Vector2(256, 20));
+                    Place(Cta(card, 16, Install, colors.Primary, colors.OnPrimary, 24, ad.Url), center, new Vector2(0, -113), new Vector2(248, 48));
+                    // Shrunk to fit a screen on its side.
+                    Responsive(area, size => card.localScale = Vector3.one * Mathf.Min(1, (size.y - 24) / 338));
+                    group.gameObject.SetActive(false);
+                    return (group.gameObject, copy);
                 }
 
                 // One of the store page's figures, in the column at its index of three: the caption over the value, on the same lines in every column; a divider before all but the first.
@@ -287,7 +303,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 static RectTransform Fixed(Transform parent, float height) {
                     var rect = new GameObject("Row", typeof(RectTransform), typeof(LayoutElement)).GetComponent<RectTransform>();
                     rect.SetParent(parent, false);
-                    rect.GetComponent<LayoutElement>().preferredHeight = height * Points();
+                    rect.GetComponent<LayoutElement>().preferredHeight = height;
                     return rect;
                 }
 
@@ -297,7 +313,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                     line.anchorMin        = new Vector2(0, top ? 1 : 0);
                     line.anchorMax        = new Vector2(1, top ? 1 : 0);
                     line.pivot            = new Vector2(.5f, top ? 1 : 0);
-                    line.sizeDelta        = new Vector2(-2 * inset * Points(), 1);
+                    line.sizeDelta        = new Vector2(-2 * inset, 1 / Points());
                     line.anchoredPosition = Vector2.zero;
                 }
 
@@ -334,11 +350,11 @@ namespace RiseOn.Ads.Platforms.Editor {
                     var name  = Label(media, FormatName(ad.Format), small ? 24 : 32, Color.white, FontStyle.Bold, TextAnchor.LowerCenter);
                     Span(name.rectTransform, 12, 12, 0, 0, true);
                     name.rectTransform.anchorMin = new Vector2(0, .5f);
-                    name.rectTransform.offsetMin = new Vector2(12, small ? -2 : -4) * Points();
+                    name.rectTransform.offsetMin = new Vector2(12, small ? -2 : -4);
                     var test = Label(media, "Test ad", small ? 12 : 15, new Color(1, 1, 1, .8f), FontStyle.Normal, TextAnchor.UpperCenter);
                     Span(test.rectTransform, 12, 12, 0, 0, true);
                     test.rectTransform.anchorMax = new Vector2(1, .5f);
-                    test.rectTransform.offsetMax = new Vector2(-12, small ? -4 : -6) * Points();
+                    test.rectTransform.offsetMax = new Vector2(-12, small ? -4 : -6);
                     return media;
                 }
 
@@ -374,9 +390,9 @@ namespace RiseOn.Ads.Platforms.Editor {
                 var box   = Slot("Banner Placeholder", new Vector2(320, 50), adaptive, position);
                 var inner = (RectTransform) box.GetChild(0);
                 if (adaptive) Responsive(box.parent, size => {
-                    var screenHeight = ((RectTransform) box.root).rect.height / Points();
+                    var screenHeight = ((RectTransform) box.root).rect.height;
                     var height = AnchoredAdaptiveHeight(Mathf.FloorToInt(size.x), screenHeight);
-                    box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height * Points());
+                    box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
                 });
 
                 Icon(inner, ad.Icon, ad.Advertiser, new Vector2(0, .5f), new Vector2(12, 0), 36, 8);
@@ -408,14 +424,14 @@ namespace RiseOn.Ads.Platforms.Editor {
                     var headline = Label(parent, Headline, points, colors.Ink, FontStyle.Bold, TextAnchor.MiddleLeft);
                     headline.rectTransform.anchorMin = new Vector2(0, 1);
                     headline.rectTransform.anchorMax = Vector2.one;
-                    headline.rectTransform.offsetMin = new Vector2(left, -(top + 21)) * Points();
-                    headline.rectTransform.offsetMax = new Vector2(-right, -top) * Points();
+                    headline.rectTransform.offsetMin = new Vector2(left, -(top + 21));
+                    headline.rectTransform.offsetMax = new Vector2(-right, -top);
                     if (tagged) Tag(parent, "Ad", new Vector2(0, 1), new Vector2(left, -(top + 22)));
                     var advertiser = Label(parent, $"{ad.Advertiser} · {Rating}", 12, colors.Gray, FontStyle.Normal, TextAnchor.MiddleLeft);
                     advertiser.rectTransform.anchorMin = new Vector2(0, 1);
                     advertiser.rectTransform.anchorMax = Vector2.one;
-                    advertiser.rectTransform.offsetMin = new Vector2(tagged ? left + 32 : left, -(top + 40)) * Points();
-                    advertiser.rectTransform.offsetMax = new Vector2(-right, -(top + 22)) * Points();
+                    advertiser.rectTransform.offsetMin = new Vector2(tagged ? left + 32 : left, -(top + 40));
+                    advertiser.rectTransform.offsetMax = new Vector2(-right, -(top + 22));
                 }
             }
         });
@@ -441,7 +457,6 @@ namespace RiseOn.Ads.Platforms.Editor {
                     IconAspect = ad.Icon ? 1 : 0, Headline = Headline, Advertiser = ad.Advertiser, Body = ad.Body, Action = Install
                 });
                 surface.Icon = ad.Icon; surface.Surface = colors.Surface; surface.Ink = colors.Ink; surface.Gray = colors.Gray; surface.Primary = colors.Primary;
-                surface.transform.localScale = Vector3.one * Points();
                 EditorNativeSurface.Set((RectTransform)surface.transform, new(0, 0, 300, 250)); surface.Apply();
                 surface.Click = () => { if (!string.IsNullOrEmpty(ad.Url)) Application.OpenURL(ad.Url); };
                 return box.root.gameObject;
@@ -453,6 +468,14 @@ namespace RiseOn.Ads.Platforms.Editor {
             mRec = null;
         });
 
+        // A layer shared by the rewarded pill and end card.
+        private static RectTransform Group(Transform parent) {
+            var group = new GameObject("Group", typeof(RectTransform)).GetComponent<RectTransform>();
+            group.SetParent(parent, false);
+            Stretch(group);
+            return group;
+        }
+
         private static EditorNativeSurface NativeFace(RectTransform root, Content ad, NativeForm form) {
             var surface = EditorNativeSurface.Create(root, new NativeLayoutInput {
                 Form = form, Control = NativeControl.Close, MediaAspect = 16d / 9, IconAspect = ad.Icon ? 1 : 0,
@@ -460,14 +483,10 @@ namespace RiseOn.Ads.Platforms.Editor {
             });
             surface.Icon = ad.Icon; surface.Surface = colors.Surface; surface.Ink = colors.Ink; surface.Gray = colors.Gray; surface.Primary = colors.Primary;
             surface.Click = () => { if (!string.IsNullOrEmpty(ad.Url)) Application.OpenURL(ad.Url); };
-            var canvas = root.GetComponent<Canvas>();
-            // Use one device-point scale for text metrics and all output rects.
-            var scale = Points();
-            surface.transform.localScale = Vector3.one * scale;
+            var pixels = root.GetComponent<Canvas>().scaleFactor;
             Responsive(root, _ => {
                 var input = surface.Input;
-                input.Width = root.rect.width / scale; input.Height = root.rect.height / scale;
-                var pixels = canvas.scaleFactor * scale;
+                input.Width = root.rect.width; input.Height = root.rect.height;
                 input.InsetLeft = Screen.safeArea.xMin / pixels; input.InsetRight = (Screen.width - Screen.safeArea.xMax) / pixels;
                 input.InsetTop = (Screen.height - Screen.safeArea.yMax) / pixels; input.InsetBottom = Screen.safeArea.yMin / pixels;
                 EditorNativeSurface.Set((RectTransform)surface.transform, new(0, 0, input.Width, input.Height));
@@ -482,7 +501,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             var rect    = (RectTransform) watcher.transform;
             rect.SetParent(parent, false);
             Stretch(rect);
-            watcher.Resized = size => layout(size / Points());
+            watcher.Resized = layout;
             watcher.Check();
         }
 
@@ -496,7 +515,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             rect.anchorMin        = fullWidth ? new Vector2(0, anchor.y) : anchor;
             rect.anchorMax        = fullWidth ? new Vector2(1, anchor.y) : anchor;
             rect.pivot            = anchor;
-            rect.sizeDelta        = new Vector2(fullWidth ? 0 : points.x * Points(), points.y * Points());
+            rect.sizeDelta        = new Vector2(fullWidth ? 0 : points.x, points.y);
             rect.anchoredPosition = Vector2.zero;
             box.raycastTarget     = true;
             var inner = Box(rect, colors.Surface).rectTransform;
@@ -531,7 +550,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 image.transform.SetParent(tile.transform, false);
                 image.texture       = icon;
                 image.raycastTarget = false;
-                Stretch(image.rectTransform, clip ? 0 : corner * .3f * Points());
+                Stretch(image.rectTransform, clip ? 0 : corner * .3f);
             } else {
                 tile.color = colors.Line;
                 var mark = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(EditorNativePlaceholderIconGraphic)).GetComponent<EditorNativePlaceholderIconGraphic>();
@@ -543,6 +562,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 var edge = Box(tile.transform, iconEdge);
                 edge.sprite = EditorShapes.RoundedRing(Mathf.Max(1, Mathf.RoundToInt(corner * Points())), Mathf.Max(1, Mathf.RoundToInt(.5f * Points())));
                 edge.type   = Image.Type.Sliced;
+                edge.pixelsPerUnitMultiplier = Points();
                 Stretch(edge.rectTransform);
             }
 
@@ -598,6 +618,8 @@ namespace RiseOn.Ads.Platforms.Editor {
             var canvas = root.GetComponent<Canvas>();
             canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = sortingOrder;
+            // Laid out in device points: text, glyphs and sprites rasterize at the screen's own pixels.
+            canvas.scaleFactor  = Points();
             Object.DontDestroyOnLoad(root);
             return root;
         }
@@ -621,6 +643,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             if (corner > 0) {
                 image.sprite = EditorShapes.Rounded(Mathf.Max(1, Mathf.RoundToInt(corner * Points())));
                 image.type   = Image.Type.Sliced;
+                image.pixelsPerUnitMultiplier = Points();
             }
 
             return image;
@@ -630,7 +653,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             var label = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text)).GetComponent<Text>();
             label.transform.SetParent(parent, false);
             label.font               = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize           = Mathf.RoundToInt(points * Points());
+            label.fontSize           = Mathf.RoundToInt(points);
             label.fontStyle          = style;
             label.alignment          = alignment;
             label.color              = color;
@@ -644,19 +667,18 @@ namespace RiseOn.Ads.Platforms.Editor {
         // At the anchor, its pivot there too, offset and sized in device points.
         private static void Place(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size) {
             rect.anchorMin        = rect.anchorMax = rect.pivot = anchor;
-            rect.anchoredPosition = position * Points();
-            rect.sizeDelta        = size * Points();
+            rect.anchoredPosition = position;
+            rect.sizeDelta        = size;
         }
 
         // Across the parent, the sides in device points from its edges; at its bottom with the given height, at its top when asked,
         // or between the two offsets when stretched.
         private static void Span(RectTransform rect, float left, float right, float bottom, float height, bool stretched = false, bool atTop = false) {
-            var scale = Points();
             if (stretched) {
                 rect.anchorMin = Vector2.zero;
                 rect.anchorMax = Vector2.one;
-                rect.offsetMin = new Vector2(left, bottom) * scale;
-                rect.offsetMax = new Vector2(-right, -height) * scale;
+                rect.offsetMin = new Vector2(left, bottom);
+                rect.offsetMax = new Vector2(-right, -height);
                 return;
             }
 
@@ -664,8 +686,8 @@ namespace RiseOn.Ads.Platforms.Editor {
             rect.anchorMin        = new Vector2(0, y);
             rect.anchorMax        = new Vector2(1, y);
             rect.pivot            = new Vector2(.5f, y);
-            rect.sizeDelta        = new Vector2(-(left + right), height) * scale;
-            rect.anchoredPosition = new Vector2((left - right) / 2, atTop ? -bottom : bottom) * scale;
+            rect.sizeDelta        = new Vector2(-(left + right), height);
+            rect.anchoredPosition = new Vector2((left - right) / 2, atTop ? -bottom : bottom);
         }
 
         private static void Stretch(RectTransform rect, float inset = 0) {
@@ -745,19 +767,72 @@ namespace RiseOn.Ads.Platforms.Editor {
     /// Only a format with its reward label rewards.
     /// </summary>
     internal sealed class EditorFullScreenPlaceholder : MonoBehaviour {
+        internal EditorMediaGraphic Video;
+        internal EditorVideoGlyphGraphic Sound;
+        private AudioSource audioSource;
+        private AudioClip audioClip;
+        private bool muted, audioPaused, audioEnded;
         private IAdShowListener listener;
         private Button button;
         private Text count, reward;
         private GameObject cross, endCard, waiting;
         private RectTransform progress;
+        private RawImage pageCopy;
+        private Texture2D ownedPageCopy;
+        private bool copying;
         private float seconds, startAt, pausedAt;
-        private bool paused, closed;
+        private int shownSecond = int.MinValue;
+        private bool paused, closed, rewarded;
+
+        // Capture the page before the end card appears.
+        private const float CopyLead = .25f;
+        // Downsample in device points, then blur by about four points.
+        private const float CopyPixelPoints = 1.5f;
+        private const int BlurPasses   = 3;
+        private const int BlurRadius   = 2;
 
         public void Begin(IAdShowListener listener, float closeAfter, Button close, Text count, GameObject cross, Text reward,
-                RectTransform progress, GameObject endCard, GameObject waiting = null) {
+                RectTransform progress, GameObject endCard, GameObject waiting = null, RawImage pageCopy = null) {
             this.listener = listener; button = close; this.count = count; this.cross = cross; this.reward = reward;
-            this.progress = progress; this.endCard = endCard; this.waiting = waiting;
+            this.progress = progress; this.endCard = endCard; this.waiting = waiting; this.pageCopy = pageCopy;
+            if (Video) {
+                audioClip = Music();
+                audioSource = gameObject.AddComponent<AudioSource>();
+                audioSource.playOnAwake = false;
+                audioSource.loop = true;
+                audioSource.spatialBlend = 0;
+                audioSource.volume = .7f;
+                audioSource.ignoreListenerPause = audioSource.ignoreListenerVolume = false;
+                audioSource.clip = audioClip;
+                audioSource.mute = EditorUtility.audioMasterMute;
+                audioSource.Play();
+            }
             seconds = closeAfter; startAt = Time.realtimeSinceStartup; button.onClick.AddListener(Close); Update();
+
+            // Original two-second phrase; soft attacks and releases also join the loop at zero.
+            static AudioClip Music() {
+                const int rate = 44100;
+                const float beat = .25f;
+                var notes = new[] { 523.251f, 659.255f, 783.991f, 659.255f, 880f, 783.991f, 587.33f, 659.255f };
+                var pcm = new float[rate * 2];
+                for (var i = 0; i < pcm.Length; ++i) {
+                    var t = i / (float)rate;
+                    var step = (int)(t / beat);
+                    var noteTime = t - step * beat;
+                    var noteFade = Mathf.SmoothStep(0, 1, Mathf.Min(noteTime, beat - noteTime) / .025f);
+                    var phase = 2 * Mathf.PI * notes[step] * noteTime;
+                    var melody = (.12f * Mathf.Sin(phase) + .02f * Mathf.Sin(2 * phase)) * noteFade;
+                    var bassTime = t % .5f;
+                    var bassFade = Mathf.SmoothStep(0, 1, Mathf.Min(bassTime, .5f - bassTime) / .035f);
+                    var bass = .055f * Mathf.Sin(2 * Mathf.PI * (step < 4 ? 130.813f : 195.998f) * bassTime) * bassFade;
+                    var loopFade = Mathf.SmoothStep(0, 1, Mathf.Min(t, (pcm.Length - 1 - i) / (float)rate) / .035f);
+                    pcm[i] = (melody + bass) * loopFade;
+                }
+                var clip = AudioClip.Create("Editor ad music", pcm.Length, 1, rate, false);
+                clip.hideFlags = HideFlags.HideAndDontSave;
+                clip.SetData(pcm, 0);
+                return clip;
+            }
         }
         internal bool TogglePause() {
             var now = Time.realtimeSinceStartup;
@@ -765,25 +840,143 @@ namespace RiseOn.Ads.Platforms.Editor {
             if (paused) startAt += now - pausedAt; else pausedAt = now;
             paused = !paused; Update(); return paused;
         }
+        internal void ToggleSound() {
+            muted = !muted;
+            UpdateAudio(audioEnded);
+        }
+        private void UpdateAudio(bool done) {
+            if (!audioSource) return;
+            audioSource.mute = muted || EditorUtility.audioMasterMute;
+            var silent = audioSource.mute || AudioListener.volume <= 0;
+            if (Sound && Sound.muted != silent) {
+                Sound.muted = silent;
+                Sound.SetVerticesDirty();
+            }
+            if (done) {
+                if (!audioEnded) audioSource.Stop();
+                audioEnded = true;
+            } else if (!audioEnded && paused != audioPaused) {
+                if (paused) audioSource.Pause(); else audioSource.UnPause();
+                audioPaused = paused;
+            }
+        }
         private void Update() {
-            if (listener == null || closed) return;
+            if (listener is null || closed) return;
             var left = seconds - ((paused ? pausedAt : Time.realtimeSinceStartup) - startAt);
             var done = left <= 0; button.interactable = done;
-            if (count) count.text = done ? "" : Mathf.CeilToInt(left).ToString();
+            UpdateAudio(done);
+            if (Video) Video.SetPlaybackTime(Mathf.Clamp(seconds - left, 0, seconds));
+            var second = done ? 0 : Mathf.CeilToInt(left);
+            if (second != shownSecond) {
+                shownSecond = second;
+                if (count) count.text = done ? "" : second.ToString();
+                if (reward) reward.text = done ? "Reward granted" : second is 1 ? "Reward in 1 second" : $"Reward in {second} seconds";
+            }
             if (cross) cross.SetActive(done);
-            if (reward) reward.text = done ? "Reward granted" : Mathf.CeilToInt(left) == 1 ? "Reward in 1 second" : $"Reward in {Mathf.CeilToInt(left)} seconds";
             if (progress) progress.anchorMax = new(seconds > 0 ? Mathf.Clamp01(1 - left / seconds) : 1, 1);
             if (endCard) endCard.SetActive(done);
             if (waiting) waiting.SetActive(!done);
+            if (done && reward && !rewarded) {
+                rewarded = true; listener.OnRewarded();
+            }
+            if (pageCopy && !copying && left <= CopyLead) {
+                copying = true;
+                StartCoroutine(CopyPage(this));
+            }
+
+            // Batchmode has no end-of-frame yield; its fallback is the veil.
+            static IEnumerator CopyPage(EditorFullScreenPlaceholder context) {
+                yield return new WaitForEndOfFrame();
+                var shot = ScreenCapture.CaptureScreenshotAsTexture();
+                Texture2D copy;
+                try {
+                    copy = Blurred(shot);
+                } finally {
+                    Destroy(shot);
+                }
+                if (!context.pageCopy) {
+                    Destroy(copy);
+                    yield break;
+                }
+
+                context.ReleaseCopy();
+                context.ownedPageCopy = copy;
+                context.pageCopy.texture = copy;
+                context.pageCopy.enabled = true;
+
+                static Texture2D Blurred(Texture2D shot) {
+                    var scale  = Mathf.Min(1, 1 / (CopyPixelPoints * EditorPlaceholdersUI.Points()));
+                    var width  = Mathf.Max(1, Mathf.RoundToInt(shot.width * scale));
+                    var height = Mathf.Max(1, Mathf.RoundToInt(shot.height * scale));
+                    var source = shot.GetPixels();
+                    var pixels = new Color[width * height];
+                    // Each small pixel the mean of the block it covers.
+                    for (var y = 0; y < height; ++y) {
+                        var fromY = y * shot.height / height;
+                        var toY   = Mathf.Max(fromY + 1, (y + 1) * shot.height / height);
+                        for (var x = 0; x < width; ++x) {
+                            var fromX = x * shot.width / width;
+                            var toX   = Mathf.Max(fromX + 1, (x + 1) * shot.width / width);
+                            var sum   = Color.clear;
+                            for (var sy = fromY; sy < toY; ++sy) {
+                                for (var sx = fromX; sx < toX; ++sx) sum += source[sy * shot.width + sx];
+                            }
+
+                            pixels[y * width + x] = sum / ((toX - fromX) * (toY - fromY));
+                        }
+                    }
+
+                    var scratch = new Color[pixels.Length];
+                    for (var pass = 0; pass < BlurPasses; ++pass) {
+                        BoxBlur(pixels, scratch, width, height, 1, width);
+                        BoxBlur(scratch, pixels, height, width, width, 1);
+                    }
+
+                    var copy = new Texture2D(width, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                    copy.SetPixels(pixels);
+                    copy.Apply();
+                    return copy;
+                }
+            }
         }
+
+        // One pass along each line: the mean of the pixels within the radius, the edge pixel standing in past the ends.
+        private static void BoxBlur(Color[] from, Color[] to, int length, int lines, int step, int lineStep) {
+            for (var line = 0; line < lines; ++line) {
+                var start = line * lineStep;
+                for (var i = 0; i < length; ++i) {
+                    var sum = Color.clear;
+                    for (var k = -BlurRadius; k <= BlurRadius; ++k) sum += from[start + Mathf.Clamp(i + k, 0, length - 1) * step];
+                    to[start + i * step] = sum / (2 * BlurRadius + 1);
+                }
+            }
+        }
+
         internal void Close() {
-            if (closed || listener == null) return;
+            if (closed || listener is null) return;
             closed = true;
-            if (reward) listener.OnRewarded();
+            ReleaseAudio();
             Destroy(gameObject); listener.OnClosed();
         }
+        private void ReleaseAudio() {
+            if (audioSource) {
+                audioSource.Stop();
+                audioSource.clip = null;
+                Destroy(audioSource);
+            }
+            if (audioClip) Destroy(audioClip);
+            audioSource = null;
+            audioClip = null;
+        }
+        private void ReleaseCopy() {
+            if (ownedPageCopy) Destroy(ownedPageCopy);
+            ownedPageCopy = null;
+        }
+
         private void OnDestroy() {
-            if (closed || listener == null) return;
+            ReleaseAudio();
+            ReleaseCopy();
+            if (closed || listener is null) return;
             closed = true; listener.OnClosed();
         }
     }
