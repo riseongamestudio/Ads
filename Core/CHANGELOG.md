@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-05
+
 ### Thay đổi
 
 - Người bảo trì placeholder xem các helper tạo video, nhãn banner và nút thưởng ngay cuối hàm sử dụng; các helper dùng chung vẫn ở cấp class, giữ nguyên hành vi và callback.

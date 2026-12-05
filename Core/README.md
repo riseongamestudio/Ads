@@ -68,7 +68,7 @@ cần dùng:
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "5.0.1"
+    "com.riseon.ads": "6.0.0"
   }
 }
 ```
