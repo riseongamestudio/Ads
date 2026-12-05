@@ -8,7 +8,7 @@ using RiseOn.Utils;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 #if ADS_SUPPORT_REMOTECONFIG
-using RiseOn.Firebase.RemoteConfig;
+using RiseOn.RemoteConfig;
 #endif
 
 namespace RiseOn.Ads {

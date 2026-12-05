@@ -12,6 +12,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ### Đổi
 
+- Dev dùng Remote Config cài `com.riseon.remoteconfig` từ 1.0.0; Ads nhận diện package và assembly `RiseOn.RemoteConfig`. Ô chọn key, toggle bool, giá trị mặc định và thứ tự mediation giữ nguyên; thiếu RC thì ô key chỉ đọc với tooltip chỉ đúng package cần cài.
+
 - Dev chạy ad full-screen trong Editor nhận hai handle pause gameplay/audio từ `com.riseon.utils.pause` 1.0.1; handle giữ hết chuỗi, Dispose trên thread Unity khi đóng, SDK báo lỗi, exception hoặc host bị Dispose. Pause của menu vẫn có hiệu lực sau khi ad đóng. Ngoài Editor, Pause tự trả handle no-op.
 
 - Dev chỉnh Debugger Order và Editor Sorting Order trong cùng mục Sorting Order; bảng Preview Layers nằm dưới hai ô và gập cùng mục.
@@ -25,6 +27,8 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 - Bộ test EditMode/PlayMode cho chọn nguồn, báo cáo cũ, sticky state và vòng đời bố cục.
 
 ### Thay đổi phá vỡ API
+
+- Dev nâng cấp tích hợp Remote Config bỏ `com.riseon.firebase.remoteconfig` khỏi manifest và cài `com.riseon.remoteconfig` 1.0.0 trở lên từ registry RiseOn; thêm scope `com.google.firebase` để lấy Firebase SDK. Pack mới kéo `com.riseon.firebase` tối thiểu 4.0.1. Trong code/asmdef của game, đổi `RiseOn.Firebase.RemoteConfig` thành `RiseOn.RemoteConfig`; khai key ở **Project Settings > RiseOn > Remote Config**. Giữ asset settings RC và số ID key hiện có để Ads tiếp tục đọc đúng key; chuỗi kiểu RC trong asset tùy biến phải đổi namespace/assembly theo hướng dẫn nâng cấp của pack RC. Game không dùng RC không cần cài thêm dependency; Ads vẫn dùng giá trị trên trang.
 
 - Dev nâng Utils lên tối thiểu 4.1.0 và cài `com.riseon.utils.pause` 1.0.1 (Package Manager lấy theo dependency). Game có handler pause Editor cũ phải chuyển sang lớp cài `RiseOn.Utils.Pause.IGameplayPauseHandler`, cài tường minh `OnPause`/`OnResume`; audio dùng hiện thực của pack Audio hoặc một lớp cài `IAudioPauseHandler` nếu game tự quản lý âm thanh. Mỗi seam chỉ có một hiện thực; bỏ cặp gọi Pause/Resume cũ, giữ handle `Pause()` bằng `using`/Dispose cho menu. Game chỉ gọi AdsSdk không đổi lời gọi.
 
