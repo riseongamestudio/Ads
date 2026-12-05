@@ -1,0 +1,22 @@
+{
+    "name": "RiseOn.Ads.Tests",
+    "references": [
+        "RiseOn.Ads"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "defineConstraints": [
+        "ODIN_INSPECTOR"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "Newtonsoft.Json.dll"
+    ],
+    "rootNamespace": "RiseOn.Ads.Tests"
+}

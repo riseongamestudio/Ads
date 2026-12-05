@@ -442,7 +442,9 @@ namespace RiseOn.Ads.Platforms.Editor {
             }
         }
 
-        public static void Ring(VertexHelper mesh, Vector2 center, float radius, float halfWidth, Color color) => Arc(mesh, center, radius, 0, 360, halfWidth, color, 48);
+        public static void Ring(VertexHelper mesh, Vector2 center, float radius, float halfWidth, Color color) {
+            Arc(mesh, center, radius, 0, 360, halfWidth, color, 48);
+        }
 
         // A bar from one point to another, as wide as twice the half-width.
         public static void Stroke(VertexHelper mesh, Vector2 from, Vector2 to, float halfWidth, Color color) {
@@ -526,50 +528,4 @@ namespace RiseOn.Ads.Platforms.Editor {
     }
 
     // Keep UV0, vertex colors and the graphic's own texture intact.
-    internal sealed class EditorCardCoverage : BaseMeshEffect, IMaterialModifier {
-        private RectTransform panel;
-        private float radius, inset;
-        private Vector4 occluder;
-        private Material coverage;
-
-        internal void Configure(RectTransform value, float cornerRadius, float edgeInset, Vector4 coveredRect) {
-            panel = value;
-            radius = Mathf.Min(cornerRadius, Mathf.Min(value.rect.width, value.rect.height) / 2f);
-            inset = edgeInset;
-            occluder = coveredRect;
-            graphic.SetVerticesDirty();
-            graphic.SetMaterialDirty();
-        }
-
-        public Material GetModifiedMaterial(Material baseMaterial) {
-            if (!IsActive() || panel == null) return baseMaterial;
-            if (coverage == null) {
-                coverage = new Material(baseMaterial) {
-                    shader = Shader.Find("Hidden/RiseOn/PlaceholderRounded"),
-                    hideFlags = HideFlags.HideAndDontSave
-                };
-            }
-            coverage.SetVector("_PanelHalfSize", new Vector4(panel.rect.width / 2f - inset, panel.rect.height / 2f - inset, 0f, 0f));
-            coverage.SetFloat("_PanelRadius", Mathf.Max(0f, radius - inset));
-            coverage.SetVector("_BaseOccluder", occluder);
-            return coverage;
-        }
-
-        public override void ModifyMesh(VertexHelper mesh) {
-            if (!IsActive() || panel == null) return;
-            var vertex = new UIVertex();
-            for (var i = 0; i < mesh.currentVertCount; ++i) {
-                mesh.PopulateUIVertex(ref vertex, i);
-                Vector2 local = panel.InverseTransformPoint(transform.TransformPoint(vertex.position));
-                local -= panel.rect.center;
-                vertex.uv1 = new Vector4(local.x, local.y, 0f, 0f);
-                mesh.SetUIVertex(vertex, i);
-            }
-        }
-
-        protected override void OnDestroy() {
-            if (coverage != null) DestroyImmediate(coverage);
-            base.OnDestroy();
-        }
-    }
 }

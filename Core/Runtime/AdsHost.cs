@@ -8,7 +8,7 @@ using RiseOn.Utils;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 #if ADS_SUPPORT_REMOTECONFIG
-using RiseOn.Firebase.RemoteConfig;
+using RiseOn.RemoteConfig;
 #endif
 
 namespace RiseOn.Ads {
@@ -439,7 +439,9 @@ namespace RiseOn.Ads {
             AdsSdk.RaiseCollapsibleDisplayed();
         }
 
-        public double? SecondsSinceDisplay(AdFormat format) => lastDisplays.TryGetValue(format, out var last) ? Time.realtimeSinceStartupAsDouble - last : null;
+        public double? SecondsSinceDisplay(AdFormat format) {
+            return lastDisplays.TryGetValue(format, out var last) ? Time.realtimeSinceStartupAsDouble - last : null;
+        }
 
         #endregion
 
@@ -469,7 +471,9 @@ namespace RiseOn.Ads {
             return ++collapsibleSession;
         }
 
-        bool IAdCollapsibleHost.IsCurrentCollapsible(int session) => session == collapsibleSession;
+        bool IAdCollapsibleHost.IsCurrentCollapsible(int session) {
+            return session == collapsibleSession;
+        }
 
         void IAdCollapsibleHost.EndCollapsible(int session) {
             if (session != collapsibleSession) return;

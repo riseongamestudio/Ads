@@ -44,7 +44,9 @@ namespace RiseOn.Ads {
 
         public void ApplyConsent(in ConsentState consent) { }
 
-        public UniTask InitializeAsync(IAdMediationContext context, System.Collections.Generic.IReadOnlyCollection<AdFormat> formats, CancellationToken cancellationToken) => UniTask.CompletedTask;
+        public UniTask InitializeAsync(IAdMediationContext context, System.Collections.Generic.IReadOnlyCollection<AdFormat> formats, CancellationToken cancellationToken) {
+            return UniTask.CompletedTask;
+        }
 
         public void Dispose() { }
 

@@ -29,28 +29,29 @@ namespace RiseOn.Ads {
                 default:
                     return (null, $"No advertising ID on {Application.platform}");
             }
+
+            // Google Play services blocks on the lookup, so it runs on a thread of its own, attached to the JVM for the call.
+            static async UniTask<(string, string)> ReadGaidAsync(CancellationToken cancellationToken) {
+                var activity = AndroidApplication.currentActivity;
+                var result   = new UniTaskCompletionSource<(string, string)>();
+                new Thread(() => {
+                    AndroidJNI.AttachCurrentThread();
+                    try {
+                        using var client = new AndroidJavaClass("com.google.android.gms.ads.identifier.AdvertisingIdClient");
+                        using var info   = client.CallStatic<AndroidJavaObject>("getAdvertisingIdInfo", activity);
+                        result.TrySetResult((info.Call<string>("getId"), null));
+                    } catch (Exception exception) {
+                        result.TrySetResult((null, $"Google Play services gave no advertising ID: {exception.Message}"));
+                    } finally {
+                        AndroidJNI.DetachCurrentThread();
+                    }
+                }) { IsBackground = true }.Start();
+
+                var read = await result.Task;
+                await UniTask.SwitchToMainThread(cancellationToken);
+                return read;
+            }
         }
 
-        // Google Play services blocks on the lookup, so it runs on a thread of its own, attached to the JVM for the call.
-        private static async UniTask<(string, string)> ReadGaidAsync(CancellationToken cancellationToken) {
-            var activity = AndroidApplication.currentActivity;
-            var result   = new UniTaskCompletionSource<(string, string)>();
-            new Thread(() => {
-                AndroidJNI.AttachCurrentThread();
-                try {
-                    using var client = new AndroidJavaClass("com.google.android.gms.ads.identifier.AdvertisingIdClient");
-                    using var info   = client.CallStatic<AndroidJavaObject>("getAdvertisingIdInfo", activity);
-                    result.TrySetResult((info.Call<string>("getId"), null));
-                } catch (Exception exception) {
-                    result.TrySetResult((null, $"Google Play services gave no advertising ID: {exception.Message}"));
-                } finally {
-                    AndroidJNI.DetachCurrentThread();
-                }
-            }) { IsBackground = true }.Start();
-
-            var read = await result.Task;
-            await UniTask.SwitchToMainThread(cancellationToken);
-            return read;
-        }
     }
 }

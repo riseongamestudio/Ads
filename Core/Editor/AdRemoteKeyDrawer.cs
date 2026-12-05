@@ -5,7 +5,7 @@ using UnityEditor;
 using UnityEngine;
 #if ADS_SUPPORT_REMOTECONFIG
 using System.Reflection;
-using RiseOn.Firebase.RemoteConfig;
+using RiseOn.RemoteConfig;
 #endif
 
 namespace RiseOn.Ads.Editor {
@@ -41,7 +41,7 @@ namespace RiseOn.Ads.Editor {
 #pragma warning restore CS0162 // Unreachable code detected
         }
 
-        private static readonly GUIContent noRemoteConfig = new("No Remote Config", "The project lacks com.riseon.firebase.remoteconfig, so there is no Remote Config key to pick and the page's value holds. Install that pack to pick one.");
+        private static readonly GUIContent noRemoteConfig = new("No Remote Config", "The project lacks com.riseon.remoteconfig, so there is no Remote Config key to pick and the page's value holds. Install that pack to pick one.");
 
         /// <summary>A Remote Config key's drop-down in a project without that pack: locked, saying why.</summary>
         public static void DrawNoPack(Rect rect) {

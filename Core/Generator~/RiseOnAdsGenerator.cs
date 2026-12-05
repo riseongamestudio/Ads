@@ -127,6 +127,13 @@ namespace RiseOn.Ads.Generator {
                         if (type.TypeKind is TypeKind.Class && !type.IsAbstract && Implements(type, manager)) yield return type;
                     }
                 }
+
+                static IEnumerable<INamedTypeSymbol> Types(INamespaceSymbol space) {
+                    foreach (var type in space.GetTypeMembers()) yield return type;
+                    foreach (var child in space.GetNamespaceMembers()) {
+                        foreach (var type in Types(child)) yield return type;
+                    }
+                }
             }
 
             // Sealed, so that no class derives from the game's and turns into a second manager; Ins; and the registration that lets the
@@ -155,13 +162,6 @@ namespace RiseOn.Ads.Generator {
                 static bool IsSerializable(INamedTypeSymbol type) {
                     return type.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == "System.SerializableAttribute");
                 }
-            }
-        }
-
-        private static IEnumerable<INamedTypeSymbol> Types(INamespaceSymbol space) {
-            foreach (var type in space.GetTypeMembers()) yield return type;
-            foreach (var child in space.GetNamespaceMembers()) {
-                foreach (var type in Types(child)) yield return type;
             }
         }
 

@@ -39,7 +39,9 @@ namespace RiseOn.Ads {
         }
 
         /// <summary>As <see cref="Allows(AdFormat)"/>.</summary>
-        public bool Allows(AdFullScreenFormat format) => Allows(format.ToFormat());
+        public bool Allows(AdFullScreenFormat format) {
+            return Allows(format.ToFormat());
+        }
 
         /// <summary>As <see cref="Allows(AdFormat)"/> for two formats that fill the same moment: Min Interval counts from whichever of them displayed last, First After holds until either has.</summary>
         public bool Allows(AdFormat format, AdFormat sharing) {

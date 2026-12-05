@@ -6,6 +6,24 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+### Thay đổi
+
+- Người bảo trì placeholder xem các helper tạo video, nhãn banner và nút thưởng ngay cuối hàm sử dụng; các helper dùng chung vẫn ở cấp class, giữ nguyên hành vi và callback.
+- Dev tích hợp Remote Config cài `com.riseon.remoteconfig` từ 1.0.1; picker và runtime dùng assembly `RiseOn.RemoteConfig`, giữ nguyên ID số của key và dữ liệu asset.
+- Dev nâng từ tích hợp cũ gỡ `com.riseon.firebase.remoteconfig`, cài `com.riseon.remoteconfig`, rồi đổi `using RiseOn.Firebase.RemoteConfig` trong code game thành `using RiseOn.RemoteConfig`. Dev không cài đồng thời hai ID vì asset của chúng trùng GUID. Core không giữ bridge cho package cũ; đề xuất phát hành major 6.0.0.
+- Dev build desktop/WebGL giữ các package Ads và không cần ID mobile; Core kết thúc khởi tạo sau một lỗi nền tảng, không chạy mediation/SDK. Consent dependency tối thiểu là 4.0.1.
+- Dev dùng Utils cài từ 5.0.0 theo API hiện hành; helper generator, advertising ID và placeholder nằm cuối hàm sử dụng dưới dạng static local; sáu method đứng lẻ dùng thân block, giữ nguyên hành vi.
+
+
+### Added
+
+- One native layout reference engine and 612 shared golden cases, with fixed text metrics restricted to tests.
+
+### Changed
+
+- Editor interstitial, rewarded end card, app open and MRec placeholders apply the shared engine's rectangles, real font metrics, whole text lines and fitted creative. Native previews share this renderer.
+- Người bảo trì phát hành Core major 6.0.0 cho tích hợp RemoteConfig mới; version package giữ nguyên tới bước phát hành.
+
 ## [5.0.1] - 2026-12-05
 
 ### Sửa
