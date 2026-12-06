@@ -6,6 +6,10 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob` được ghi ở đâ
 
 ## [Unreleased]
 
+### Đề xuất 1.2.5
+
+- Developer dùng adapter với Ads 7.0.0, AdMob.Native 5.1.1 và Utils 5.1.1; developer khởi tạo mediation qua AdsSdk.Boot, hủy attempt sẽ dừng waiter SDK.
+
 ## [1.2.4] - 2026-12-05
 
 ### Thay đổi

@@ -75,7 +75,7 @@ namespace RiseOn.Ads.AdMob {
 
             var initialized = new UniTaskCompletionSource();
             MobileAds.Initialize(_ => initialized.TrySetResult());
-            await initialized.Task;
+            await initialized.Task.AttachExternalCancellation(cancellationToken);
             await UniTask.SwitchToMainThread(cancellationToken);
 
             IsInitialized = true;
