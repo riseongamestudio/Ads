@@ -5,3 +5,5 @@
 [assembly: InternalsVisibleTo("RiseOn.Ads.Platforms.IOS")]
 [assembly: InternalsVisibleTo("RiseOn.Ads.Platforms.Editor")]
 [assembly: InternalsVisibleTo("RiseOn.Ads.Editor")]
+[assembly: InternalsVisibleTo("RiseOn.Ads.Tests")]
+[assembly: InternalsVisibleTo("RiseOn.Ads.PlayMode.Tests")]

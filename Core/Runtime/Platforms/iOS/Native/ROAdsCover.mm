@@ -337,3 +337,6 @@ void ROAdsHalfScreenCoverRemove(void) {
 }
 
 }
+extern "C" bool ROAdsDebuggerIsDark() {
+    return UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+}

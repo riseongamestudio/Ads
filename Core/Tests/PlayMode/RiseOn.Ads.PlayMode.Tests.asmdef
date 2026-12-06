@@ -1,0 +1,15 @@
+{
+    "name": "RiseOn.Ads.PlayMode.Tests",
+    "references": [
+        "RiseOn.Ads",
+        "UnityEngine.UI"
+    ],
+    "defineConstraints": [
+        "ODIN_INSPECTOR"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false,
+    "rootNamespace": "RiseOn.Ads.PlayMode.Tests"
+}

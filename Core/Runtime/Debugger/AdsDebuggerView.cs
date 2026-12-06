@@ -1,216 +1,176 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using RiseOn.Consent;
 using UnityEngine;
-using UnityEngine.Events;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;
+using UnityEngine.UIElements;
 
 namespace RiseOn.Ads {
-    /// <summary>The window behind <see cref="AdsDebugger"/>, built in code so that the pack ships no prefab.</summary>
+    /// <summary>The pack's UI Toolkit debugger; the game owns its EventSystem.</summary>
     internal sealed class AdsDebuggerView : MonoBehaviour {
-        // Above game UI and below the OS previews.
-        private const int SortingOrder = 25000;
-
-        private const int   FontSize     = 30;
-        private const int   NoteSize     = 26;
-        private const float ButtonHeight = 84;
-
-        private static readonly Color dimColor    = new(0, 0, 0, 0.7f);
-        private static readonly Color panelColor  = new(0.13f, 0.13f, 0.15f);
-        private static readonly Color buttonColor = new(0.22f, 0.42f, 0.86f);
-        private static readonly Color mutedColor  = new(0.72f, 0.72f, 0.75f);
-        private static readonly Color warnColor   = new(1f, 0.75f, 0.35f);
-
         private readonly CancellationTokenSource lifetime = new();
-        // The SDKs' tools answer from their own threads; Update applies the answers.
         private readonly List<Action> answers = new();
-
-        private Text       idValue;
-        private Text       copyLabel;
-        private Button     copyButton;
-        private string     advertisingId;
-        private GameObject ownEventSystem;
+        private PanelSettings panel;
+        private VisualElement root;
+        private VisualElement card;
+        private Label idValue;
+        private Button copyButton;
+        private string advertisingId;
+        private bool? dark;
+        private IVisualElementScheduledItem fadeIn;
+#if UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")] [return: MarshalAs(UnmanagedType.I1)] private static extern bool ROAdsDebuggerIsDark();
+#endif
 
         public static AdsDebuggerView Create() {
-            var root = new GameObject(nameof(AdsDebugger), typeof(RectTransform));
-            DontDestroyOnLoad(root);
-            var view = root.AddComponent<AdsDebuggerView>();
-            Build(view);
+            var gameObject = new GameObject(nameof(AdsDebugger));
+            DontDestroyOnLoad(gameObject);
+            var view = gameObject.AddComponent<AdsDebuggerView>();
+            try { view.Build(); }
+            catch { Destroy(gameObject); throw; }
             return view;
+        }
 
-            static void Build(AdsDebuggerView context) {
-                var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-
-                var canvas = context.gameObject.AddComponent<Canvas>();
-                canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
-                canvas.sortingOrder = SortingOrder;
-                var scaler = context.gameObject.AddComponent<CanvasScaler>();
-                scaler.uiScaleMode         = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                scaler.referenceResolution = new Vector2(1080, 1920);
-                scaler.matchWidthOrHeight  = Screen.width < Screen.height ? 0 : 1;
-                context.gameObject.AddComponent<GraphicRaycaster>();
-
-                // Takes every touch the window does not, so that none reaches the game.
-                Stretch(Child(context.transform, "Blocker")).gameObject.AddComponent<Image>().color = dimColor;
-
-                var safe = Child(context.transform, "Safe Area");
-                var area = Screen.safeArea;
-                safe.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
-                safe.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
-                safe.offsetMin = safe.offsetMax = Vector2.zero;
-
-                var panel = Child(safe, "Panel");
-                panel.anchorMin = new Vector2(0.04f, 0.5f);
-                panel.anchorMax = new Vector2(0.96f, 0.5f);
-                panel.pivot     = new Vector2(0.5f, 0.5f);
-                panel.gameObject.AddComponent<Image>().color = panelColor;
-                var layout = panel.gameObject.AddComponent<VerticalLayoutGroup>();
-                layout.padding                = new RectOffset(32, 32, 32, 32);
-                layout.spacing                = 18;
-                layout.childControlWidth      = true;
-                layout.childControlHeight     = true;
-                layout.childForceExpandWidth  = true;
-                layout.childForceExpandHeight = false;
-                panel.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-                AddText(panel, font, "RiseOn Ads Debugger", FontSize + 8, Color.white, FontStyle.Bold);
-
-                AddText(panel, font, "Advertising ID: register it as a test device on the AdMob and LevelPlay dashboards", NoteSize, mutedColor);
-                context.idValue    = AddText(panel, font, "Reading", FontSize, Color.white);
-                context.copyButton = AddButton(panel, font, "Copy", context.Copy, out context.copyLabel);
-                context.copyButton.interactable = false;
-
-                if (Application.platform is RuntimePlatform.IPhonePlayer) {
-                    var tracking = ConsentFlow.State?.TrackingStatus;
-                    AddText(panel, font, $"Tracking (ATT): {(tracking.HasValue ? tracking.Value.ToString() : "not asked yet")}", NoteSize, mutedColor);
-                    // Restricted: Screen Time or device management holds the switch, so the app's settings have none to turn on.
-                    if (tracking is TrackingStatus.Denied) {
-                        AddButton(panel, font, "Allow tracking in Settings", () => Application.OpenURL("app-settings:"), out _);
-                    }
-                }
-
-                var mediations = AdsSdk.RunningMediations;
-                if (mediations.Count == 0) AddText(panel, font, "No mediation is running yet: the pack starts them once the consent flow allows ads", NoteSize, warnColor);
-                foreach (var mediation in mediations) {
-                    if (mediation is not IAdMediationDebugger debugger) {
-                        AddText(panel, font, $"{mediation.Id}: no debugging tool", NoteSize, mutedColor);
-                        continue;
-                    }
-
-                    Text note = null;
-                    AddButton(panel, font, $"{mediation.Id}: {debugger.DebuggerName}", () => context.Open(debugger, note), out _);
-                    note = AddText(panel, font, "", NoteSize, warnColor);
-                    note.gameObject.SetActive(false);
-                }
-
-                AddButton(panel, font, "Close", AdsDebugger.Hide, out _);
-
-                EnsureEventSystem(context);
-                ReadIdAsync(context).Forget();
-
-                static Text AddText(Transform parent, Font font, string value, int size, Color color, FontStyle style = FontStyle.Normal) {
-                    var text = Child(parent, "Text").gameObject.AddComponent<Text>();
-                    text.font               = font;
-                    text.fontSize           = size;
-                    text.fontStyle          = style;
-                    text.color              = color;
-                    text.text               = value;
-                    text.horizontalOverflow = HorizontalWrapMode.Wrap;
-                    text.verticalOverflow   = VerticalWrapMode.Overflow;
-                    text.raycastTarget      = false;
-                    return text;
-                }
-
-                static Button AddButton(Transform parent, Font font, string value, UnityAction onClick, out Text label) {
-                    var rect = Child(parent, value);
-                    rect.gameObject.AddComponent<Image>().color             = buttonColor;
-                    rect.gameObject.AddComponent<LayoutElement>().minHeight = ButtonHeight;
-                    var button = rect.gameObject.AddComponent<Button>();
-                    button.onClick.AddListener(onClick);
-
-                    label               = Stretch(Child(rect, "Label")).gameObject.AddComponent<Text>();
-                    label.font          = font;
-                    label.fontSize      = FontSize;
-                    label.color         = Color.white;
-                    label.alignment     = TextAnchor.MiddleCenter;
-                    label.text          = value;
-                    label.raycastTarget = false;
-                    return button;
-                }
-
-                static async UniTaskVoid ReadIdAsync(AdsDebuggerView context) {
-                    var (id, problem) = await AdvertisingId.ReadAsync(context.lifetime.Token);
-                    context.advertisingId           = id;
-                    context.idValue.text            = id ?? problem;
-                    context.idValue.color           = id == null ? warnColor : Color.white;
-                    context.copyButton.interactable = id != null;
-                }
-
-                // A cheat menu drawn without uGUI leaves the scene with no event system, and the window's buttons would hear no touch.
-                static void EnsureEventSystem(AdsDebuggerView context) {
-                    if (FindAnyObjectByType<EventSystem>() != null) return;
-
-                    context.ownEventSystem = new GameObject(nameof(EventSystem), typeof(EventSystem));
-                    DontDestroyOnLoad(context.ownEventSystem);
-#if ENABLE_INPUT_SYSTEM && ADS_SUPPORT_INPUTSYSTEM
-                    context.ownEventSystem.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
-                    return;
-#endif
-#pragma warning disable CS0162 // Unreachable code detected
-                    context.ownEventSystem.AddComponent<StandaloneInputModule>();
-#pragma warning restore CS0162 // Unreachable code detected
-                }
+        private void Build() {
+            panel = ScriptableObject.CreateInstance<PanelSettings>();
+            panel.sortingOrder = AdsSettings.Load().debuggerSortingOrder;
+            panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            panel.referenceResolution = new Vector2Int(390, 844);
+            panel.match = .5f;
+            panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("AdsDebuggerTheme");
+            if (panel.themeStyleSheet == null) throw new InvalidOperationException("Ads debugger theme is missing.");
+            var document = gameObject.AddComponent<UIDocument>();
+            document.panelSettings = panel;
+            root = document.rootVisualElement;
+            root.name = "AdsDebugger";
+            root.style.flexGrow = 1;
+            root.style.alignItems = Align.Center;
+            root.style.justifyContent = Justify.Center;
+            root.style.backgroundColor = new Color(0, 0, 0, .6f);
+            root.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
+            root.RegisterCallback<PointerUpEvent>(e => e.StopPropagation());
+            card = new VisualElement { name = "Debugger panel" };
+            card.style.width = 360;
+            card.style.maxWidth = Length.Percent(94);
+            card.style.maxHeight = Length.Percent(94);
+            card.style.paddingLeft = card.style.paddingRight = 18;
+            card.style.paddingTop = card.style.paddingBottom = 16;
+            card.style.borderTopLeftRadius = card.style.borderTopRightRadius = card.style.borderBottomLeftRadius = card.style.borderBottomRightRadius = 12;
+            root.Add(card);
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexShrink = 1;
+            card.Add(scroll);
+            var title = AddText(scroll, "Ads Debugger", 22);
+            title.style.unityFontStyleAndWeight = FontStyle.Bold;
+            AddText(scroll, "Register the advertising ID as a test device on the AdMob and LevelPlay dashboards.");
+            idValue = AddText(scroll, "Reading advertising ID");
+            copyButton = AddButton(scroll, "Copy advertising ID", () => { GUIUtility.systemCopyBuffer = advertisingId; copyButton.text = "Copied"; });
+            copyButton.SetEnabled(false);
+            if (Application.platform is RuntimePlatform.IPhonePlayer) {
+                var tracking = ConsentFlow.State?.TrackingStatus;
+                AddText(scroll, $"Tracking (ATT): {(tracking.HasValue ? tracking.Value.ToString() : "not asked yet")}");
+                if (tracking is TrackingStatus.Denied) AddButton(scroll, "Allow tracking in Settings", () => Application.OpenURL("app-settings:"));
             }
+            var mediations = AdsSdk.RunningMediations;
+            if (mediations.Count is 0) AddText(scroll, "No mediation is running. Check Ads startup and consent in Bootstrapper.");
+            foreach (var mediation in mediations) {
+                if (mediation is not IAdMediationDebugger debugger) { AddText(scroll, $"{mediation.Id}: no debugging tool"); continue; }
+                var note = AddText(scroll, "");
+                note.style.display = DisplayStyle.None;
+                AddButton(scroll, $"Open {mediation.Id}: {debugger.DebuggerName}", () => debugger.OpenDebugger(problem => {
+                    lock (answers) answers.Add(() => { note.text = problem; note.style.display = problem == null ? DisplayStyle.None : DisplayStyle.Flex; });
+                }));
+            }
+            var close = AddButton(scroll, "Close", AdsDebugger.Hide);
+            root.RegisterCallback<NavigationCancelEvent>(e => { AdsDebugger.Hide(); e.StopPropagation(); });
+            root.schedule.Execute(close.Focus).ExecuteLater(1);
+            root.style.opacity = 0;
+            fadeIn = root.schedule.Execute(() => root.style.opacity = Mathf.Min(1, root.resolvedStyle.opacity + .1f)).Every(16);
+            UpdateAppearance();
+            ReadIdAsync().Forget();
+
+            static Label AddText(VisualElement parent, string value, int size = 14) {
+                var label = new Label(value);
+                label.style.fontSize = size;
+                label.style.whiteSpace = WhiteSpace.Normal;
+                label.style.marginBottom = 8;
+                parent.Add(label); return label;
+            }
+            static Button AddButton(VisualElement parent, string value, Action clicked) {
+                var button = new Button(clicked) { text = value };
+                button.style.minHeight = 44;
+                button.style.flexShrink = 0;
+                button.style.whiteSpace = WhiteSpace.Normal;
+                button.style.marginBottom = 6;
+                parent.Add(button); return button;
+            }
+        }
+
+        private async UniTaskVoid ReadIdAsync() {
+            try {
+                var (id, problem) = await AdvertisingId.ReadAsync(lifetime.Token);
+                lifetime.Token.ThrowIfCancellationRequested();
+                advertisingId = id;
+                idValue.text = id ?? problem;
+                copyButton.SetEnabled(id != null);
+            } catch (OperationCanceledException) { }
         }
 
         private void Update() {
+            UpdateAppearance();
             Action[] pending;
-            lock (answers) {
-                if (answers.Count == 0) return;
-                pending = answers.ToArray();
-                answers.Clear();
-            }
-
+            lock (answers) { pending = answers.ToArray(); answers.Clear(); }
             foreach (var answer in pending) answer();
         }
 
-        private void OnDestroy() {
-            lifetime.Cancel();
-            lifetime.Dispose();
-            if (ownEventSystem != null) Destroy(ownEventSystem);
-        }
-
-        private void Copy() {
-            GUIUtility.systemCopyBuffer = advertisingId;
-            copyLabel.text              = "Copied";
-        }
-
-        private void Open(IAdMediationDebugger debugger, Text note) {
-            note.gameObject.SetActive(false);
-            debugger.OpenDebugger(problem => {
-                lock (answers) {
-                    answers.Add(() => {
-                        note.text = problem;
-                        note.gameObject.SetActive(problem != null);
-                    });
+        private void UpdateAppearance() {
+            if (root == null) return;
+            var current = ReadDark();
+            if (dark != current) {
+                dark = current;
+                card.style.backgroundColor = current ? new Color(.13f, .13f, .15f) : new Color(.97f, .97f, .98f);
+                card.style.color = current ? Color.white : new Color(.1f, .1f, .12f);
+                foreach (var button in card.Query<Button>().ToList()) {
+                    button.style.backgroundColor = current ? new Color(.2f, .32f, .55f) : new Color(.84f, .89f, .98f);
+                    button.style.color = current ? Color.white : new Color(.08f, .18f, .38f);
                 }
-            });
+            }
+            var area = Screen.safeArea;
+            root.style.paddingTop = (Screen.height - area.yMax) / panel.scale;
+            root.style.paddingBottom = area.yMin / panel.scale;
+
+            static bool ReadDark() {
+#if UNITY_EDITOR
+                return UnityEditor.EditorGUIUtility.isProSkin;
+#else
+                if (Application.platform is RuntimePlatform.Android) {
+                    using var resources = UnityEngine.Android.AndroidApplication.currentActivity.Call<AndroidJavaObject>("getResources");
+                    using var configuration = resources.Call<AndroidJavaObject>("getConfiguration");
+                    return (configuration.Get<int>("uiMode") & 0x30) is 0x20;
+                }
+#if UNITY_IOS
+                if (Application.platform is RuntimePlatform.IPhonePlayer) return ROAdsDebuggerIsDark();
+#endif
+                return false;
+#endif
+            }
         }
 
-        private static RectTransform Child(Transform parent, string name) {
-            var child = new GameObject(name, typeof(RectTransform));
-            child.transform.SetParent(parent, false);
-            return (RectTransform)child.transform;
+        internal void Close() {
+            fadeIn?.Pause();
+            if (root == null) { Destroy(gameObject); return; }
+            var fade = root.schedule.Execute(() => {
+                root.style.opacity = Mathf.Max(0, root.resolvedStyle.opacity - .15f);
+                if (root.resolvedStyle.opacity <= .01f) Destroy(gameObject);
+            }).Every(16);
+            root.schedule.Execute(() => { fade.Pause(); if (this != null) Destroy(gameObject); }).ExecuteLater(180);
         }
 
-        private static RectTransform Stretch(RectTransform rect) {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            return rect;
+        private void OnDestroy() {
+            lifetime.Cancel(); lifetime.Dispose();
+            if (panel != null) Destroy(panel);
         }
     }
 }

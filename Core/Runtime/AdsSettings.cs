@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using RiseOn.Serializables;
+using RiseOn.Bootstrapper;
 using RiseOn.Utils;
 using Sirenix.OdinInspector;
 using UnityEngine;
@@ -9,6 +10,12 @@ namespace RiseOn.Ads {
     /// The project's ads setup, edited in Project Settings > RiseOn > Ads and kept in a Resources asset: the game's manager, the mediations, and for each format its mediations, the Remote Config key that may replace them at launch, and how it shows.
     /// </summary>
     internal sealed class AdsSettings : ScriptableObject {
+        private static AdsSettings current;
+        [HideInInspector, SerializeField] internal BootStepSettings boot = new() { Background = true, Stages = { new("Initialize", "Starting advertising services") }, FailureTitle = "Ads unavailable", FailureMessage = "Advertising services could not start." };
+        [SerializeField, PropertyRange(20000, 29999), LabelText("Debugger Order")]
+        [Tooltip("The UI Toolkit debugger panel order, above game UI and below native previews (20000-29999).")]
+        internal int debuggerSortingOrder = 25000;
+
         public const string ResourceName = "RiseOnAdsSettings";
 
         [SerializeField, LabelText("Editor Sorting Order"), AdsEditorLayersTable]
@@ -98,7 +105,9 @@ namespace RiseOn.Ads {
         /// <summary>The project's asset, or an empty setup when the project never saved one.</summary>
         public static AdsSettings Load() {
             var asset = Resources.Load<AdsSettings>(ResourceName);
-            return asset ? asset : CreateInstance<AdsSettings>();
+            if (asset != null) return asset;
+            if (current == null) { current = CreateInstance<AdsSettings>(); current.hideFlags = HideFlags.DontSave; }
+            return current;
         }
     }
 }

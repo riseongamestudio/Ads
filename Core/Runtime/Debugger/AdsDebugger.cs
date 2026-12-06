@@ -16,7 +16,7 @@ namespace RiseOn.Ads {
         }
 
         public static void Hide() {
-            if (view != null) Object.Destroy(view.gameObject);
+            if (view != null) view.Close();
             view = null;
         }
 

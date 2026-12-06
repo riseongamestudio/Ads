@@ -212,9 +212,9 @@ namespace RiseOn.Ads.Platforms.Editor {
                         var sample = from[start + Mathf.Min(k, length - 1) * step];
                         red += sample.r; green += sample.g; blue += sample.b;
                     }
-                    const float weight = 1f / (2 * BlurRadius + 1);
+                    const float Weight = 1f / (2 * BlurRadius + 1);
                     for (var i = 0; i < length; ++i) {
-                        to[start + i * step] = new Color(red * weight, green * weight, blue * weight, 1);
+                        to[start + i * step] = new Color(red * Weight, green * Weight, blue * Weight, 1);
                         var leaving = from[start + Mathf.Max(i - BlurRadius, 0) * step];
                         var entering = from[start + Mathf.Min(i + BlurRadius + 1, length - 1) * step];
                         red += entering.r - leaving.r;
@@ -423,9 +423,9 @@ namespace RiseOn.Ads.Platforms.Editor {
                 }
             }
 
-            const int count = 4 * (Steps + 1);
-            for (var i = 0; i < count; i++) {
-                int inner = 1 + 2 * i, next = 1 + 2 * ((i + 1) % count);
+            const int Count = 4 * (Steps + 1);
+            for (var i = 0; i < Count; i++) {
+                int inner = 1 + 2 * i, next = 1 + 2 * ((i + 1) % Count);
                 mesh.AddTriangle(0, inner, next);
                 mesh.AddTriangle(inner, inner + 1, next + 1);
                 mesh.AddTriangle(inner, next + 1, next);

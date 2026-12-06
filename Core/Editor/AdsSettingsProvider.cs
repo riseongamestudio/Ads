@@ -32,7 +32,14 @@ namespace RiseOn.Ads.Editor {
             return new(PagePath, SettingsScope.Project) {
                 guiHandler = _ => {
                     using var page = SettingsPage.Begin();
-                    Draw(LoadOrCreate());
+                    var settings = Find();
+                    if (settings == null) {
+                        EditorGUILayout.HelpBox("Create the Ads settings asset to configure advertising and startup.", MessageType.Info);
+                        if (GUILayout.Button("Create Ads settings")) LoadOrCreate();
+                        return;
+                    }
+                    if (GUILayout.Button("Configure startup")) SettingsService.OpenProjectSettings("Project/RiseOn/Bootstrapper");
+                    Draw(settings);
                 }
               , activateHandler   = (_, _) => {
                     AdNetworkCatalog.LoadAll();
@@ -56,7 +63,13 @@ namespace RiseOn.Ads.Editor {
         /// <summary>Everything that would leave the game without ads, for the page and the build.</summary>
         internal static IEnumerable<SettingsIssue> Issues(AdsSettings settings) {
             if (SettingsAssetUtils.OutsideResources<AdsSettings>(AdsSettings.ResourceName) is { } path) {
-                yield return new SettingsIssue(BuildTarget.NoTarget, true, $"{path} is outside a Resources folder, so the game cannot load it and shows no ad.", "Move it", () => SettingsAssetUtils.MoveToResources<AdsSettings>(AdsSettings.ResourceName));
+                yield return new SettingsIssue(BuildTarget.NoTarget, true, $"{path} is outside a Resources folder, so the game cannot load it and shows no ad.", "Move to Ads Resources", () => {
+                    const string Destination = "Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset";
+                    Directory.CreateDirectory(Path.GetDirectoryName(Destination));
+                    AssetDatabase.Refresh();
+                    var error = AssetDatabase.MoveAsset(path, Destination);
+                    if (!string.IsNullOrEmpty(error)) Debug.LogError(error);
+                });
             }
 
             if (!settings.HasValidEditorSortingOrder) {
@@ -221,7 +234,16 @@ namespace RiseOn.Ads.Editor {
 
         internal static AdsSettings Find() => SettingsAssetUtils.Find<AdsSettings>(AdsSettings.ResourceName);
 
-        internal static AdsSettings LoadOrCreate() => SettingsAssetUtils.LoadOrCreate<AdsSettings>(AdsSettings.ResourceName);
+        internal static AdsSettings LoadOrCreate() {
+            var existing = Find();
+            if (existing != null) return existing;
+            const string Path = "Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset";
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
+            AssetDatabase.Refresh();
+            var settings = ScriptableObject.CreateInstance<AdsSettings>();
+            AssetDatabase.CreateAsset(settings, Path);
+            return settings;
+        }
 
         // DefaultAdsManager.cs as the game's own class: its name, in the project's root namespace or none, a header saying whose it is.
         // The developer updates callers; the settings' values follow in Adopt once it compiles.
@@ -369,6 +391,7 @@ namespace RiseOn.Ads.Editor {
         }
 
         internal static void Check(AdsSettings settings, BuildTarget target) {
+            if (target is not BuildTarget.Android and not BuildTarget.iOS) return;
             if (settings) AdsSettingsProvider.Adopt(settings);
             var issues   = (settings ? AdsSettingsProvider.Issues(settings) : AdsSetupIssues.Collect(null)).Where(issue => issue.Concerns(target)).ToList();
             var blocking = issues.Where(issue => issue.Blocking).Select(issue => issue.Message).ToList();

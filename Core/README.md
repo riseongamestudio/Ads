@@ -1,12 +1,9 @@
 # RiseOn.Ads
 
-Quảng cáo tự khởi động khi mở game theo thiết lập trong Project Settings: mediation
-khởi động khi luồng consent cho phép quảng cáo, danh sách ưu tiên theo định dạng
-(tại chỗ hoặc từ Remote Config), ad full-screen dưới màn che native, chuỗi
-collapsible. Lõi là lớp static `AdsSdk`, không có luật
-riêng; luật của game (remove-ads, giãn cách, end card, ad khi quay lại game) nằm
-trong lớp manager duy nhất của game, field của nó chỉnh trên trang settings. Project
-không có lớp manager riêng thì pack chạy `DefaultAdsManager`, các luật hay gặp.
+Developer cấu hình quảng cáo ở Project Settings > RiseOn > Ads và chạy `AdsSdk.Boot`
+qua Bootstrapper sau `ConsentSdk.Boot`; step mặc định chạy nền. Developer giữ luật
+remove-ads, giãn cách và ad khi quay lại game trong một lớp `IAdsManager`; project
+không có manager riêng dùng `DefaultAdsManager`.
 
 Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 
@@ -33,13 +30,15 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của trang cài đặt |
-| `com.riseon.consent` 4.0.1 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
-| `com.riseon.utils` 5.0.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
-| `com.riseon.serializables` 2.0.1 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
+| `com.riseon.bootstrapper` 3.0.0 | Tự cài qua registry RiseOn | Developer dùng AdsSdk.Boot để khởi tạo quảng cáo |
+| `com.unity.modules.uielements` 1.0.0 | Tự cài theo package.json | Developer mở debugger bằng UIDocument |
+| `com.riseon.consent` 5.0.0 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
+| `com.riseon.utils` 5.1.1 | Tự cài theo `package.json` | Các mục của trang cài đặt |
+| `com.riseon.serializables` 2.3.1 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
 | `com.cysharp.unitask` 2.5.11 | Tự cài theo `package.json`, từ OpenUPM | Các hàm `async` |
-| `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Màn che và ad mẫu trong Editor, cửa sổ `AdsDebugger` |
+| `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Màn che và ad mẫu trong Editor |
 | Ít nhất một adapter | `com.riseon.ads.admob`, `com.riseon.ads.max` hoặc `com.riseon.ads.levelplay` | Mediation chạy quảng cáo |
-| `com.riseon.remoteconfig` 1.0.1 (tùy chọn) | Cài tay | Mở các ô chọn key Remote Config: ô cuối dòng **Mediations** của mỗi format trong mục Formats, và ô cuối dòng của mỗi field `AdRemoteSetting` của lớp manager (giãn cách, end card... của `DefaultAdsManager`). Không có pack thì các ô đó mờ, ghi **No Remote Config** |
+| `com.riseon.remoteconfig` 2.0.0 (tùy chọn) | Cài tay | Mở các ô chọn key Remote Config: ô cuối dòng **Mediations** của mỗi format trong mục Formats, và ô cuối dòng của mỗi field `AdRemoteSetting` của lớp manager (giãn cách, end card... của `DefaultAdsManager`). Không có pack thì các ô đó mờ, ghi **No Remote Config** |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
 trong manifest, cả khi cài pack bằng git URL. Odin không có trên UPM nên phải cài vào
@@ -89,21 +88,20 @@ https://github.com/riseongamestudio/Ads.git?path=/Core
 
 ## Tổng quan
 
-- **`AdsSdk`**: lớp static, lõi của pack. Trước scene
-  đầu, pack đọc settings và tạo manager; rồi chốt danh sách ưu tiên của lần mở này,
-  chờ luồng consent và khởi động cùng lúc mọi mediation có tên trong các danh sách;
-  SDK nào khởi động chậm hay treo không giữ chân SDK khác. `AdsSdk` hiện đúng cái
-  được gọi, không có luật riêng (giãn cách, remove-ads, end card... là việc của game,
-  xem "Lớp manager"). Chỉ gọi trên thread Unity; mọi sự kiện cũng đến trên thread
-  đó.
-- **`IsInitialized`, `WaitUntilInitializedAsync()`**: xong khi consent xong và mọi
-  mediation đã khởi động hoặc lỗi. Consent chưa cho quảng cáo thì xong ngay sau
-  consent, và mediation tự khởi động sau, khi người chơi đổi lựa chọn cho phép (ví dụ
-  trong form privacy). `WaitUntilInitializedAsync()` gọi lúc nào cũng được, kể cả
-  trước scene đầu. Một SDK treo giữ nó (và `IsInitialized`) chờ mãi.
+- Developer dùng `AdsSdk.Boot` để khởi tạo SDK mediation; step yêu cầu Consent,
+  và yêu cầu RemoteConfig khi cài pack tùy chọn. Step hoàn tất
+  khi SDK khởi tạo xong, không chờ tải ad; các mediation khởi tạo song song.
+- Developer kiểm `AdsSdk.Boot.WhenReady()` và `AdsSdk.IsInitialized` trước khi gọi
+  API quảng cáo. Trước startup, API thao tác ad và `WaitUntilInitializedAsync()`
+  ném `InvalidOperationException`; waiter trong một attempt nhận kết quả attempt đó.
+- Developer xử lý `Succeeded` khi các SDK đã khởi tạo, `Degraded` có nguồn khi chỉ
+  một phần SDK lỗi, `Failed` giữ exception gốc khi tất cả SDK lỗi, `Skipped` có lý do
+  khi consent không cho quảng cáo hoặc chưa cấu hình format, và `NotApplicable` trên
+  player ngoài Android/iOS. Developer dùng Retry của Bootstrapper để chạy lại step.
+  Pack chỉ cập nhật consent của SDK đã chạy khi privacy đổi, không tự khởi tạo SDK.
 - **Lớp manager**: mỗi project có tối đa một lớp `partial` cài `IAdsManager`, chỗ
   của luật quảng cáo của game. Field của lớp hiện trong mục Manager của trang; pack
-  tạo instance trước scene đầu và chỉ gọi `Started` của nó. Không có
+  tạo instance trong `AdsSdk.Boot` và gọi `Started` sau khi mediation sẵn sàng. Không có
   lớp riêng thì pack chạy `DefaultAdsManager`, các luật phần lớn game của studio chạy
   (xem "`DefaultAdsManager`"); game cần luật khác thì chép nó thành lớp riêng.
 - **Công cụ cho luật của game**: `AdPacing` (giãn cách một format, field của
@@ -138,7 +136,7 @@ https://github.com/riseongamestudio/Ads.git?path=/Core
   mediation trên thanh của nó (xem dưới) thì đọc danh sách từ key đó, thay cho danh sách
   trên trang, trước khi mediation khởi động.
 - **Consent**: pack [`com.riseon.consent`](https://github.com/riseongamestudio/Consent)
-  tự chạy luồng UMP + ATT khi mở game. Pack trao `ConsentState` cho từng mediation
+  chạy UMP + ATT qua `ConsentSdk.Boot`. Pack trao `ConsentState` cho từng mediation
   trước khi khởi động, và trao lại khi người chơi đổi lựa chọn trong form privacy.
 - **`AdChain`**: một hay nhiều ad full-screen nối nhau (interstitial rồi end card...).
   Màn che native full-screen màu đen nằm dưới các ad của chuỗi: chỗ ad không phủ (lề
@@ -162,13 +160,7 @@ https://github.com/riseongamestudio/Ads.git?path=/Core
   màn hình. Ô tắt không giữ ad chưa hiện nào: ad đó về lại kho cho ô khác dùng. Kho
   giữ sẵn số ad đặt ở ô **Cache Size** của format trên trang (kho chung hay riêng
   giữa các format tùy mediation, xem README của nó), nên màn nào hiện nhiều ô cùng
-  lúc thì tăng số đó. Tạo ô trước khi mediation phục vụ format khởi động xong thì ô
-  nhận khối khi có, giữ chỗ và trạng thái bật mà game đã đặt. Định dạng tắt hay
-  mediation thiếu unit id thì ô không bao giờ nhận khối: mọi lời gọi không làm gì.
-  `HasCell` là `true` khi ô đã nhận khối; ô tạo trước khi mediation khởi động xong là
-  `false` tới lúc đó, và không có sự kiện báo lúc nó đổi, nên game không dựa vào
-  `HasCell` để quyết định chừa chỗ; muốn biết format có mediation phục vụ thì dùng
-  `AdsSdk.Serves(format)`.
+  lúc thì tăng số đó. Developer tạo ô sau khi `AdsSdk.Boot` đã sẵn sàng.
 - **`AdsDebugger`**: cửa sổ debug cho bản build test, game mở bằng
   `AdsDebugger.Show()` từ menu cheat. Cửa sổ hiện advertising ID của máy kèm nút
   copy, để đăng ký máy làm test device trên AdMob và LevelPlay (MAX bật test ads
@@ -201,7 +193,7 @@ https://github.com/riseongamestudio/Ads.git?path=/Core
 | `ShowCollapsibleAsync(onDisplayed)`, `ShowCollapsibleAsync(close, onDisplayed)` | Một collapsible, đóng theo `close` nếu truyền, không thì theo **Close** của Native Collapsible trong mục Formats. `onDisplayed` đến khi ad hiện; trả số ad đã hiện |
 | `ShowCollapsibleAsync(plan, onDisplayed)` | Các bước của plan nối nhau, mỗi bước đóng theo bước đó; plan `null` (như khi `AdCollapsiblePlan.Pick` không bốc được plan nào) thì không hiện. `onDisplayed` đến một lần, khi ad đầu hiện; trả số ad đã hiện |
 | `HideCollapsible()` | Trượt collapsible đang hiện ra và kết thúc chuỗi của nó |
-| `ShowBanner()`, `HideBanner()`, `ShowMRec()`, `HideMRec()` | Banner, MRec ở chỗ chọn trong mục Formats; đã hiện thì ở đó tới khi gọi `Hide…`. Gọi lúc chưa mediation nào khởi động xong (màn đầu game) thì hiện khi mediation đầu tiên phục vụ format khởi động xong; mediation đứng trước nó trong danh sách khởi động xong sau thì chuyển sang mediation đó |
+| `ShowBanner()`, `HideBanner()`, `ShowMRec()`, `HideMRec()` | Banner, MRec ở chỗ chọn trong mục Formats; đã hiện thì ở đó tới khi gọi `Hide…`. Developer gọi sau khi AdsSdk.Boot sẵn sàng; gọi quá sớm nhận lỗi rõ |
 | `CreateNativeMRec(sizePx, roundCornerPx)`, `CreateNativeInFeed(sizePx, roundCornerPx)` | Ô native, xem `NativeRectHandle` ở trên |
 | `SetSuppressed(format, on)`, `IsSuppressed(format)` | Chặn hay thả một format. Format full-screen bị chặn thì bước của nó bị bỏ khỏi mọi chuỗi, format có thưởng thì coi như người chơi đã nhận thưởng; banner, MRec và ô native rời màn hình, và hiện lại những gì game đã yêu cầu khi thả; chuỗi collapsible đang chạy bị cắt và không tự hiện lại. Không lưu: game đặt lại mỗi lần mở từ nguồn của nó (quyền sở hữu IAP, save), càng sớm càng tốt; gọi được trước khi pack chạy |
 | `Serves(format)` | Danh sách ưu tiên của format có ít nhất một mediation trên nền tảng này (danh sách trên trang, rồi danh sách từ key Remote Config sau khi Remote Config xong); mediation đã khởi động chưa thì không tính. Cho lựa chọn của game, như ẩn nút của format không mediation nào phục vụ |
@@ -223,8 +215,16 @@ placement khi show (MAX).
 
 ## Cài đặt của project
 
+Developer bấm **Create Ads settings** khi chưa có asset; mở trang không tự tạo file.
+Developer bấm **Configure startup** để chỉnh step Ads tại Bootstrapper.
+Developer chỉnh **Debugger Order** trong dải dev 20000–29999.
+Developer mở `AdsDebugger.Show()` từ menu phát triển; UIDocument nhận tương tác
+trước khi game có EventSystem, và giữ game là owner EventSystem. Debugger theo
+light/dark của Editor hoặc Android/iOS và có scroll trong màn hình nhỏ.
+
+
 Dev mở bằng menu **RiseOn > Ads**, hoặc Edit > Project Settings > RiseOn > Ads. Trang
-này lưu vào `Assets/RiseOn/Resources/RiseOnAdsSettings.asset`: toggle và lựa chọn lưu
+này lưu vào `Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset`: toggle và lựa chọn lưu
 ngay, ô chữ lưu khi gõ xong; Ctrl+Z hoàn tác như mọi chỗ khác của Unity.
 Inspector của asset chỉ có nút mở trang này.
 
@@ -276,7 +276,7 @@ project có tối đa một lớp như vậy. Không có lớp nào thì pack ch
 Source generator của pack sinh thêm vào lớp lúc compile, không ra file:
 
 - `sealed`, để không lớp nào kế thừa nó thành manager thứ hai.
-- `Ins`: instance pack đang chạy. Đọc trước scene đầu, hoặc khi pack không chạy được
+- `Ins`: instance pack đang chạy. Đọc trước khi AdsSdk.Boot tạo manager, hoặc khi pack không chạy được
   manager nào (Console có lý do), thì ném `InvalidOperationException`.
 - `[Serializable]`, nếu lớp chưa tự gắn.
 - Lệnh đăng ký với pack, để IL2CPP không cắt lớp.
@@ -477,7 +477,7 @@ của ad giả dùng trực tiếp số này, mặc định **30000**, trong d�
 Dev dùng `AdsEditorLayers` để lấy số cho từng canvas; các lớp cùng số,
 `AdsEditorLayers.Step` bằng **0**, nên không đặt canvas game xen giữa các lớp ad.
 Adapter AdMob gán số tương ứng cho preview native; Native dùng riêng cũng mặc định
-**30000**. Debugger dùng **25000**, bên dưới các canvas ad. Với mặc định, ad preview
+**30000**. Debugger dùng **Debugger Order**, mặc định **25000**, bên dưới các canvas ad. Với mặc định, ad preview
 nằm dưới hộp Consent **31000** và fake store IAP **32000**; dev tự cân nhắc thứ tự
 khi chọn số khác. Asset cũ có số ngoài dải giữ nguyên dữ liệu và báo lỗi; dev sửa
 **Editor Sorting Order** trên trang Ads, không có bước tự di chuyển canvas game.

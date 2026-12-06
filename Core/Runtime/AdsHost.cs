@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using RiseOn.Consent;
+using RiseOn.Bootstrapper;
 using RiseOn.Utils;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -23,9 +24,9 @@ namespace RiseOn.Ads {
         private readonly List<IAdMediation>              running    = new();
         private readonly List<IAdMediation>              started    = new();
         private readonly CancellationTokenSource        lifetime   = new();
-        private readonly UniTaskCompletionSource        initialized;
 
-        private bool isStarting;
+        private readonly List<string> failures = new();
+        private readonly List<Exception> startErrors = new();
 
         // The Editor's stand-in of each started mediation, which serves its formats that are not native with the pack's placeholders.
         private readonly Dictionary<IAdMediation, EditorStandIn> standIns = new();
@@ -60,9 +61,8 @@ namespace RiseOn.Ads {
 
         private DateTime pausedAt;
 
-        public AdsHost(AdsSettings settings, UniTaskCompletionSource initialized) {
+        public AdsHost(AdsSettings settings) {
             this.settings    = settings;
-            this.initialized = initialized;
 
             // The page's lists from the start, for Serves before the first scene; Remote Config's replace them before any mediation starts.
             foreach (var (format, list) in settings.Priorities) priorities[format] = list == null ? Array.Empty<string>() : ToArray(list.MediationIds);
@@ -132,35 +132,21 @@ namespace RiseOn.Ads {
 
         /// <summary>
         /// Once the session's priorities are known and the consent flow allows ads, every mediation they name.<br/>
-        /// Initialized when the mediations started or failed to, or when consent holds them back; they start later, once the player's choices allow ads.
+        /// Completes SDK initialization without waiting for ads to load; SDK failures remain visible in the boot result.
         /// </summary>
-        public async UniTaskVoid InitializeAsync() {
-            var cancellationToken = lifetime.Token;
-            try {
-                // The mediations' SDKs run on Android and iOS alone: elsewhere the pack stays up and shows nothing.
-                if (!Application.isEditor && Application.platform is not RuntimePlatform.Android and not RuntimePlatform.IPhonePlayer) {
-                    Debug.LogError($"{nameof(AdsSdk)}: ads do not run on {Application.platform}, only on Android and iOS; nothing is shown");
-                    return;
-                }
-
-                // Side by side: Remote Config fetches while the player answers the consent form.
-                var resolving = ResolvePrioritiesAsync(this);
-                var consent   = await ConsentFlow.WaitUntilCompleteAsync();
-                await resolving;
-                cancellationToken.ThrowIfCancellationRequested();
-                ConsentFlow.StateChanged += ApplyConsent;
-
-                if (consent.CanRequestAds) await StartAllAsync(consent, cancellationToken);
-                else Debug.LogWarning($"{nameof(AdsSdk)}: consent does not allow ads yet; the mediations start once it does");
-            } catch (OperationCanceledException) {
-                return;
-            } finally {
-                if (!cancellationToken.IsCancellationRequested) {
-                    IsInitialized = true;
-                    BindUnbound();
-                    initialized.TrySetResult();
-                }
-            }
+        public async UniTask<BootResult> InitializeAsync(ConsentState consent, CancellationToken token) {
+            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
+            await ResolvePrioritiesAsync(this);
+            attempt.Token.ThrowIfCancellationRequested();
+            await StartAllAsync(consent, attempt.Token);
+            attempt.Token.ThrowIfCancellationRequested();
+            if (started.Count is 0) return BootResult.Skipped("No mediation serves a configured format.");
+            IsInitialized = true;
+            ConsentFlow.StateChanged += ApplyConsent;
+            BindUnbound();
+            return failures.Count is 0
+                ? BootResult.Succeeded(Application.isEditor ? "Editor simulation" : "Mediation SDKs")
+                : BootResult.Degraded("Mediations failed: " + string.Join(", ", failures), postcondition: true);
 
             // Fixed before any mediation starts, so each loads the formats it serves from the start; a change published later shows from the next launch.
             static async UniTask ResolvePrioritiesAsync(AdsHost context) {
@@ -208,14 +194,19 @@ namespace RiseOn.Ads {
 
         // Side by side, so that an SDK slow to start, or one that never does, holds no other back.
         private UniTask StartAllAsync(ConsentState consent, CancellationToken cancellationToken) {
-            isStarting = true;
+            failures.Clear();
             var starts = new List<UniTask>();
             foreach (var mediation in settings.Mediations) {
                 var formats = FormatsOf(priorities, mediation.Id);
                 if (formats.Count > 0) starts.Add(StartAsync(this, mediation, formats, consent, cancellationToken));
             }
 
-            return UniTask.WhenAll(starts);
+            return CompleteAsync(starts, this);
+
+            static async UniTask CompleteAsync(List<UniTask> starts, AdsHost context) {
+                await UniTask.WhenAll(starts);
+                if (context.started.Count is 0 && context.failures.Count > 0) throw new AggregateException("Every configured mediation failed to initialize.", context.startErrors);
+            }
 
             static HashSet<AdFormat> FormatsOf(Dictionary<AdFormat, string[]> priorities, string mediationId) {
                 var formats = new HashSet<AdFormat>();
@@ -253,6 +244,9 @@ namespace RiseOn.Ads {
                 await UniTask.SwitchToMainThread(cancellationToken);
                 if (failure != null) {
                     context.running.Remove(mediation);
+                    context.failures.Add(mediation.Id);
+                    context.startErrors.Add(failure);
+                    mediation.Dispose();
                     Debug.LogError($"{nameof(AdsSdk)}: {mediation.Id} failed to start");
                     Debug.LogException(failure);
                     return;
@@ -278,11 +272,9 @@ namespace RiseOn.Ads {
             }
         }
 
-        // The player changed their choices in the privacy options form; a mediation still starting hears it too. Choices that allow ads
-        // now, where the launch's did not, start the mediations.
+        // Privacy changes update initialized SDKs. Only AdsSdk.Boot starts them.
         private void ApplyConsent(ConsentState consent) {
             foreach (var mediation in running) mediation.ApplyConsent(consent);
-            if (!isStarting && consent.CanRequestAds) StartAllAsync(consent, lifetime.Token).Forget();
         }
 
         #endregion

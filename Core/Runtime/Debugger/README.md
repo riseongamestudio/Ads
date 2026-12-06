@@ -56,13 +56,7 @@ của game và tester dùng nó trên máy.
 
 ## Lớp và chạm
 
-- Cửa sổ là một canvas uGUI `Screen Space - Overlay`, sorting order 25000 (dưới các canvas ad ở dải OS), có lớp
-  nền mờ phủ cả màn hình. Lớp nền nhận mọi chạm qua EventSystem, nên nút uGUI và
-  raycaster của game nằm dưới không nhận được. Code của game đọc chạm thẳng từ
-  `Input` hay Input System thì vẫn nhận, game tự bỏ qua khi `AdsDebugger.IsShowing`.
-- Scene chưa có EventSystem thì cửa sổ tự tạo một cái (dùng
-  `InputSystemUIInputModule` khi project bật Input System, không thì
-  `StandaloneInputModule`) và xóa nó khi đóng.
-- Banner, MRec và native là view của nền tảng, nằm **trên** mọi thứ Unity vẽ, kể
-  cả cửa sổ này. Ẩn các ad đó trước khi mở cửa sổ: chạm vào chỗ ad đè lên là bấm
-  vào ad, một click người chơi không định bấm.
+- Developer mở debugger bằng UIDocument/UI Toolkit, không cần EventSystem; game sở hữu EventSystem và input module của game. Pack không tạo hoặc xóa chúng.
+- Developer chỉnh **Debugger Order** trên trang Project Settings > RiseOn > Ads; mặc định 25000 trong dải công cụ 20000–29999. UIDocument có nền mờ phủ màn hình, nhận pointer của UI Toolkit trên cửa sổ.
+- Developer tự bỏ qua input gameplay đọc trực tiếp từ `Input`/Input System khi `AdsDebugger.IsShowing`; callback UI Toolkit không khóa các đường đọc input đó.
+- Tester ẩn banner, MRec và native trước khi mở debugger trên thiết bị: view nền tảng nằm trên nội dung Unity, chạm vào ad vẫn kích hoạt ad.

@@ -142,14 +142,14 @@ namespace RiseOn.Ads.Platforms.Editor {
 
             // A stand-in creative with its own content and edges, so its fit and the blur around it read as on a device.
             static Texture2D Picture() {
-                const int width = 480, height = 270, samples = 4;
-                var texture = new Texture2D(width, height, TextureFormat.RGBA32, true);
-                var pixels = new Color[width * height];
-                for (var y = 0; y < height; y++) for (var x = 0; x < width; x++) {
+                const int Width = 480, Height = 270, Samples = 4;
+                var texture = new Texture2D(Width, Height, TextureFormat.RGBA32, true);
+                var pixels = new Color[Width * Height];
+                for (var y = 0; y < Height; y++) for (var x = 0; x < Width; x++) {
                     var sum = Color.clear;
-                    for (var sy = 0; sy < samples; sy++) for (var sx = 0; sx < samples; sx++)
-                        sum += Scene((x + (sx + .5f) / samples) / width, (y + (sy + .5f) / samples) / height);
-                    pixels[y * width + x] = sum / (samples * samples);
+                    for (var sy = 0; sy < Samples; sy++) for (var sx = 0; sx < Samples; sx++)
+                        sum += Scene((x + (sx + .5f) / Samples) / Width, (y + (sy + .5f) / Samples) / Height);
+                    pixels[y * Width + x] = sum / (Samples * Samples);
                 }
                 // Clamped: a repeating texture blends its top row into the bottom edge.
                 texture.SetPixels(pixels); texture.wrapMode = TextureWrapMode.Clamp; texture.Apply();

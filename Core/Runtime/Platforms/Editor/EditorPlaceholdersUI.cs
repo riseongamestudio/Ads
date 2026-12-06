@@ -811,24 +811,24 @@ namespace RiseOn.Ads.Platforms.Editor {
 
             // Original two-second phrase; soft attacks and releases also join the loop at zero.
             static AudioClip Music() {
-                const int rate = 44100;
-                const float beat = .25f;
+                const int Rate = 44100;
+                const float Beat = .25f;
                 var notes = new[] { 523.251f, 659.255f, 783.991f, 659.255f, 880f, 783.991f, 587.33f, 659.255f };
-                var pcm = new float[rate * 2];
+                var pcm = new float[Rate * 2];
                 for (var i = 0; i < pcm.Length; ++i) {
-                    var t = i / (float)rate;
-                    var step = (int)(t / beat);
-                    var noteTime = t - step * beat;
-                    var noteFade = Mathf.SmoothStep(0, 1, Mathf.Min(noteTime, beat - noteTime) / .025f);
+                    var t = i / (float)Rate;
+                    var step = (int)(t / Beat);
+                    var noteTime = t - step * Beat;
+                    var noteFade = Mathf.SmoothStep(0, 1, Mathf.Min(noteTime, Beat - noteTime) / .025f);
                     var phase = 2 * Mathf.PI * notes[step] * noteTime;
                     var melody = (.12f * Mathf.Sin(phase) + .02f * Mathf.Sin(2 * phase)) * noteFade;
                     var bassTime = t % .5f;
                     var bassFade = Mathf.SmoothStep(0, 1, Mathf.Min(bassTime, .5f - bassTime) / .035f);
                     var bass = .055f * Mathf.Sin(2 * Mathf.PI * (step < 4 ? 130.813f : 195.998f) * bassTime) * bassFade;
-                    var loopFade = Mathf.SmoothStep(0, 1, Mathf.Min(t, (pcm.Length - 1 - i) / (float)rate) / .035f);
+                    var loopFade = Mathf.SmoothStep(0, 1, Mathf.Min(t, (pcm.Length - 1 - i) / (float)Rate) / .035f);
                     pcm[i] = (melody + bass) * loopFade;
                 }
-                var clip = AudioClip.Create("Editor ad music", pcm.Length, 1, rate, false);
+                var clip = AudioClip.Create("Editor ad music", pcm.Length, 1, Rate, false);
                 clip.hideFlags = HideFlags.HideAndDontSave;
                 clip.SetData(pcm, 0);
                 return clip;

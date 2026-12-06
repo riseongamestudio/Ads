@@ -6,6 +6,19 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+### Đề xuất 7.0.0
+
+- Developer đọc README gốc để cấu hình `AdsSdk.Boot` qua Bootstrapper, cài đủ dependency Core và dùng RemoteConfig tùy chọn từ 2.0.0 trở lên.
+- Developer đọc tài liệu debugger theo UIDocument, EventSystem do game sở hữu và Debugger Order trên trang Ads.
+- Developer cấu hình và chạy `AdsSdk.Boot` qua Bootstrapper thay cho startup tự động; step mặc định Background, Requires Consent và Requires RemoteConfig khi cài integration tùy chọn.
+- Developer chờ kết quả Boot rồi kiểm `IsInitialized` trước khi gọi API ad; API thao tác trước ready báo lỗi rõ. SDK được khởi tạo trong step, không chờ tải ad; lỗi từng SDK có nguồn, lỗi toàn bộ giữ exception gốc và hỗ trợ Retry.
+- Developer mở debugger UIDocument không cần EventSystem; game giữ ownership EventSystem. Developer chỉnh Debugger Order trên trang Ads; debugger theo light/dark của Editor hoặc nền tảng mobile.
+- Developer bấm Create Ads settings để tạo `Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset`; developer tự chuyển asset cũ từ `Assets/RiseOn/Resources/` sang vị trí này, pack không tự di chuyển.
+- Developer giữ pack trong desktop/WebGL build; validator bỏ kiểm credentials mobile, Boot trả NotApplicable có lý do và ghi một lỗi unsupported mỗi phiên.
+- Người bảo trì kiểm catalog dùng đúng object AdsSdk.Boot để WhenReady hoàn tất theo attempt; settings mới tạo được ưu tiên hơn bộ mặc định tạm.
+- Người bảo trì dùng const PascalCase trong creative preview và chạy SourcePolicy cho worktree cùng Git snapshot trước phát hành.
+- Developer cài Bootstrapper 3.0.0, Consent 5.0.0, Utils 5.1.1 và Serializables 2.3.1 theo bảng README; developer chờ các dependency cùng đợt được served trước khi phát hành.
+
 ## [6.1.0] - 2026-12-06
 
 ### Changed

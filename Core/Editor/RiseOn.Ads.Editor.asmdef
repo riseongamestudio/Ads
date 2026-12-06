@@ -22,7 +22,7 @@
     "versionDefines": [
         {
             "name": "com.riseon.remoteconfig",
-            "expression": "1.0.1",
+            "expression": "2.0.0",
             "define": "ADS_SUPPORT_REMOTECONFIG"
         }
     ],

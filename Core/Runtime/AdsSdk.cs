@@ -1,12 +1,16 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
+using RiseOn.Bootstrapper;
+using RiseOn.Consent;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace RiseOn.Ads {
     /// <summary>
-    /// The Ads pack, as a mediation SDK's own API: started before the first scene from Project Settings > RiseOn > Ads, it starts the mediations once the consent flow allows ads, and shows what it is asked to with no rule of its own.<br/>
+    /// The Ads pack, as a mediation SDK's own API: started by AdsSdk.Boot after ConsentSdk.Boot, it initializes the configured mediations, and shows what it is asked to with no rule of its own.<br/>
     /// The game's rules, such as remove-ads or pacing, are the game's, in its <see cref="IAdsManager"/> class or anywhere; <see cref="AdPacing"/>, <see cref="AdCollapsiblePlan.Pick"/> and <see cref="SetSuppressed"/> are tools for them.<br/>
     /// Unity's thread only; every event comes on it.
     /// </summary>
@@ -14,7 +18,12 @@ namespace RiseOn.Ads {
         private const string LaunchesKey = "RiseOn.Ads.Launches";
 
         private static AdsHost host;
-        private static UniTaskCompletionSource initialized = new();
+        internal static readonly AdsBootStep boot = new();
+        private static GameObject lifecycle;
+        private static bool unsupportedLogged;
+
+        /// <summary>The Background startup step; requires ConsentSdk.Boot.</summary>
+        public static BootStep Boot => boot;
         private static bool launched;
         private static Type managerType;
         private static Func<IAdsManager> createManager;
@@ -26,15 +35,23 @@ namespace RiseOn.Ads {
         #region State
 
         /// <summary>
-        /// The consent flow completed and every mediation some priority list names started or failed to; or consent does not allow ads yet, and they start once the player's choices do.
+        /// At least one configured mediation initialized through AdsSdk.Boot; false for skipped, failed, and unsupported startup.
         /// </summary>
         public static bool IsInitialized => host is { IsInitialized: true };
 
         /// <summary>The mediations starting or started, for <see cref="AdsDebugger"/>.</summary>
         internal static IReadOnlyList<IAdMediation> RunningMediations => host != null ? host.Running : Array.Empty<IAdMediation>();
 
-        /// <summary>Completes once <see cref="IsInitialized"/>; callable before the pack starts too.</summary>
-        public static UniTask WaitUntilInitializedAsync() => initialized.Task;
+        /// <summary>Waits for the current explicit boot attempt; throws before startup or when ads are unavailable.</summary>
+        public static UniTask WaitUntilInitializedAsync() {
+            if (!launched) throw new InvalidOperationException("Run AdsSdk.Boot before waiting for ads.");
+            return ReadCompletionAsync();
+
+            static async UniTask ReadCompletionAsync() {
+                var result = await Boot.WhenReady();
+                if (!IsInitialized) throw new InvalidOperationException($"Ads are unavailable: {result.Outcome}: {result.Reason ?? result.Source ?? result.Failure?.Message}", result.Failure?.Exception);
+            }
+        }
 
         /// <summary>A full-screen ad or chain is up, or ended less than a second ago (the resume it causes is not the player's).</summary>
         public static bool IsShowingFullScreen => host is { IsShowingFullScreen: true };
@@ -160,7 +177,7 @@ namespace RiseOn.Ads {
 
         #region On screen
 
-        /// <summary>Shows the banner and keeps wanting it: on the best started mediation, or once one starts; while suppressed, once that is lifted.</summary>
+        /// <summary>After startup, shows the banner on the best initialized mediation; suppression retains this request until lifted.</summary>
         public static void ShowBanner() => Host.ShowBanner();
 
         public static void HideBanner() => Host.HideBanner();
@@ -172,7 +189,7 @@ namespace RiseOn.Ads {
 
         /// <summary>
         /// A native MRec block on the best started mediation.<br/>
-        /// Made before <see cref="IsInitialized"/>, or before a mediation serving the format started, the handle gets its block once one has, on the best; what the game set on it meanwhile, its position and whether it is on, carries over.<br/>
+        /// Call after AdsSdk.Boot reports ready; the handle binds to the best initialized mediation.<br/>
         /// While the format is suppressed the block stays off, and comes back once that is lifted.
         /// </summary>
         public static NativeRectHandle CreateNativeMRec(Vector2Int sizePx, int roundCornerPx = 0) => Host.CreateNativeRect(AdFormat.NativeMRec, sizePx, roundCornerPx);
@@ -199,7 +216,7 @@ namespace RiseOn.Ads {
 
         #region The manager
 
-        /// <summary>The game's manager, null when it has none; the pack makes it just before the first scene.</summary>
+        /// <summary>The game's manager, created during AdsSdk.Boot.</summary>
         internal static IAdsManager Manager { get; private set; }
 
         /// <summary>The running manager as its own class, for the manager's <c>Ins</c>.</summary>
@@ -211,7 +228,7 @@ namespace RiseOn.Ads {
                 ? $"{nameof(AdsSdk)}: the running manager is {Manager.GetType().Name}, not {typeof(T).Name}"
                 : launched
                     ? $"{nameof(AdsSdk)}: no manager runs; the console says why"
-                    : $"{nameof(AdsSdk)}: {typeof(T).Name}.Ins is read before the pack starts, which is just before the first scene loads");
+                    : $"{nameof(AdsSdk)}: {typeof(T).Name}.Ins is read before the pack starts, through AdsSdk.Boot");
         }
 
         /// <summary>
@@ -234,7 +251,7 @@ namespace RiseOn.Ads {
 
         #region For the host
 
-        private static AdsHost Host => host ?? throw new InvalidOperationException($"{nameof(AdsSdk)} is used before it starts, which is just before the first scene loads");
+        private static AdsHost Host => IsInitialized ? host : throw new InvalidOperationException("Ads are not ready. Run AdsSdk.Boot and check its outcome before using ads.");
 
         internal static void RaisePaid(in AdImpression impression) {
             var copy = impression;
@@ -269,27 +286,40 @@ namespace RiseOn.Ads {
 
         #endregion
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Launch() {
+        internal static async Task<BootResult> StartAsync(CancellationToken token) {
+            launched = true;
+            if (!Application.isEditor && Application.platform is not RuntimePlatform.Android and not RuntimePlatform.IPhonePlayer) {
+                if (!unsupportedLogged) {
+                    unsupportedLogged = true;
+                    Debug.LogError($"AdsSdk: {Application.platform} is unsupported; ads require Android or iOS.");
+                }
+                return BootResult.NotApplicable($"Ads do not support {Application.platform}.");
+            }
+            if (ConsentFlow.State is not { CanRequestAds: true } consent) return BootResult.Skipped("Consent does not allow ad requests.");
+            StopStartup();
             // The Editor runs a copy, so that the manager's state neither dirties the asset nor outlives Play mode.
             var asset    = AdsSettings.Load();
             var settings = Application.isEditor ? UnityEngine.Object.Instantiate(asset) : asset;
-            launched = true;
 
             AdsEditorLayers.lowest = settings.EditorSortingOrder;
-            host = new AdsHost(settings, initialized);
+            host = new AdsHost(settings);
             Application.quitting += host.Dispose;
 
-            var lifecycle = new GameObject(nameof(AdsSdk)) { hideFlags = HideFlags.HideInHierarchy };
+            lifecycle = new GameObject(nameof(AdsSdk)) { hideFlags = HideFlags.HideInHierarchy };
             UnityEngine.Object.DontDestroyOnLoad(lifecycle);
             lifecycle.AddComponent<AdsLifecycle>().Host = host;
 
-            Launches = PlayerPrefs.GetInt(LaunchesKey) + 1;
-            PlayerPrefs.SetInt(LaunchesKey, Launches);
-            PlayerPrefs.Save();
+            if (Launches is 0) {
+                Launches = PlayerPrefs.GetInt(LaunchesKey) + 1;
+                PlayerPrefs.SetInt(LaunchesKey, Launches);
+                PlayerPrefs.Save();
+            }
 
             Manager = CreateManager(settings);
-            host.InitializeAsync().Forget();
+            var result = await host.InitializeAsync(consent, token);
+            token.ThrowIfCancellationRequested();
+            if (host.IsInitialized) Manager?.Started();
+            return result;
 
             // The settings keep the fields the page edited; a class without them, never opened there, starts as written.
             // A project with no class of its own runs the pack's.
@@ -309,15 +339,14 @@ namespace RiseOn.Ads {
             }
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void StartManager() {
-            if (Manager == null) return;
-
-            try {
-                Manager.Started();
-            } catch (Exception exception) {
-                Debug.LogException(exception);
+        internal static void StopStartup() {
+            if (host != null) {
+                Application.quitting -= host.Dispose;
+                host.Dispose(); host = null;
             }
+            if (lifecycle != null) UnityEngine.Object.Destroy(lifecycle);
+            lifecycle = null;
+            Manager = null;
         }
 
         // Static state outlives a play session when the Editor skips the domain reload.
@@ -326,7 +355,8 @@ namespace RiseOn.Ads {
             if (host != null) Application.quitting -= host.Dispose;
 
             host                 = null;
-            initialized          = new UniTaskCompletionSource();
+            lifecycle            = null;
+            unsupportedLogged    = false;
             launched             = false;
             managerType          = null;
             createManager        = null;

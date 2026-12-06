@@ -1,7 +1,11 @@
 {
     "name": "RiseOn.Ads.Tests",
     "references": [
-        "RiseOn.Ads"
+        "RiseOn.Ads",
+        "RiseOn.Bootstrapper",
+        "RiseOn.Consent",
+        "RiseOn.Serializables",
+        "UniTask"
     ],
     "includePlatforms": [
         "Editor"
