@@ -6,7 +6,9 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
-### Đề xuất 5.1.1
+## [5.1.1] - 2026-12-06
+
+### Thay đổi
 
 - Developer đọc dependency Ads Core 7.0.0 trong phần giới thiệu; dùng API renderer riêng hoặc điều phối qua adapter AdMob.
 - Developer dùng renderer native cùng Ads 7.0.0; dependency tối thiểu khớp bản đã kiểm cùng đợt.
