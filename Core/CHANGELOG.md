@@ -6,7 +6,9 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
-### Đề xuất 7.0.0
+## [7.0.0] - 2026-12-06
+
+### Thay đổi
 
 - Developer đọc README gốc để cấu hình `AdsSdk.Boot` qua Bootstrapper, cài đủ dependency Core và dùng RemoteConfig tùy chọn từ 2.0.0 trở lên.
 - Developer đọc tài liệu debugger theo UIDocument, EventSystem do game sở hữu và Debugger Order trên trang Ads.
