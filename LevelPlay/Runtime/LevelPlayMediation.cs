@@ -76,8 +76,7 @@ namespace RiseOn.Ads.LevelPlay {
 
         public async UniTask InitializeAsync(IAdMediationContext context, IReadOnlyCollection<AdFormat> formats, CancellationToken cancellationToken) {
             if (appKey.IsEmpty) {
-                Debug.LogError($"{LogTag}: no app key for {Application.platform}, LevelPlay does not start");
-                return;
+                throw new InvalidOperationException($"{LogTag}: no app key for {Application.platform}.");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -91,18 +90,7 @@ namespace RiseOn.Ads.LevelPlay {
             void HandleSuccess(LevelPlayConfiguration _) => initialized.TrySetResult(true);
 
             void HandleFailure(LevelPlayInitError error) {
-                Debug.LogError($"{LogTag}: init failed ({error.ErrorCode}: {error.ErrorMessage})");
-                if (!WillRetry(error)) initialized.TrySetResult(false);
-
-                // SDK 9.x retries these failures itself; an invalid iOS response can instead be a rejected app key.
-                static bool WillRetry(LevelPlayInitError error) {
-                    return (Application.platform, error.ErrorCode, error.ErrorMessage) switch {
-                        (RuntimePlatform.IPhonePlayer, 520, _) => true
-                      , (_, 2070 or 2090 or 2100, _) => true
-                      , (RuntimePlatform.Android, 2080, "serverResponseIsNotValid") => true
-                      , _ => false
-                    };
-                }
+                initialized.TrySetException(new InvalidOperationException($"{LogTag}: init failed ({error.ErrorCode}: {error.ErrorMessage})"));
             }
 
             // No SetPauseGame: LevelPlay reads it only in Unity's own full-screen delegates, which the pack's bridge replaces. The cover
@@ -123,7 +111,7 @@ namespace RiseOn.Ads.LevelPlay {
 
             await UniTask.SwitchToMainThread(token);
             token.ThrowIfCancellationRequested();
-            if (!succeeded) return;
+            if (!succeeded) throw new InvalidOperationException($"{LogTag}: initialization did not succeed.");
 
             IsInitialized = true;
             foreach (var format in formats) StartFormat(this, format);

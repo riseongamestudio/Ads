@@ -25,8 +25,8 @@ Package `com.riseon.ads.levelplay`, namespace `RiseOn.Ads.LevelPlay`, mediation 
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của LevelPlay trên trang Ads |
-| `com.riseon.ads` 6.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.utils` 5.0.0 | Tự cài theo `package.json` | Các mục của LevelPlay trên trang Ads |
+| `com.riseon.ads` 7.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
+| `com.riseon.utils` 5.1.1 | Tự cài theo `package.json` | Các mục của LevelPlay trên trang Ads |
 | `com.unity.services.levelplay` 9.5.1 | Tự cài theo `package.json`, từ Unity Registry (tên hiển thị "Ads Mediation") | LevelPlay SDK |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
@@ -114,12 +114,9 @@ Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho
   `RiseOn.Ads.LevelPlay.TestSuite` vào `PlayerPrefs`; lần mở app sau, pack đặt
   metadata đó trước `Init` và nút mở Test Suite.
 
-Dev gặp lỗi init đọc code và message gốc trong Console, theo [hướng dẫn LevelPlay](https://docs.unity.com/en-us/grow/levelplay/sdk/unity/troubleshooting/troubleshooting-initialization-errors).
-Adapter giữ task chờ và listener qua 520 trên iOS, 2070/2090/2100, và 2080 Android
-với message `serverResponseIsNotValid`; SDK tự retry, adapter không gọi lại Init.
-Các lỗi khác, gồm 2010, 2110 Android và 2080 iOS do server từ chối request, kết thúc
-init thất bại. Hủy token hoặc Dispose hủy task đang chờ và gỡ listener; success
-chỉ tạo các format khi lifetime vẫn còn hoạt động.
+Developer nhận lỗi khởi tạo LevelPlay qua `AdsSdk.Boot`, gồm code và message gốc.
+Developer dùng Retry của Bootstrapper sau khi sửa app key hoặc kết nối; adapter
+không hoàn tất thành công khi SDK báo lỗi khởi tạo.
 
 ## Setting của SDK
 

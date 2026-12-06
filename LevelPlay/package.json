@@ -9,8 +9,8 @@
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.ads": "6.0.0",
-    "com.riseon.utils": "5.0.0",
+    "com.riseon.ads": "7.0.0",
+    "com.riseon.utils": "5.1.1",
     "com.unity.services.levelplay": "9.5.1"
   },
   "repository": {
