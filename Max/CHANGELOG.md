@@ -6,7 +6,9 @@ Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây.
 
 ## [Unreleased]
 
-### Đề xuất 1.3.4
+## [1.3.4] - 2026-12-06
+
+### Thay đổi
 
 - Developer dùng adapter với Ads 7.0.0, Consent 5.0.0 và Utils 5.1.1; developer hủy attempt qua Bootstrapper để dừng waiter SDK.
 - Developer build desktop/WebGL không bị validator Swift/iOS chặn.
