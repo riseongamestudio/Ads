@@ -6,7 +6,9 @@ Mọi thay đổi đáng kể của `com.riseon.ads.levelplay` được ghi ở 
 
 ## [Unreleased]
 
-### Đề xuất 1.2.4
+## [1.2.4] - 2026-12-06
+
+### Thay đổi
 
 - Developer dùng adapter với Ads 7.0.0 và Utils 5.1.1; thiếu app key hoặc callback init lỗi trả exception giữ code/message cho Ads Boot, thay cho hoàn tất im lặng.
 
