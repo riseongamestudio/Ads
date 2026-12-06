@@ -77,7 +77,7 @@ namespace RiseOn.Ads.Max {
             MaxSdkCallbacks.OnSdkInitializedEvent += HandleInitialized;
             try {
                 MaxSdk.InitializeSdk();
-                await initialized.Task;
+                await initialized.Task.AttachExternalCancellation(cancellationToken);
             } finally {
                 MaxSdkCallbacks.OnSdkInitializedEvent -= HandleInitialized;
             }

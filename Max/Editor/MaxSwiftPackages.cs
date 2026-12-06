@@ -75,6 +75,7 @@ namespace RiseOn.Ads.Max.Editor {
         public int callbackOrder => int.MinValue;
 
         public void OnPreprocessBuild(BuildReport report) {
+            if (report.summary.platform is not BuildTarget.iOS) return;
             var blocking = MaxSwiftPackages.Issues().Where(issue => issue.Blocking && issue.Concerns(report.summary.platform)).Select(issue => issue.Message).ToList();
             if (blocking.Count > 0) throw new BuildFailedException("Ads MAX: fix these before building, Project Settings > RiseOn > Ads has a button for them:\n- " + string.Join("\n- ", blocking));
         }
