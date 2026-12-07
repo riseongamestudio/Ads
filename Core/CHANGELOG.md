@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+## [7.0.1] - 2026-12-07
+
+### Thay đổi
+
+- Developer cài Bootstrapper 3.0.1, Utils 5.1.3 và Serializables 3.0.0 theo bảng README. Developer mở trang Ads ở cửa sổ Project Settings hẹp thấy nhãn dài như Rewarded Interstitial và Editor Sorting Order rút bằng dấu ba chấm, tên đầy đủ nằm trong tooltip.
+
 ## [7.0.0] - 2026-12-06
 
 ### Thay đổi

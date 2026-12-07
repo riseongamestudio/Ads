@@ -30,11 +30,11 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của trang cài đặt |
-| `com.riseon.bootstrapper` 3.0.0 | Tự cài qua registry RiseOn | Developer dùng AdsSdk.Boot để khởi tạo quảng cáo |
+| `com.riseon.bootstrapper` 3.0.1 | Tự cài qua registry RiseOn | Developer dùng AdsSdk.Boot để khởi tạo quảng cáo |
 | `com.unity.modules.uielements` 1.0.0 | Tự cài theo package.json | Developer mở debugger bằng UIDocument |
 | `com.riseon.consent` 5.0.0 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
-| `com.riseon.utils` 5.1.1 | Tự cài theo `package.json` | Các mục của trang cài đặt |
-| `com.riseon.serializables` 2.3.1 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
+| `com.riseon.utils` 5.1.3 | Tự cài theo `package.json` | Các mục của trang cài đặt |
+| `com.riseon.serializables` 3.0.0 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
 | `com.cysharp.unitask` 2.5.11 | Tự cài theo `package.json`, từ OpenUPM | Các hàm `async` |
 | `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Màn che và ad mẫu trong Editor |
 | Ít nhất một adapter | `com.riseon.ads.admob`, `com.riseon.ads.max` hoặc `com.riseon.ads.levelplay` | Mediation chạy quảng cáo |
@@ -67,7 +67,7 @@ cần dùng:
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "7.0.0"
+    "com.riseon.ads": "7.0.1"
   }
 }
 ```
