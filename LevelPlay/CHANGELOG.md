@@ -6,6 +6,12 @@ Mọi thay đổi đáng kể của `com.riseon.ads.levelplay` được ghi ở 
 
 ## [Unreleased]
 
+## [1.2.5] - 2026-12-07
+
+### Thay đổi
+
+- Developer cài Utils 5.1.3 theo bảng README; trang Ads của Project Settings rút nhãn dài bằng dấu ba chấm ở cửa sổ hẹp và giữ tên đầy đủ trong tooltip.
+
 ## [1.2.4] - 2026-12-06
 
 ### Thay đổi

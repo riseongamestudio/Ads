@@ -26,7 +26,7 @@ Package `com.riseon.ads.levelplay`, namespace `RiseOn.Ads.LevelPlay`, mediation 
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của LevelPlay trên trang Ads |
 | `com.riseon.ads` 7.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.utils` 5.1.1 | Tự cài theo `package.json` | Các mục của LevelPlay trên trang Ads |
+| `com.riseon.utils` 5.1.3 | Tự cài theo `package.json` | Các mục của LevelPlay trên trang Ads |
 | `com.unity.services.levelplay` 9.5.1 | Tự cài theo `package.json`, từ Unity Registry (tên hiển thị "Ads Mediation") | LevelPlay SDK |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
@@ -56,7 +56,7 @@ OpenUPM với scope `com.cysharp`, `com.google` (phụ thuộc của `com.riseon
     }
   ],
   "dependencies": {
-    "com.riseon.ads.levelplay": "1.2.4"
+    "com.riseon.ads.levelplay": "1.2.5"
   }
 }
 ```
