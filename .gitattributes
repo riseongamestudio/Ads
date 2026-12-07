@@ -12,3 +12,4 @@
 /.riseon-cache export-ignore
 /.riseon-state export-ignore
 /global.json export-ignore
+/tools/riseon.py -text
