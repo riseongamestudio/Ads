@@ -6,6 +6,13 @@ Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây.
 
 ## [Unreleased]
 
+## [1.3.7] - 2026-12-08
+
+### Sửa lỗi
+
+- Developer cài vào project sạch nhận Ads Core 8.0.1 với đủ Unity module; khai báo các phụ thuộc Runtime/Editor dùng trực tiếp.
+
+
 ## [1.3.6] - 2026-12-08
 
 
