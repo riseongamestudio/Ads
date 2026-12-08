@@ -21,6 +21,15 @@ Package `com.riseon.ads.levelplay`, namespace `RiseOn.Ads.LevelPlay`, mediation 
 
 ## Yêu cầu
 
+Các phụ thuộc dưới đây được Package Manager tự cài theo `package.json`; project không cần bật thêm module thủ công.
+
+| Phụ thuộc | Phiên bản | Dùng cho |
+| --- | --- | --- |
+| `com.cysharp.unitask` | 2.5.11 | API bất đồng bộ của provider |
+| `com.unity.modules.androidjni` | 1.0.0 | Cầu nối Android Java của Runtime |
+| `com.unity.modules.imgui` | 1.0.0 | Inspector và trang cấu hình trong Editor |
+
+
 | Phụ thuộc | Cách có | Dùng cho |
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |

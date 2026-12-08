@@ -26,6 +26,17 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 
 ## Yêu cầu
 
+Các phụ thuộc dưới đây được Package Manager tự cài theo `package.json`; project không cần bật thêm module thủ công.
+
+| Phụ thuộc | Phiên bản | Dùng cho |
+| --- | --- | --- |
+| `com.unity.modules.screencapture` | 1.0.0 | Chụp nền cho quảng cáo giả lập trong Editor |
+| `com.unity.modules.audio` | 1.0.0 | Âm thanh của quảng cáo giả lập |
+| `com.unity.modules.androidjni` | 1.0.0 | Cầu nối Android Java của Runtime |
+| `com.unity.modules.jsonserialize` | 1.0.0 | Sao chép cấu hình bằng JsonUtility |
+| `com.unity.modules.imgui` | 1.0.0 | Inspector và trang cấu hình trong Editor |
+
+
 | Phụ thuộc | Cách có | Dùng cho |
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |

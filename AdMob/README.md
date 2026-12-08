@@ -20,6 +20,14 @@ Package `com.riseon.ads.admob`, namespace `RiseOn.Ads.AdMob`, mediation id `admo
 
 ## Yêu cầu
 
+Các phụ thuộc dưới đây được Package Manager tự cài theo `package.json`; project không cần bật thêm module thủ công.
+
+| Phụ thuộc | Phiên bản | Dùng cho |
+| --- | --- | --- |
+| `com.cysharp.unitask` | 2.5.11 | API bất đồng bộ của provider |
+| `com.unity.modules.imgui` | 1.0.0 | Inspector và trang cấu hình trong Editor |
+
+
 | Phụ thuộc | Cách có | Dùng cho |
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |

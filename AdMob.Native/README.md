@@ -32,6 +32,15 @@ Developer đối chiếu [thứ tự lớp](#thứ-tự-lớp) khi xếp preview
 
 ## Yêu cầu
 
+Các phụ thuộc dưới đây được Package Manager tự cài theo `package.json`; project không cần bật thêm module thủ công.
+
+| Phụ thuộc | Phiên bản | Dùng cho |
+| --- | --- | --- |
+| `com.unity.modules.androidjni` | 1.0.0 | Cầu nối Android Java của Runtime |
+| `com.unity.modules.uielements` | 1.0.0 | UIDocument, preview và debugger |
+| `com.unity.modules.imgui` | 1.0.0 | Inspector và trang cấu hình trong Editor |
+
+
 | Phụ thuộc | Cách có | Dùng cho |
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
