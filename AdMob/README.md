@@ -24,8 +24,8 @@ Package `com.riseon.ads.admob`, namespace `RiseOn.Ads.AdMob`, mediation id `admo
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của AdMob trên trang Ads |
-| `com.riseon.ads` 8.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.ads.admob.native` 5.1.2 | Tự cài theo `package.json` | Các format native |
+| `com.riseon.ads` 8.0.1 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
+| `com.riseon.ads.admob.native` 5.1.3 | Tự cài theo `package.json` | Các format native |
 | `com.riseon.utils` 6.0.0 | Tự cài theo `package.json` | Các mục của AdMob trên trang Ads |
 | `com.google.ads.mobile` 11.5.0 | Tự cài theo `package.json`, từ OpenUPM | Google Mobile Ads SDK |
 
@@ -55,7 +55,7 @@ package:
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob": "1.2.7"
+    "com.riseon.ads.admob": "1.2.8"
   }
 }
 ```
