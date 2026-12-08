@@ -24,9 +24,9 @@ Package `com.riseon.ads.admob`, namespace `RiseOn.Ads.AdMob`, mediation id `admo
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của AdMob trên trang Ads |
-| `com.riseon.ads` 7.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.ads.admob.native` 5.1.1 | Tự cài theo `package.json` | Các format native |
-| `com.riseon.utils` 5.1.3 | Tự cài theo `package.json` | Các mục của AdMob trên trang Ads |
+| `com.riseon.ads` 8.0.0 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
+| `com.riseon.ads.admob.native` 5.1.2 | Tự cài theo `package.json` | Các format native |
+| `com.riseon.utils` 6.0.0 | Tự cài theo `package.json` | Các mục của AdMob trên trang Ads |
 | `com.google.ads.mobile` 11.5.0 | Tự cài theo `package.json`, từ OpenUPM | Google Mobile Ads SDK |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
@@ -55,7 +55,7 @@ package:
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob": "1.2.6"
+    "com.riseon.ads.admob": "1.2.7"
   }
 }
 ```
@@ -193,6 +193,10 @@ Google. Mỗi network là một package `com.google.ads.mobile.mediation.*` trê
 ## Lịch sử thay đổi
 
 Xem [CHANGELOG.md](CHANGELOG.md).
+
+## Profile khởi động
+
+Dev cấu hình lịch khởi tạo Ads trong profile Bootstrapper 4.0.0. Adapter này giữ cấu hình mediation và SDK riêng; bước Ads của Core khởi tạo các mediation được chọn. Dev chờ `AdsSdk.Boot.WhenReady()` sau kích hoạt boot để đọc kết quả chung.
 
 ## Giấy phép
 
