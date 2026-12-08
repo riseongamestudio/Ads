@@ -11,8 +11,7 @@ namespace RiseOn.Ads {
     internal enum AdsBootStage { Initialize }
 
     internal sealed class AdsBootStep : BootStep {
-        public override BootStepSettings Settings => AdsSettings.Load().boot;
-        public override UnityEngine.Object SettingsOwner => AdsSettings.Load();
+        public override BootStepSettings CreateDefaults() { return new() { Background = true, Stages = { new("Initialize", "Starting advertising services") }, FailureTitle = "Ads unavailable", FailureMessage = "Advertising services could not start." }; }
         public override string Name => "Ads";
         public override bool CanRetry => true;
         public override void Declare(BootDeclaration declaration) {
@@ -33,7 +32,7 @@ namespace RiseOn.Ads {
                 return BootResult.Canceled("Ads startup canceled.");
             } catch (Exception error) {
                 AdsSdk.StopStartup();
-                return BootResult.Failed(new BootFailure("RiseOn.Ads", error.GetType().Name, "Initialize", Settings.FailureTitle, Settings.FailureMessage, new[] { BootAction.Retry }, exception: error));
+                return BootResult.Failed(new BootFailure("RiseOn.Ads", error.GetType().Name, "Initialize", CreateDefaults().FailureTitle, CreateDefaults().FailureMessage, new[] { BootAction.Retry }, exception: error));
             }
         }
         public override Task<BootResult> RecoverAsync(BootAction action, BootContext context, CancellationToken token) {

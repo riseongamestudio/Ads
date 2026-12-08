@@ -13,7 +13,7 @@ using UnityEngine.TestTools;
 namespace RiseOn.Ads.Tests {
     public sealed class AdsBootTests {
         [Test] public void StartupDefaultsToBackgroundAndRequiresConsent() {
-            Assert.That(AdsSdk.Boot.Settings.Background, Is.True);
+            Assert.That(AdsSdk.Boot.CreateDefaults().Background, Is.True);
             var declaration = new BootDeclaration();
             AdsSdk.Boot.Declare(declaration);
             var required = (IEnumerable<BootStep>)typeof(BootDeclaration).GetField("required", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(declaration);
@@ -22,7 +22,7 @@ namespace RiseOn.Ads.Tests {
         [Test] public void GeneratedCatalogUsesThePublicBootObjectsIdentity() {
             const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
             var type = typeof(BootStep).Assembly.GetType("RiseOn.Bootstrapper.BootPlan");
-            var plan = type.GetMethod("Catalog", Flags).Invoke(null, null);
+            var plan = type.GetMethod("Catalog", Flags).Invoke(null, new object[] { null });
             var nodes = (System.Collections.IEnumerable)type.GetField("nodes", Flags).GetValue(plan);
             BootStep ads = null;
             foreach (var node in nodes) {

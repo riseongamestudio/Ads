@@ -30,15 +30,15 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 |---|---|---|
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của trang cài đặt |
-| `com.riseon.bootstrapper` 3.0.1 | Tự cài qua registry RiseOn | Developer dùng AdsSdk.Boot để khởi tạo quảng cáo |
+| `com.riseon.bootstrapper` 4.0.0 | Tự cài qua registry RiseOn | Developer dùng AdsSdk.Boot để khởi tạo quảng cáo |
 | `com.unity.modules.uielements` 1.0.0 | Tự cài theo package.json | Developer mở debugger bằng UIDocument |
-| `com.riseon.consent` 5.0.0 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
-| `com.riseon.utils` 5.1.3 | Tự cài theo `package.json` | Các mục của trang cài đặt |
-| `com.riseon.serializables` 3.0.0 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
+| `com.riseon.consent` 6.0.0 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
+| `com.riseon.utils` 6.0.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
+| `com.riseon.serializables` 3.0.1 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
 | `com.cysharp.unitask` 2.5.11 | Tự cài theo `package.json`, từ OpenUPM | Các hàm `async` |
 | `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Màn che và ad mẫu trong Editor |
 | Ít nhất một adapter | `com.riseon.ads.admob`, `com.riseon.ads.max` hoặc `com.riseon.ads.levelplay` | Mediation chạy quảng cáo |
-| `com.riseon.remoteconfig` 2.0.0 (tùy chọn) | Cài tay | Mở các ô chọn key Remote Config: ô cuối dòng **Mediations** của mỗi format trong mục Formats, và ô cuối dòng của mỗi field `AdRemoteSetting` của lớp manager (giãn cách, end card... của `DefaultAdsManager`). Không có pack thì các ô đó mờ, ghi **No Remote Config** |
+| `com.riseon.remoteconfig` 3.0.0 (tùy chọn) | Cài tay | Mở các ô chọn key Remote Config: ô cuối dòng **Mediations** của mỗi format trong mục Formats, và ô cuối dòng của mỗi field `AdRemoteSetting` của lớp manager (giãn cách, end card... của `DefaultAdsManager`). Không có pack thì các ô đó mờ, ghi **No Remote Config** |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
 trong manifest, cả khi cài pack bằng git URL. Odin không có trên UPM nên phải cài vào
@@ -67,7 +67,7 @@ cần dùng:
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "7.0.1"
+    "com.riseon.ads": "8.0.0"
   }
 }
 ```
@@ -568,6 +568,12 @@ nút sửa, và build dừng khi còn sai. Xem README của pack đó, mục "Kh
 ## Lịch sử thay đổi
 
 Xem [CHANGELOG.md](CHANGELOG.md).
+
+## Profile khởi động
+
+Dev cấu hình bật/tắt, chặn/nền, predecessor, weight, text, action lỗi và ngưỡng chậm trong **Project Settings > RiseOn > Bootstrapper**, theo từng profile. Pack chỉ khai `CreateDefaults()` và dependency bắt buộc; settings nghiệp vụ vẫn thuộc pack này.
+
+Auto mặc định kích hoạt boot một lần từ scene đầu tiên (scene chưa gán dùng Default). Dev muốn kích hoạt chủ động tắt Auto và gọi `BootSdk.Start(BootProfiles.Gameplay)` sau khi Apply profile keys; hàm trả ngay cùng `BootRun` khi gọi lại cùng profile. Dev `await BootSdk.Completed` để chờ bước chặn hoặc gọi `WhenReady()` trên BootStep tương ứng của pack để đọc kết quả bước. Chờ trước kích hoạt hoặc bước bị tắt báo lỗi rõ; profile khác sau kích hoạt bị từ chối. Dev đọc Snapshot/Report để xem cả bước nền.
 
 ## Giấy phép
 

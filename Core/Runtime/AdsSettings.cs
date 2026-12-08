@@ -11,7 +11,6 @@ namespace RiseOn.Ads {
     /// </summary>
     internal sealed class AdsSettings : ScriptableObject {
         private static AdsSettings current;
-        [HideInInspector, SerializeField] internal BootStepSettings boot = new() { Background = true, Stages = { new("Initialize", "Starting advertising services") }, FailureTitle = "Ads unavailable", FailureMessage = "Advertising services could not start." };
         [SerializeField, PropertyRange(20000, 29999), LabelText("Debugger Order")]
         [Tooltip("The UI Toolkit debugger panel order, above game UI and below native previews (20000-29999).")]
         internal int debuggerSortingOrder = 25000;
