@@ -6,6 +6,13 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+## [8.0.1] - 2026-12-08
+
+### Sửa lỗi
+
+- Khai báo các Unity module dùng bởi code Runtime/Editor (Screen Capture, Audio, Android JNI, JSON Serialize và IMGUI) để developer cài package vào project sạch biên dịch được.
+
+
 ## [8.0.0] - 2026-12-08
 
 
