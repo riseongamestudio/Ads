@@ -6,6 +6,13 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+## [5.1.3] - 2026-12-08
+
+### Sửa lỗi
+
+- Developer cài vào project sạch nhận Ads Core 8.0.1 với đủ Unity module; khai báo các phụ thuộc Runtime/Editor dùng trực tiếp.
+
+
 ## [5.1.2] - 2026-12-08
 
 
