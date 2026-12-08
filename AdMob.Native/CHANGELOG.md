@@ -6,6 +6,13 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [Unreleased]
 
+## [5.1.2] - 2026-12-08
+
+
+### Thay đổi
+
+- Nâng dependency Ads Core lên 8.0.0 và các dependency RiseOn đúng version đã compile cùng; dev cấu hình lịch Ads ở profile Bootstrapper 4.0.0. Adapter không thêm BootStep hay đổi API công khai.
+
 ## [5.1.1] - 2026-12-06
 
 ### Thay đổi

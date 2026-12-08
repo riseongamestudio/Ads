@@ -37,7 +37,7 @@ Developer đối chiếu [thứ tự lớp](#thứ-tự-lớp) khi xếp preview
 | Unity 6000.3 | | Bản đang dùng để phát triển |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Pack không dùng Odin, nhưng mọi pack RiseOn đều cần nó, để cài đặt như nhau |
 | `com.google.ads.mobile` 11.5.0 | Tự cài theo `package.json`, từ OpenUPM | Plugin Google Mobile Ads cho Unity. Plugin này mang theo SDK native (Android `play-services-ads`, iOS pod `Google-Mobile-Ads-SDK`) |
-| `com.riseon.ads` 7.0.0 | Tự cài theo `package.json`, từ registry RiseOn | Renderer preview dùng chung |
+| `com.riseon.ads` 8.0.0 | Tự cài theo `package.json`, từ registry RiseOn | Renderer preview dùng chung |
 | `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Bản xem trước trong Editor |
 
 "Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
@@ -67,7 +67,7 @@ rồi thêm package:
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "5.1.1"
+    "com.riseon.ads.admob.native": "5.1.2"
   }
 }
 ```
@@ -380,6 +380,10 @@ chung, mỗi package tự đặt lớp của mình theo bảng:
 ## Lịch sử thay đổi
 
 Xem [CHANGELOG.md](CHANGELOG.md).
+
+## Profile khởi động
+
+Dev cấu hình lịch khởi tạo Ads trong profile Bootstrapper 4.0.0. Adapter này giữ cấu hình mediation và SDK riêng; bước Ads của Core khởi tạo các mediation được chọn. Dev chờ `AdsSdk.Boot.WhenReady()` sau kích hoạt boot để đọc kết quả chung.
 
 ## Giấy phép
 
