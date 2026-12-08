@@ -6,6 +6,13 @@ Mọi thay đổi đáng kể của `com.riseon.ads.levelplay` được ghi ở 
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-12-08
+
+
+### Thay đổi
+
+- Nâng dependency Ads Core lên 8.0.0 và các dependency RiseOn đúng version đã compile cùng; dev cấu hình lịch Ads ở profile Bootstrapper 4.0.0. Adapter không thêm BootStep hay đổi API công khai.
+
 ## [1.2.5] - 2026-12-07
 
 ### Thay đổi
