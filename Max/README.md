@@ -26,6 +26,7 @@ Các phụ thuộc dưới đây được Package Manager tự cài theo `packag
 | --- | --- | --- |
 | `com.cysharp.unitask` | 2.5.11 | API bất đồng bộ của provider |
 | `com.unity.modules.imgui` | 1.0.0 | Inspector và trang cấu hình trong Editor |
+| `com.unity.modules.unitywebrequest` | 1.0.0 | Runtime và Integration Manager của AppLovin MAX SDK |
 
 
 | Phụ thuộc | Cách có | Dùng cho |

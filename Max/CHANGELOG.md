@@ -11,6 +11,7 @@ Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây.
 ### Sửa lỗi
 
 - Developer cài vào project sạch nhận Ads Core 8.0.1 với đủ Unity module; khai báo các phụ thuộc Runtime/Editor dùng trực tiếp.
+- Khai báo Unity Web Request mà AppLovin MAX SDK 8.6.5 dùng nhưng chưa khai trong manifest SDK, để project sạch biên dịch được.
 
 
 ## [1.3.6] - 2026-12-08
