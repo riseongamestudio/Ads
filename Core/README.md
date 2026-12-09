@@ -44,7 +44,7 @@ Các phụ thuộc dưới đây được Package Manager tự cài theo `packag
 | `com.riseon.bootstrapper` 4.0.0 | Tự cài qua registry RiseOn | Developer dùng AdsSdk.Boot để khởi tạo quảng cáo |
 | `com.unity.modules.uielements` 1.0.0 | Tự cài theo package.json | Developer mở debugger bằng UIDocument |
 | `com.riseon.consent` 6.0.0 | Tự cài theo `package.json` | Luồng UMP và ATT mà mediation chờ |
-| `com.riseon.utils` 6.0.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
+| `com.riseon.utils` 6.1.0 | Tự cài theo `package.json` | Các mục của trang cài đặt |
 | `com.riseon.serializables` 3.0.1 | Tự cài theo `package.json` | Thiết lập của từng format, danh sách mediation |
 | `com.cysharp.unitask` 2.5.11 | Tự cài theo `package.json`, từ OpenUPM | Các hàm `async` |
 | `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Màn che và ad mẫu trong Editor |
@@ -78,7 +78,7 @@ cần dùng:
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "8.0.1"
+    "com.riseon.ads": "8.0.2"
   }
 }
 ```
