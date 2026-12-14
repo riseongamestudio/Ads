@@ -1,41 +1,25 @@
-# AdMob.Native trên Android
+# AdMob.Native on Android
 
-[← Contract tích hợp](../../README.md) · [← README chính](../../../README.md)
+[← Integrated Contract ](../../README.md) · [← Main README ](../../../README.md)
 
-Dev build Android chọn **Standard** trong Assets > Google Mobile Ads > Settings.
-Bridge dùng class native-ad của Google Mobile Ads classic; bước kiểm build chặn
-Next-Gen trước khi export. `androidlib` là source Java, không đóng gói thêm bản SDK
-Google: project nhận SDK từ plugin Google Mobile Ads.
+Dev build Android select **Standard** in Assets > Google Mobile Ads > Settings. Bridge uses the native-ad class of Google Mobile Ads classic; Check the build to block Next-Gen before exporting. `androidlib` is Java source, does not include Google SDK: project receives SDK from Google Mobile Ads plugin.
 
-## Thread và lifecycle
+## Threads and lifecycle
 
-Người bảo trì giữ lệnh thao tác view trên main Handler và event C# trên
-HandlerThread `RiseOnAdMobNativeEvents`. Unity bị pause dưới ad Activity vẫn cần
-nhận completion; gọi listener C# ngay trên UI thread có thể chặn UI. Giá trị event,
-kể cả generation của rect, được chụp trước khi đưa vào queue. Tên/chữ ký interface
-Java và `AndroidJavaProxy` C# phải khớp; người bảo trì kiểm listener trong build minified.
+The maintainer holds the view command on the main Handler and the C# event on HandlerThread `RiseOnAdMobNativeEvents` . Unity is paused under ad Activity still needs to receive completion; Calling a C# listener right on the UI thread can block the UI. The event value, including the rect's generation, is captured before being placed into the queue. Java interface name/signature and `AndroidJavaProxy` C# must match; The maintainer checks the listener in the minified build.
 
-Dev giữ orientation của game; ad toàn màn hình dùng Activity theo host. Activity
-quản navigation/back và restore presentation khi người chơi quay lại từ màn SDK;
-pack không gọi `UnityPlayer.pause()` trực tiếp.
+Dev keeps the game's orientation; Full screen ad uses Activity according to host. Activity manages navigation/back and restore presentation when the player returns from the SDK screen; pack does not call `UnityPlayer.pause()` directly.
 
-## Xếp lớp
+## Layering
 
-| Form | Cơ chế |
+| Form | Mechanism |
 |---|---|
 | Rect | Window `TYPE_APPLICATION_PANEL` |
-| Nửa màn hình | Dialog `TYPE_APPLICATION_SUB_PANEL` |
-| Toàn màn hình | Activity |
+| Half screen | Dialog `TYPE_APPLICATION_SUB_PANEL` |
+| Full screen | Activity |
 
-Dev add màn che nửa màn hình cùng type SUB_PANEL trước khi gọi `Show` của ad và giữ
-window đó trong cây, chỉ đổi visibility. Không suy thứ tự subwindow từ trị số type.
-Window dùng cùng bề mặt edge-to-edge với game; nội dung native được fit trong safe
-area, nền/blur phủ dưới insets. Tọa độ rect là pixel từ góc trên trái màn hình.
-`HalfScreenAd.PanelHeight` trả pixel Android; dev dùng nguyên số để đặt lớp kề panel.
+Dev adds a screen covering half the screen with type SUB_PANEL before calling ad's `Show` and keeps that window in the tree, only changing visibility. Do not infer subwindow order from the type value. Window uses the same edge-to-edge surface as the game; Native content is fitted in a safe area, background/blur overlaid below insets. Rect coordinates are pixels from the upper left corner of the screen. `HalfScreenAd.PanelHeight` returns Android pixel; dev uses an integer to place the layer next to the panel.
 
-## Khi sửa bridge
+## When repairing bridges
 
-Người bảo trì kiểm callback cũ sau Hide/Show hoặc resize, metadata cỡ không vừa qua
-nhiều consumer và lỗi load code 0. Error 0 từ SDK được đổi sang -1, kèm mã SDK và
-message trong chi tiết. Layout/creative có test riêng trên máy; javac hay compile
-C# không xác nhận video delivery, SDK interaction hoặc safe area trên thiết bị.
+The maintainer checks for old callbacks after Hide/Show or resize, metadata size does not fit across multiple consumers, and code load error 0. Error 0 from SDK is changed to -1, with SDK code and message in details. Layout/creative has its own test on the device; javac or compile C# does not validate video delivery, SDK interaction or safe area on the device.

@@ -1,41 +1,21 @@
-# AdMob.Native trên iOS
+# AdMob.Native on iOS
 
-[← Contract tích hợp](../../README.md) · [← README chính](../../../README.md)
+[← Integrated Contract ](../../README.md) · [← Main README ](../../../README.md)
 
-Dev dùng pod Google Mobile Ads do plugin Unity đưa vào export. Bridge C# gọi
-Obj-C++ qua `DllImport("__Internal")`; header và trampoline phải có cùng thứ tự,
-kiểu tham số và cách marshal bool/string. Handle được retain lúc create và release
-một lần; dev không tái sử dụng wrapper sau khi giải phóng.
+Dev uses the Google Mobile Ads pod exported by the Unity plugin. Bridge C# calls Obj-C++ via `DllImport("__Internal")` ; header and trampoline must have the same order, parameter type and bool/string marshalling. Handle is retained at creation and released once; dev does not reuse the wrapper after release.
 
-## Đơn vị và thread
+## Units and threads
 
-Dev truyền rect theo pixel từ góc trên trái màn hình. Bridge đổi pixel sang point
-bằng `UIScreen.nativeScale` tại biên; `HalfScreenAd.PanelHeight` trả point.
-Obj-C++ thao tác UIKit trên main queue, callback C# giữ nguyên thread gọi native.
-Người bảo trì giữ delegate anchor static và `[MonoPInvokeCallback]` để IL2CPP có
-trampoline sống suốt thời gian native giữ function pointer.
+Dev transmits rect in pixels from the upper left corner of the screen. Bridge converts pixels to points with `UIScreen.nativeScale` at the boundary; `HalfScreenAd.PanelHeight` returns points. Obj-C++ manipulates UIKit on the main queue, C# callbacks keep the native calling thread intact. The maintainer keeps the delegate anchor static and `[MonoPInvokeCallback]` so that IL2CPP has a live trampoline as long as the native holds the function pointer.
 
-Dev đọc doanh thu theo đơn vị tiền từ `GADAdValue.value`; không chia micros.
-NSError mã 0 được chuyển thành mã thất bại -1, còn domain/mã gốc/description nằm
-trong `Message`. No-fill và các lỗi SDK khác giữ mã vendor; dev đọc chi tiết thay
-vì gom mọi lỗi thành mất mạng.
+Dev reads revenue in currency from `GADAdValue.value` ; do not divide micros. NSError code 0 is converted to failure code -1, while domain/original code/description is in `Message` . No-fill and other SDK errors keep vendor code; Dev reads the details instead of lumping every error into loss of life.
 
-## View, lớp và pause
+## View, layer and pause
 
-Người bảo trì đăng ký asset view sau khi chúng đã gắn trong `GADNativeAdView`;
-view tùy chọn không gắn thì không đăng ký. Asset view iOS tắt nhận chạm để SDK xử
-lý click. AdChoices do SDK vẽ trong view được cung cấp trước khi bind native ad;
-creative, dấu và control theo safe area như README chính. Giữ view do Auto Layout
-của SDK quản ngoài vòng gán frame thủ công của package.
+The maintainer registers asset views after they are mounted in `GADNativeAdView` ; View options that are not attached are not registered. Asset view iOS turns off touch recognition so the SDK can handle the click. AdChoices drawn by the SDK in the view are provided before binding the native ad; creative, hide and control according to safe area as main README. Keep views managed by the SDK's Auto Layout out of the package's manual frame assignment.
 
-Dev chèn các subview bằng bậc `layer.name = riseon.layer.<bậc>` theo bảng lớp ở
-README chính; full-screen present controller trên Unity, panel/rect là subview.
-Ad toàn màn hình gọi `UnityPause(1)` khi hiện và `UnityPause(0)` khi đóng; dev tự
-giữ lý do pause khác của game vì cờ này không đếm owner. Panel/rect không pause.
+Dev inserts subviews using the `layer.name = riseon.layer.<rank>` level according to the class table in the main README; full-screen present controller on Unity, panel/rect is the subview. Full screen ad calls `UnityPause(1)` when visible and `UnityPause(0)` when closed; The dev keeps the game's other pause reason because this flag does not count the owner. Panel/rect does not pause.
 
-## Khi sửa bridge
+## When repairing bridges
 
-Người bảo trì giữ generation rect qua configure/show/hide và callback displayed/
-presentation-failed; kiểm cả Show A → Hide → Show B → callback A. Pool giữ record
-cùng identity trong lúc ad được consumer giữ, rồi trả đúng record về kho. Kiểm
-compile C# hoặc so chữ ký trên Windows không thay cho Xcode/IL2CPP và thiết bị iOS.
+The maintainer keeps generation rect via configure/show/hide and callback display/ presentation-failed; Check also Show A → Hide → Show B → callback A. The pool holds the record with the same identity while the ad is kept by the consumer, then returns the correct record to the warehouse. Compiling C# or comparing signatures on Windows does not replace Xcode/IL2CPP and iOS devices.

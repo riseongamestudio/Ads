@@ -1,15 +1,19 @@
 package com.riseon.ads;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
+
+import java.util.UUID;
 
 // The full-screen cover, and the reason it is an Activity rather than a
 // window: an Activity on top pauses the one below, so Unity stops rendering
@@ -32,36 +36,83 @@ import android.window.OnBackInvokedDispatcher;
 // it. There is no setActive, no show, no hide: start puts it on top, finish
 // takes it away, and every appearance is a task transition.
 public final class FullScreenCoverActivity extends Activity {
+    private static final String EXTRA_GENERATION =
+            "com.riseon.ads.FullScreenCoverActivity.generation";
+
+    // Main-looper state, including the time between startActivity and
+    // onCreate. Null means hidden. A launch carries its exact show's token;
+    // a restored Intent from another process must not match a new show.
+    private static String desiredGeneration;
     private static FullScreenCoverActivity current;
 
+    private String generation;
     private FrameLayout coverView;
     private Object backCallback;
 
     static void Start(Activity host) {
-        // Already up: never a second one stacked on it.
-        if (current != null) return;
+        // Pending or already up: never stack repeated starts.
+        if (desiredGeneration != null) return;
 
-        android.content.Intent intent =
-                new android.content.Intent(host, FullScreenCoverActivity.class);
+        String requested = UUID.randomUUID().toString();
+        desiredGeneration = requested;
+        Intent intent = new Intent(host, FullScreenCoverActivity.class);
+        intent.putExtra(EXTRA_GENERATION, requested);
         // No animation either way: the cover exists to hide a seam, and a
         // fade of its own would be one more seam to hide.
-        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
-        host.startActivity(intent);
-        host.overridePendingTransition(0, 0);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        try {
+            host.startActivity(intent);
+            host.overridePendingTransition(0, 0);
+        } catch (RuntimeException exception) {
+            // Do not latch a pending show on a rejected launch. If Android
+            // queued it before failing, its late onCreate is rejected too.
+            if (requested.equals(desiredGeneration)) Finish();
+            Log.w("RiseOnAds", "Could not start full-screen cover", exception);
+        }
     }
 
     static void Finish() {
+        // Cancel the desired show even when no Activity exists yet.
+        desiredGeneration = null;
         FullScreenCoverActivity showing = current;
-        if (showing == null) return;
+        current = null;
+        if (showing != null) showing.Close();
+    }
 
-        showing.finish();
-        showing.overridePendingTransition(0, 0);
+    private void Close() {
+        if (isFinishing()) return;
+
+        finish();
+        overridePendingTransition(0, 0);
+    }
+
+    private boolean Claim(Intent intent) {
+        String requested = intent == null
+                ? null : intent.getStringExtra(EXTRA_GENERATION);
+        if (requested == null || !requested.equals(desiredGeneration)) {
+            return false;
+        }
+        if (isFinishing()) {
+            // A finishing singleTop target cannot own a new show. Allow a
+            // later Show to retry rather than leave a pending latch behind.
+            if (current == null || current == this) desiredGeneration = null;
+            return false;
+        }
+
+        FullScreenCoverActivity previous = current;
+        generation = requested;
+        current = this;
+        if (previous != null && previous != this) previous.Close();
+        return true;
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        current = this;
+        if (!Claim(getIntent())) {
+            Close();
+            return;
+        }
 
         Window window = getWindow();
         if (window != null) {
@@ -99,6 +150,22 @@ public final class FullScreenCoverActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // The manifest uses singleTop. Accept only the desired launch and
+        // retain that Intent so configuration recreation keeps its token.
+        if (Claim(intent)) {
+            setIntent(intent);
+        } else if (current != this
+                || generation == null
+                || !generation.equals(desiredGeneration)) {
+            Close();
+        }
+        // A stale intent delivered to the valid owner cannot close it or
+        // replace the Intent that its recreation will receive.
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         if (backCallback != null
@@ -106,7 +173,16 @@ public final class FullScreenCoverActivity extends Activity {
             Api33Impl.UnregisterBackCallback(this, backCallback);
         }
         backCallback = null;
-        if (current == this) current = null;
+        if (current == this) {
+            current = null;
+            // Configuration recreation keeps the desired generation. An
+            // unrelated/old onDestroy never clears the newer owner.
+            if (!isChangingConfigurations()
+                    && generation != null
+                    && generation.equals(desiredGeneration)) {
+                desiredGeneration = null;
+            }
+        }
     }
 
     // The cover is not a screen the player navigated to, so back must not

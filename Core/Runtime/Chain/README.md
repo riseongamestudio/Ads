@@ -1,81 +1,51 @@
 # Chain
 
-Dev tích hợp xem [RiseOn Ads](../../README.md) để cài đặt và cấu hình chung.
+Integration Dev see [RiseOn Ads ](../../README.md) for general installation and configuration.
 
-Những điều không thấy ngay khi đọc từng file.
+Things that are not immediately apparent when reading each file.
 
-## Vì sao có luật thread
+## Why is there a thread rule?
 
-Màn che full-screen dừng hẳn engine Unity (cả âm thanh) để game không chạy dưới ad
-và không bị gì ngoài pack chen lên trên. Hệ quả: giữa hai ad của chuỗi, player loop
-của Unity không chạy, nên callback "ad đã đóng" của bước trước phải đến trên thread
-của SDK, và bước sau phải show được từ chính thread đó.
+The full-screen cover completely stops the Unity engine (including sound) so that the game does not run under the ad and nothing but packs interfere on top of it. As a result: between the two ads of the chain, Unity's player loop is not running, so the "ad closed" callback of the previous step must come on the SDK thread, and the next step must be visible from that same thread.
 
-Vì vậy mediation khai hai điều cho mỗi định dạng:
+So mediation declares two things for each format:
 
-| | Nghĩa | Ai cần |
+| | Meaning | Who needs it? |
 |---|---|---|
-| `CallsBackOffLoop` | Listener được gọi thẳng trên thread của SDK, không chờ player loop | Mọi bước có bước sau |
-| `ShowsFromAnyThread` | `IsReady` và `Show` chạy được trên thread bất kỳ | Mọi bước không phải bước đầu |
+| `CallsBackOffLoop` | The listener is called directly on the SDK thread, without waiting for the player loop | Every step has a next step |
+| `ShowsFromAnyThread` |  `IsReady` and `Show` can run on any thread | Every step is not the first step |
 
-| Mediation | Định dạng | `CallsBackOffLoop` | `ShowsFromAnyThread` |
+| Mediation | Format | `CallsBackOffLoop` | `ShowsFromAnyThread` |
 |---|---|---|---|
-| AdMob | Định dạng của Google (trừ rewarded trên iOS) | có | không |
-| AdMob | Rewarded, rewarded interstitial trên iOS | không | không |
-| AdMob | Native (`com.riseon.ads.admob.native`) | có | có |
-| MAX | tất cả | có | không |
-| LevelPlay | Interstitial, rewarded trên Android, iOS | có | có |
-| Ad giả trong Editor | tất cả | có | có |
+| AdMob | Google format (except rewarded on iOS) | yes | no |
+| AdMob | Rewarded, rewarded interstitial on iOS | no | no |
+| AdMob | Native (`com.riseon.ads.admob.native`) | yes | yes |
+| MAX | all | yes | no |
+| LevelPlay | Interstitial, rewarded on Android, iOS | yes | yes |
+| Fake ads in Editor | all | yes | yes |
 
-Rewarded của AdMob trên iOS không có bước sau: từ GMA 11.1 plugin đưa sự kiện nhận
-thưởng về thread Unity, nên dưới màn che nó chỉ đến sau khi chuỗi đã kết thúc.
+AdMob's Rewarded on iOS does not have the following step: from GMA 11.1 the plugin sends the reward event to the Unity thread, so under the hood it only comes after the thread has ended.
 
-API LevelPlay của Unity đưa mọi sự kiện qua player loop. Interstitial và rewarded
-của LevelPlay vì vậy đi qua cầu nối riêng của pack tới API native của LevelPlay
-(`RiseOnAdsLevelPlay.androidlib`, `ROLevelPlayFullScreenAd.m`): sự kiện đến theo đúng
-thứ tự trên thread riêng của cầu nối (iOS: hàng đợi tuần tự), và cầu nối giữ sự kiện
-đóng tối đa 1 giây chờ sự kiện nhận thưởng của network báo thưởng sau khi đóng.
+Unity's LevelPlay API passes all events through the player loop. LevelPlay's intermediate and rewarded thus go through the pack's own bridge to LevelPlay's native API ( `RiseOnAdsLevelPlay.androidlib` , `ROLevelPlayFullScreenAd.m` ): the events arrive in the correct order on the bridge's own thread (iOS: sequential queue), and the bridge keeps the event closed for up to 1 second waiting for the network's reward event to report the reward after closing.
 
-Chuỗi tự bỏ những gì không chạy được: bước đầu không `CallsBackOffLoop` thì các
-bước sau bị bỏ (có log); bước sau không đủ hai điều thì mediation đó bị bỏ qua và
-chuỗi thử mediation kế trong danh sách ưu tiên. Ví dụ interstitial AdMob rồi end
-card native chạy đủ; rewarded AdMob trên iOS thì chỉ hiện rewarded.
+The chain automatically discards anything that cannot run: if the first step is not `CallsBackOffLoop` , the following steps will be abandoned (with log); If the following step does not meet two requirements, that mediation is skipped and the next mediation sequence is tried in the priority list. For example, interstitial AdMob and then end card native run enough; AdMob on iOS only shows rewarded.
 
-## Màn che
+## Covers
 
-Bước đầu `CallsBackOffLoop` thì màn che bật trước bước đầu, kể cả chuỗi một bước
-(`Show(format)`), và luôn gỡ sau bước cuối, kể cả khi bước nào đó lỗi hay ném
-exception. Bước đầu không `CallsBackOffLoop` thì không có màn che: SDK tự dừng game
-như thường.
+The initial step `CallsBackOffLoop` turns on the curtain before the first step, including the one-step sequence ( `Show(format)` ), and is always removed after the last step, even if any step fails or throws an exception. Initially without `CallsBackOffLoop` there is no curtain: the SDK automatically stops the game as usual.
 
-Chuỗi chỉ có một ad App Open cũng không có màn che: ad đó không có nền, game lộ ra
-quanh nó. Trong lúc nó hiện, banner, MRec và các ô native rời màn hình, rồi quay lại
-như game đang yêu cầu khi nó đóng.
+The sequence has only one App Open ad that also has no cover: that ad has no background, the game is exposed around it. While it's active, the banner, MRec, and native tiles leave the screen, then return as the game requests when it closes.
 
-## Kết quả
+## Result
 
-`AdChainResult.Skip` là `NotReady` khi bước đầu chưa sẵn sàng: chuỗi không hiện
-gì. Bước sau chưa sẵn sàng thì bị bỏ qua, chuỗi vẫn chạy tiếp. `Rewarded` đúng khi
-bất kỳ bước rewarded nào trả thưởng.
+ `AdChainResult.Skip` is `NotReady` when the initial step is not ready: the string shows nothing. If the next step is not ready, it will be skipped and the chain will continue to run. `Rewarded` is true when any rewarded step pays a reward.
 
-Chuỗi lấy từ `AdsSdk.Chain()` bỏ bước ngay lúc thêm khi format của nó đang bị chặn
-(`AdsSdk.SetSuppressed`). Không còn bước nào thì `Skip` là `Suppressed` nếu có bước bị
-chặn, `NoStep` nếu chuỗi không có bước nào. Bước có thưởng bị chặn thì `Rewarded` vẫn
-đúng: chặn lấy đi quảng cáo, không lấy đi phần thưởng.
+The string taken from `AdsSdk.Chain()` is skipped at the moment of insertion when its format is being suppressed ( `AdsSdk.SetSuppressed` ). There are no more steps then `Skip` is `Suppressed` if there are blocked steps, `NoStep` if the sequence has no steps. If the bonus step is blocked, `Rewarded` is still correct: blocking takes away the ads, not the rewards.
 
-## Cách đóng ad native
+## How to close ad native
 
-Mỗi bước native có `AdCloseSettings` riêng (đếm ngược, bên nút đóng, redirect), lấy
-lúc gọi `Then`: `AdChain.Then(format, close)` và `AdCollapsibleChain.Then(close)` dùng
-`close` truyền vào; `AdChain.Then(format)` và `AdCollapsibleChain.Then()` dùng
-**Close** của format trong mục Formats của trang. Format không phải native bỏ qua
-`close`.
+Each native step has its own `AdCloseSettings` (countdown, close button, redirect), taken when calling `Then` : `AdChain.Then(format, close)` and `AdCollapsibleChain.Then(close)` use `close` to pass in; `AdChain.Then(format)` and `AdCollapsibleChain.Then()` use the **Close** of format in the Formats section of the page. Non-native formats ignore `close` .
 
 ## Collapsible
 
-`AdCollapsibleChain` lấy mediation đầu tiên trong danh sách ưu tiên có ad sẵn sàng
-và hiện cả chuỗi trên mediation đó. Ad đầu trượt vào; `onDisplayed` của bước đến
-sau khi trượt xong. Ad cuối trượt ra khi người chơi đóng. Đóng kiểu redirect thì không trượt.
-Màn che half-screen chỉ hiện dưới ad chưa phải cuối, để ad kế tiếp thay chỗ mà game
-không lộ ra. `Run()` trả số ad đã hiện. `AdsSdk.HideCollapsible()` cắt chuỗi đang
-chạy.
+ `AdCollapsibleChain` takes the first mediation in the priority list that has an available ad and displays the entire string on that mediation. Ad head slides in; `onDisplayed` of the incoming step after sliding is complete. The last ad slides out when the player closes it. Closing with a redirect doesn't slide. The half-screen cover appears beneath each non-final ad so the next ad can replace it without exposing the game. `Run()` returns the displayed ad number. `AdsSdk.HideCollapsible()` cuts the running thread.

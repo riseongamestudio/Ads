@@ -1,121 +1,111 @@
-# Lịch sử thay đổi
+# Change log
 
-Mọi thay đổi đáng kể của `com.riseon.ads.max` được ghi ở đây. Định dạng theo
-[Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo
-[Semantic Versioning](https://semver.org/lang/vi/).
+Any significant changes to `com.riseon.ads.max` are noted here. Formatted according to [Keep a Changelog ](https://keepachangelog.com/en/1.1.0/) , numbered according to [Semantic Versioning ](https://semver.org/) .
 
 ## [Unreleased]
-
 ## [1.3.7] - 2026-12-08
 
-### Sửa lỗi
+### Bug fix
 
-- Developer cài vào project sạch nhận Ads Core 8.0.1 với đủ Unity module; khai báo các phụ thuộc Runtime/Editor dùng trực tiếp.
-- Khai báo Unity Web Request mà AppLovin MAX SDK 8.6.5 dùng nhưng chưa khai trong manifest SDK, để project sạch biên dịch được.
+- Developer installs into a clean project and receives Ads Core 8.0.1 with full Unity module; Declare Runtime/Editor dependencies for direct use.
+- Declare the Unity Web Request that AppLovin MAX SDK 8.6.5 uses but have not declared in the SDK manifest, so that the project can be compiled cleanly.
 
 
 ## [1.3.6] - 2026-12-08
 
 
-### Thay đổi
+### Change
 
-- Nâng dependency Ads Core lên 8.0.0 và các dependency RiseOn đúng version đã compile cùng; dev cấu hình lịch Ads ở profile Bootstrapper 4.0.0. Adapter không thêm BootStep hay đổi API công khai.
+- Upgrade Ads Core dependency to 8.0.0 and compile RiseOn dependencies to the correct version; dev configures Ads schedule in Bootstrapper 4.0.0 profile. The adapter does not add BootStep or change the public API.
 
 ## [1.3.5] - 2026-12-07
 
-### Thay đổi
+### Change
 
-- Developer cài Utils 5.1.3 theo bảng README; trang Ads của Project Settings rút nhãn dài bằng dấu ba chấm ở cửa sổ hẹp và giữ tên đầy đủ trong tooltip.
+- Developer installs Utils 5.1.3 according to README table; The Ads page of Project Settings removes the long ellipsis label from the narrow window and keeps the full name in the tooltip.
 
 ## [1.3.4] - 2026-12-06
 
-### Thay đổi
+### Change
 
-- Developer dùng adapter với Ads 7.0.0, Consent 5.0.0 và Utils 5.1.1; developer hủy attempt qua Bootstrapper để dừng waiter SDK.
-- Developer build desktop/WebGL không bị validator Swift/iOS chặn.
+- Developer uses adapter with Ads 7.0.0, Consent 5.0.0 and Utils 5.1.1; Developer cancels attempt via Bootstrapper to stop waiter SDK.
+- Developer builds desktop/WebGL are not blocked by Swift/iOS validators.
 
 ## [1.3.3] - 2026-12-05
 
-### Thay đổi
+### Change
 
-- Dev dùng MAX cài Ads Core từ 6.0.0, Consent từ 4.0.1 và Utils từ 5.0.0 để nhận tích hợp RemoteConfig mới cùng hỗ trợ build desktop/WebGL không chạy SDK.
-- Người bảo trì tìm phép đổi vị trí banner ngay cuối helper khởi động format; helper static local giữ nguyên SDK callbacks, retry và paid events.
+- Devs using MAX install Ads Core from 6.0.0, Consent from 4.0.1 and Utils from 5.0.0 to receive new RemoteConfig integration and support for desktop/WebGL builds without running the SDK.
+- The maintainer found a way to change the banner position right at the end of the format startup helper; The static local helper preserves the callbacks, retry and paid events SDK.
 
 
 ## [1.3.2] - 2026-12-05
 
-### Sửa
+### Fix
 
-- Người bảo trì dùng StartFullScreen trong InitializeAsync.StartFormat và RetryAsync trong HandleLoadFailed dưới dạng static local, truyền context; giữ thứ tự SDK callback, retry và cancellation.
+- The maintainer uses StartFullScreen in InitializeAsync.StartFormat and RetryAsync in HandleLoadFailed as local static, passing context; keep the order of SDK callback, retry and cancellation.
 
 ## [1.3.1] - 2026-12-04
 
-### Cập nhật triển khai
+### Implementation update
 
-- Dev đọc hướng dẫn Core qua liên kết GitHub khi mở riêng package từ tarball.
+- Devs read the Core instructions via the GitHub link when opening a separate package from the tarball.
 
-- Người bảo trì adapter dùng static local cho helper một owner, giữ đăng ký/hủy callback và khởi tạo format.
-- Dev tìm lỗi Swift Package Manager cùng nút Use CocoaPods ở đầu trang Ads.
-- Người bảo trì nhận source C# canonical trong Git và archive, không phụ thuộc core.autocrlf.
-- Người bảo trì dùng tooling và workflow ghim cùng revision đã duyệt, kiểm năm package trước phát hành; manifest có repository đúng thư mục và README có block cài đặt được đánh dấu.
+- Adapter maintainers use static local for single-owner helpers, hold registration/cancel callbacks, and initialize formats.
+- Dev found the Swift Package Manager error with the Use CocoaPods button at the top of the Ads page.
+- Maintainers receive source C# canonical in Git and archives, regardless of core.autocrlf.
+- Maintainers use tooling and workflow to pin and approve revisions, checking the package year before release; manifest has the repository in the correct directory and README has the installation block marked.
 
-### Sửa
+### Fix
 
-- Dev dùng MAX với Child Directed bật thấy lỗi ở đầu trang Ads, có nút mở Consent; prebuild chặn đúng target đang dùng MAX. Target hoặc mediation đang tắt không bị chặn bởi kiểm này.
+- Dev using MAX with Child Directed shows an error at the top of the Ads page, there is a button to open Consent; prebuild correctly blocks targets that are using MAX. Target or mediation that is off are not blocked by this check.
 
-### Nâng cấp
+### Upgrade
 
-- Dev nâng Consent tối thiểu lên **3.1.0** để Editor MAX đọc `ConsentBuildSettings.ChildDirected` trước build. Core vẫn cần Consent tối thiểu 3.0.0.
+- Dev raises the minimum Consent to **3.1.0** so that Editor MAX reads `ConsentBuildSettings.ChildDirected` before building. Core still requires at least Consent 3.0.0.
 
-### Đổi
+### Change
 
-- Dev bảo trì đọc helper của Networks ngay trong thao tác sử dụng; helper local là static và nhận context tường minh.
+- Maintenance developers read Networks' helper right during use; The local helper is static and receives context explicitly.
 
-- Báo Loaded/LoadFailed cho Banner và MRec, giữ mã lỗi gốc. Dev thấy lỗi SPM, SDK key và ID của format được bật ở đầu trang Ads; build chỉ chặn lỗi của target đang build.
-- Dev nâng dependency Ads Core lên bản major 5.0.0 và Utils lên 3.0.0; xem hướng dẫn nâng cấp của hai package đó.
-- Dev dùng format section riêng đổi attribute thành `AdFormatSection(title, nameof(unitMember), order)`; không đổi key dữ liệu đã serialize.
+- Report Loaded/LoadFailed to Banner and MRec, keeping the original error code. Dev sees SPM error, SDK key and format ID are enabled at the top of the Ads page; build only suppresses errors of the target being built.
+- Dev upgraded Ads Core dependency to major version 5.0.0 and Utils to 3.0.0; See the upgrade instructions for those two packages.
+- Dev uses a separate format section to change the attribute to `AdFormatSection(title, nameof(unitMember), order)` ; Do not change the serialized data key.
 
 ## [1.3.0] - 2026-11-29
 
-### Thêm
+### Added
 
-- Build iOS dừng khi External Dependency Manager bật Swift Package Manager mà có
-  adapter AppLovin ghi phiên bản Swift package EDM không đọc được (như `8.2.1.0.0`,
-  `{IOS_ADAPTER_VERSION}`): EDM lỗi sau khi export và project Xcode thiếu thư viện iOS.
-  Trang **RiseOn > Ads** báo lỗi dưới mediation MAX kèm nút **Use CocoaPods**.
+- iOS build stops when External Dependency Manager enables Swift Package Manager but AppLovin adapter writes unreadable version of Swift package EDM (like `8.2.1.0.0` , `{IOS_ADAPTER_VERSION}` ): EDM fails after export and Xcode project lacks iOS libraries. The **RiseOn > Ads** page reports an error under mediation MAX with the **Use CocoaPods** button.
 
 ## [1.2.0] - 2026-11-27
 
-Cần `com.riseon.ads` 4.0.0: adapter bản này không chạy với Core 3.0.0.
+Need `com.riseon.ads` 4.0.0: this version adapter does not run with Core 3.0.0.
 
-### Đổi
+### Change
 
-- Theo `com.riseon.ads` mới: `Show` của mediation nhận `close`.
-- Phụ thuộc lên `com.riseon.ads` 4.0.0.
+- According to new `com.riseon.ads` : mediation's `Show` receives `close` .
+- Depends on `com.riseon.ads` 4.0.0.
 
 ## [1.1.0] - 2026-11-26
 
-Cần `com.riseon.ads` 3.0.0: adapter bản này không chạy với Core 2.0.0.
+Need `com.riseon.ads` 3.0.0: this version adapter does not run with Core 2.0.0.
 
-### Đổi
+### Change
 
-- Theo `com.riseon.ads` mới: `Show` của mediation nhận placement.
-- Placement của lần show đi tới `MaxSdk` (`ShowInterstitial`, `ShowRewardedAd`, `ShowAppOpenAd`) và về `AdImpression.Placement` từ `AdInfo.Placement`.
-- Trong mục Networks, nút vừa bấm quay tại chỗ trong lúc cài, gỡ chạy, thay cho dòng
-  quay ở đầu mục (`PackageJobs` của `com.riseon.utils` 2.0.0).
-- `Editor/MediationIcon.png`: logo MAX, Core vẽ nó trên ad giả trong Editor.
-- Phụ thuộc lên bản phát hành cùng đợt: `com.riseon.ads` 3.0.0, `com.riseon.utils` 2.0.0.
+- According to the new `com.riseon.ads` : `Show` of mediation receives placement.
+- Placement of the show goes to `MaxSdk` ( `ShowInterstitial` , `ShowRewardedAd` , `ShowAppOpenAd` ) and returns to `AdImpression.Placement` from `AdInfo.Placement` .
+- In the Networks section, the button just pressed rotates in place during installation and uninstallation, replacing the rotating line at the beginning of the section ( `PackageJobs` of `com.riseon.utils` 2.0.0).
+-  `Editor/MediationIcon.png` : MAX logo, Core draws it on the fake ad in Editor.
+- Depends on the same release: `com.riseon.ads` 3.0.0, `com.riseon.utils` 2.0.0.
 
 ## [1.0.1] - 2026-11-20
 
-### Đổi
+### Change
 
-- Cần Unity 6000.3, bản đang dùng để phát triển, thay cho 6000.0 chưa từng được thử:
-  `package.json` ghi `unity`, nên Package Manager không cài pack vào project Unity cũ
-  hơn.
-- Phụ thuộc RiseOn lên bản phát hành cùng đợt: `com.riseon.ads` 2.0.0,
-  `com.riseon.utils` 1.0.18.
+- Need Unity 6000.3, the version being used for development, instead of 6000.0, which has never been tried: `package.json` records `unity` , so Package Manager does not install the package into the older Unity project.
+- RiseOn depends on the same release: `com.riseon.ads` 2.0.0, `com.riseon.utils` 1.0.18.
 
 ## [1.0.0] - 2026-11-20
 
-Bản đầu tiên.
+First version.

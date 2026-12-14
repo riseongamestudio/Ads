@@ -1,138 +1,71 @@
-# Contract tích hợp AdMob.Native
+# Contract integrates with AdMob.Native
 
-[← README chính](../README.md)
+[← Main README](../README.md)
 
-Dev tích hợp dùng tài liệu này cho vòng đời, thread, cache và tọa độ. Người bảo trì
-xem [Android](Platforms/Android/README.md), [iOS](Platforms/iOS/README.md) và
-[Editor](Platforms/Editor/README.md) cho các ràng buộc nền tảng. Bố cục từng form,
-theme, chữ, safe area, CTA và AdChoices ở
-[Giao diện người chơi thấy](../README.md#giao-diện-người-chơi-thấy).
+Integration developers use this document for lifecycles, threads, caches, and coordinates. Maintainers see [Android ](Platforms/Android/README.md) , [iOS ](Platforms/iOS/README.md) and [Editor ](Platforms/Editor/README.md) ] for platform constraints. Layout of each form, theme, text, safe area, CTA and AdChoices in [Player interface sees ](../README.md#the-interface-the-player-sees) .
 
-## Thread và callback
+## Threads and callbacks
 
-Dev giữ handler an toàn trên thread gọi: pack giữ nguyên thread callback native,
-không tự post về Unity. Android giao event qua HandlerThread riêng để callback C#
-vẫn chạy khi Unity pause dưới ad toàn màn hình; iOS dùng trampoline static tra
-client theo instance ID. Editor gọi trực tiếp trên thread Editor. Handler cần
-Unity API tự post về player loop và tính sẵn dữ liệu cần đọc đồng bộ.
+Dev keeps the handler securely on the calling thread: pack keeps the native callback thread, does not post itself to Unity. Android passes events through a separate HandlerThread so that the C# callback still runs when Unity pauses under a full screen ad; iOS uses static trampoline to look up clients by instance ID. Editor calls directly on the Editor thread. The Handler needs the Unity API to post itself to the player loop and pre-calculate the data that needs to be read synchronously.
 
-Dev dùng `RectAd.Show(onDisplayed)` cho đúng lượt show: callback chỉ được nhận một
-lần cho generation hiện tại. `Hide`, `SetSize` và `Dispose` hủy callback đang chờ;
-callback display hoặc lỗi trình bày của lượt cũ không lấy callback của lượt mới.
-Overlay mang show ID trong completion, nên completion cũ không kết thúc show mới.
-Event nạp và doanh thu thuộc unit/placement, không phải callback riêng của một ô.
+Dev uses `RectAd.Show(onDisplayed)` for the correct show: callback is only received once for the current generation. `Hide` , `SetSize` and `Dispose` cancel pending callbacks; callback display or display error of the old turn does not take the callback of the new turn. The overlay carries the show ID in the completion, so the old completion does not end the new show. Recharge and revenue events belong to the unit/placement, not a separate callback of a cell.
 
-## Cache và lỗi
+## Cache and errors
 
-Dev tạo placement sớm, dùng `CacheSize` theo số ad đồng thời cần sẵn. Các placement
-cùng unit và chế độ tắt tiếng dùng chung pool; dung lượng là mức lớn nhất chúng
-yêu cầu. Overlay gọi `Load` một lần rồi tự nạp tiếp; rect tham gia pool ngay khi
-tạo, kể cả trước khi đặt cỡ. Ad hết hạn sau một giờ; ad chưa hiển thị được trả về
-kho theo tuổi và giữ toàn bộ tập cỡ đã bị từ chối qua các lần lấy/trả.
+Dev creates placement early, using `CacheSize` according to the ad number and needs available. Placements with the same unit and mute mode share the same pool; capacity is the maximum they require. Overlay calls `Load` once and then loads itself; rect joins the pool immediately upon creation, even before sizing. Ad expires after one hour; Ads that have not been displayed are returned to the warehouse according to age and keep the entire set of sizes that have been rejected through pickup/return attempts.
 
-Dev giữ placeholder dưới rect vì `Show` có thể chờ ad. `Hide` trả ad chưa hiển thị;
-ad đã hiện chưa đủ 4 giây được giữ cho chính ô đó. Ô đang hiện xoay ad theo dwell
-và chỉ đổi sau khi có presentation thay thế sẵn. Video cần media ít nhất 120dp/pt;
-unit thường trả video cho ô nhỏ thì dev tăng cỡ ô hoặc chọn Media type Image.
+Dev keeps placeholder under rect because `Show` can wait for ad. `Hide` returned ad not displayed; The ad that has been displayed for less than 4 seconds is kept for that cell. The current cell rotates according to dwell and only changes after a replacement presentation is available. Video needs media at least 120dp/pt; The unit usually returns video to a small box, so the dev increases the box size or selects Media type Image.
 
-| Kết quả dev nhận | Ý nghĩa và việc dev làm |
+| Result received by dev | Meaning and what devs do |
 |---|---|
-| `OnAdLoaded` | Nạp thành công; dùng số cache trong `LoadedAdInfo` nếu cần trạng thái. |
-| `OnAdLoadFailed`, mã SDK khác 0 | Giữ mã SDK; đọc `Message` để xem lỗi gốc, trạng thái pool và lịch retry. Không coi mọi lỗi là no-fill. |
-| `OnAdLoadFailed`, mã -1 | Lỗi nạp nội bộ hoặc lỗi SDK mã 0; lỗi SDK giữ mã gốc/domain nếu có và message trong chi tiết. |
-| `OnDisplayFailed` / `OnAdDisplayFailed`, mã -2 hoặc -1 | Presentation native thất bại hoặc yêu cầu show bị từ chối; đọc message, kiểm readiness và chỗ hiển thị trước khi yêu cầu mới. |
-| `AdError.PoolStalled` (-3) | Năm ad liên tiếp không vừa các chỗ đang xin; dev sửa cỡ hoặc media type. Pool thử lại khi có cỡ chưa thử. |
+| `OnAdLoaded` | Loaded successfully; Use the cache number in `LoadedAdInfo` if status is needed. |
+| `OnAdLoadFailed`, SDK code other than 0 | Keep SDK code; Read `Message` to see the original error, pool status, and retry schedule. Don't consider every error a no-fill. |
+| `OnAdLoadFailed`, code -1 | Internal load error or SDK error code 0; SDK error keeps root code/domain if any and message in details. |
+|  `OnDisplayFailed` / `OnAdDisplayFailed` , code -2 or -1 | Presentation native failed or show request was denied; Read messages, check readiness and display before making new requests. |
+| `AdError.PoolStalled` (-3) | Five consecutive ads did not fit the positions they were applying for; dev edits size or media type. The pool tries again when there is an untried size. |
 
-Dev đọc `AdInfo` từ `OnAdPaid` để ghi source, unit, placement, giá trị và tiền tệ;
-constructor thuộc nội bộ package. iOS gửi giá trị theo đơn vị tiền, Android đổi
-micros sang đơn vị tiền trước khi callback tới game.
+Dev reads `AdInfo` from `OnAdPaid` to record source, unit, placement, value and currency; constructor is internal to the package. iOS sends the value in monetary units, Android converts micros to monetary units before calling back to the game.
 
-## Build và khởi tạo
+## Build and initialize
 
-Dev cài Google Mobile Ads và Odin theo README chính. Player desktop/WebGL đi qua
-bước kiểm build mà không cần cấu hình ID mobile. Pack ghi một lỗi khi khởi tạo,
-không tạo native client trên player này; API sau không lặp lỗi nền tảng. Dev phát
-quảng cáo thật dùng Android/iOS; preview dùng được trong Editor. Android
-phải chọn Standard trong Google Mobile Ads Settings. Nếu adapter AdMob được cài,
-trang Ads đưa cùng lỗi lên đầu và có nút **Use Standard**.
+Dev installs Google Mobile Ads and Odin according to the main README. Player desktop/WebGL goes through the build check without needing to configure a mobile ID. Pack logs an error when initializing, does not create a native client on this player; The following API does not reproduce platform errors. Dev plays real ads using Android/iOS; preview available in Editor. Android must select Standard in Google Mobile Ads Settings. If the AdMob adapter is installed, the Ads page shows the same error at the top and has a **Use Standard** button.
 
-Dev tạo ad sau bootstrap `SubsystemRegistration` và sau khi SDK Google khởi tạo.
-Thiếu platform bootstrap trên nền tảng hỗ trợ ném `InvalidOperationException` ngay khi tạo. Người bảo
-trì giữ `AlwaysLinkAssembly` cho hai transport: không có scene reference trực tiếp
-tới bootstrap. Editor compile cả Android/iOS để lộ lỗi C# sớm; player chỉ chứa
-transport của nền tảng đích. Assembly preview dùng constraint `UNITY_EDITOR` cùng
-Odin và là assembly runtime để gắn được MonoBehaviour uGUI.
+Dev creates ad after bootstrap `SubsystemRegistration` and after Google SDK initializes. Missing platform bootstrap on supported platforms throws `InvalidOperationException` immediately upon creation. The maintainer keeps `AlwaysLinkAssembly` for two transports: there is no direct scene reference to bootstrap. Editor compiles both Android/iOS revealing early C# errors; player only contains the target platform's transport. Assembly preview uses constraint `UNITY_EDITOR` with Odin and is the runtime assembly to mount MonoBehaviour uGUI.
 
-## Xếp lớp, pause và control
+## Layering, pause and control
 
-Dev điều phối view của các pack theo [bảng lớp](../README.md#thứ-tự-lớp). Android
-add window màn che nửa màn hình trước ad, rồi chỉ ẩn/hiện để giữ thứ tự. iOS dùng
-bậc `layer.name`; Editor đặt canvas của game dưới các số `NativeAdEditorLayers`.
+Dev coordinates the views of packs according to [class table ](../README.md#class-order) . Android adds a window that covers half the screen before the ad, then just hides/shows to keep the order. iOS uses level `layer.name` ; The editor places the game's canvas under the numbers `NativeAdEditorLayers` .
 
-Ad toàn màn hình Android dùng Activity để hệ điều hành pause Unity; iOS dùng
-`UnityPause(1/0)`. Dev tự giữ pause khác của game vì `UnityPause` không đếm owner.
-Preview không đổi `Time.timeScale`; panel và rect không pause. `OnAdDisplayed` của
-panel có trượt tới khi panel trượt xong mới phát, rồi mới bắt đầu cooldown.
-RedirectOnClose ẩn ngay khi chuyển sang màn SDK; dev chờ event thay vì tự suy
-thời điểm chuyển từ thao tác chạm. Pack không tự gọi hành vi click mà SDK không
-hỗ trợ.
+Android full-screen ads use Activity to let the operating system pause Unity; iOS uses `UnityPause(1/0)` . Dev automatically pauses the game because `UnityPause` doesn't count owners. Preview unchanged `Time.timeScale` ; panel and rect do not pause. `OnAdDisplayed` of the panel will slide until the panel has finished sliding before it plays, then cooldown begins. RedirectOnClose is hidden immediately when switching to the SDK screen; The dev waits for the event instead of figuring out when to switch from the touch operation. The pack does not call itself click behavior that the SDK does not support.
 
-## A11. Tích hợp
+## A11. Integration
 
-Pack chỉ lo nạp và hiển thị ad. Mọi chính sách của game — gói bỏ quảng cáo,
-tần suất, cờ remote config, chế độ test — nằm ở phía game, trước khi gọi pack.
+Pack only takes care of loading and displaying ads. All game policies — ad removal packs, frequency, remote config flags, test mode — are on the game side, before calling pack.
 
-**Tạo placement.** Mỗi placement là một instance sống trọn đời app, tạo một
-lần lúc khởi động, sau khi Google Mobile Ads đã khởi tạo:
+**Create placement.** Each placement is an instance that lives for the entire life of the app, created once at startup, after Google Mobile Ads has been initialized:
 
-| Placement thường gặp | Type | Ghi chú |
+| Common placement | Type | Notes |
 |---|---|---|
-| App open, interstitial, end card | `FullScreenAd` | `Close` quyết nút đóng và đếm ngược |
-| Collapsible (nửa dưới màn) | `HalfScreenAd` | `HeightRatio` là phần màn hình bị che |
-| Ô trong danh sách, MRec | `RectAd` | một instance mỗi ô, cỡ đặt bằng `SetSize` |
+| App open, interstitial, end card | `FullScreenAd` |  `Close` determines the close button and countdown |
+| Collapsible (bottom half of curtain) | `HalfScreenAd` |  `HeightRatio` is the part of the screen that is covered |
+| List slot, MRec | `RectAd` | one instance per cell, size set to `SetSize`  |
 
-- `Format` là tên placement do game tự đặt; nó đi kèm mọi `OnAdPaid` để game
-  ghi doanh thu theo placement.
-- Placement nào bày ad thứ hai ngay khi ad đầu đóng (chuỗi ad) nên để
-  `CacheSize` 2; màn hiện nhiều ô cùng lúc thì `CacheSize` của ô bằng số ô.
-- Overlay: gọi `Load()` một lần sau khi tạo; pack tự nạp tiếp và tự retry
-  . Ô tự nạp từ lúc tạo — tạo sớm để ad kịp ấm trước khi ô hiện. Các
-  placement cùng ad unit id và cùng chế độ tắt tiếng dùng chung một pool .
-- `Show()` khi `IsReady()`; kết quả về qua `OnAdDisplayed` /
-  `OnAdDisplayFailed` / `OnAdHidden`.
+-  `Format` is the placement name set by the game itself; It comes with `OnAdPaid` for the game to record revenue according to placement.
+- Any placement that displays the second ad right after the first ad closes (ad string) should be set to `CacheSize` 2; If the screen displays multiple cells at the same time, the cell's `CacheSize` is equal to the number of cells.
+- Overlay: call `Load()` once after creation; pack will reload and retry automatically. The box automatically loads from the moment it is created - created early so the ad can warm up before the box appears. Placements with the same ad unit id and mute mode share the same pool.
+-  `Show()` when `IsReady()` ; Results returned via `OnAdDisplayed` / `OnAdDisplayFailed` / `OnAdHidden` .
 
-**Luồng callback.** Mọi event của pack đến trên thread native, có thể khác
-thread Unity . Việc gì đụng tới Unity trong handler phải tự đưa về main
-thread (`UniTask.Post`, `SynchronizationContext`…). Giá trị nào cần đọc trong
-một callback bắn trên thread lạ thì ghi ngay trong callback của SDK hoặc tính
-sẵn từ trước — đừng để nó được ghi qua một lệnh post sang main thread, vì lúc
-đọc lệnh đó có thể chưa chạy.
+**Callback thread.** All pack events arrive on the native thread, which may be different from the Unity thread. Anything that touches Unity in the handler must be sent to the main thread ( `UniTask.Post` , `SynchronizationContext` ...). Any value that needs to be read in a callback fired on a strange thread should be written immediately in the SDK's callback or pre-calculated in advance — don't let it be written via a post command to the main thread, because at the time of reading that command may not have run yet.
 
-**Thứ đứng sau ad nửa màn hình** . Lớp nào phải khít mép panel (vd. một
-màn che trơn giữ chỗ khi chuỗi ad đổi ad) lấy `HalfScreenAd.PanelHeight`
-nguyên đơn vị nền tảng, đừng tự tính. Trên Android lớp đó phải là window
-`TYPE_APPLICATION_SUB_PANEL` **add trước** `Show` của ad, cùng một phía thread
-gọi (để hai lệnh post giữ thứ tự), và từ đó chỉ ẩn/hiện; trên iOS đặt bậc
-`1000` theo bảng.
+**The thing behind the ad half the screen** . Any layer that must fit tightly to the edge of the panel (for example, a smooth screen to hold the place when the ad string changes ad) gets `HalfScreenAd.PanelHeight` the entire base unit, don't calculate it yourself. On Android that class must be window `TYPE_APPLICATION_SUB_PANEL` **added before** `Show` of ad, on the same side of the calling thread (so that the two post commands maintain order), and from there just hide/show; on iOS set the `1000` level according to the table.
 
-**Trượt** . `Show(slideIn: true, ...)`: `OnAdDisplayed` bắn khi trượt
-xong, nên thứ gì muốn đổi theo lúc ad *thật sự* lên màn thì chờ event đó.
+**Slip** . `Show(slideIn: true, ...)` : `OnAdDisplayed` fires when it misses, so anything you want to change when the admin *actually* goes on screen must wait for that event.
 
-**Ô từ uGUI.**
-- Mỗi chỗ là một `RectAd`: `SetSize(sizePx, roundCornerPx)` khi đã đo được ô
-  (gọi lại khi ô đổi cỡ), rồi `SetPosition(positionPx)` và
-  `Show(onDisplayed)`; `Hide()` khi ô rời màn hình hay màn hình chứa nó đóng,
-  `Dispose()` khi chỗ đó không còn.
-- Đo ô sau `Canvas.ForceUpdateCanvases()`. Với canvas Screen Space Overlay,
-  tọa độ world của `RectTransform` chính là pixel màn hình: nhân các góc của
-  rect (đã trừ padding) với `localToWorldMatrix`. Pack nhận tọa độ **gốc
-  trên-trái**, nên `y = Screen.height − top`.
-- Bán kính bo góc tính theo đơn vị canvas thì đổi sang px bằng hệ số của chính
-  rect: `scale = (topRight.x − topLeft.x) / bề rộng rect đã trừ padding`
-  (= `lossyScale.x`), `roundCornerPx = round(radius × scale)`.
-- Chỉ show khi ô nằm **trọn** trong khung nhìn; ô bị cắt thì hide.
-- Pack không vẽ gì khi chưa có ad — ô trống tới lúc fill — nên giữ một
-  placeholder của game bên dưới ô.
+**Um from uGUI.**
+- Each place is a `RectAd` : `SetSize(sizePx, roundCornerPx)` when the cell has been measured (recalled when the cell is resized), then `SetPosition(positionPx)` and `Show(onDisplayed)` ; `Hide()` when the cell leaves the screen or the screen containing it closes, `Dispose()` when the cell no longer exists.
+- Measure the cell after `Canvas.ForceUpdateCanvases()` . With the Screen Space Overlay canvas, the world coordinates of `RectTransform` are the screen pixels: multiply the corners of the rect (minus padding) by `localToWorldMatrix` . Pack receives **origin top-left** coordinates, so `y = Screen.height − top` .
+- The corner radius calculated in canvas units is converted to px by the coefficient of the rect itself: `scale = (topRight.x − topLeft.x) / rect width after subtracting padding` (= `lossyScale.x` ), `roundCornerPx = round(radius × scale)` .
+- Show only when the cell is **entirely** in the viewport; If the box is cut, hide it.
+- The pack doesn't draw anything without an ad - the box is empty until it's filled - so keep a game placeholder below the box.
 
-**Editor.** Canvas của game phải nằm dưới số nhỏ nhất của
-`NativeAdEditorLayers` (README Editor, mục Xếp lớp).
+**Editor.** The game's canvas must be below the minimum number of `NativeAdEditorLayers` (README Editor, Classification section).

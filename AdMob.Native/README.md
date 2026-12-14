@@ -1,64 +1,54 @@
 # RiseOn.Ads.AdMob.Native
 
-Native ad của AdMob hiển thị theo ba kiểu: toàn màn hình, nửa màn hình
-(collapsible) và ô hình chữ nhật game đặt chỗ (ô trong danh sách, MRec). Chạy trên
-Android và iOS, có bản xem trước trong Editor.
+AdMob's native ads display in three styles: full screen, half screen (collapsible) and game reservation box (list box, MRec). Runs on Android and iOS, with preview in Editor.
 
-Package `com.riseon.ads.admob.native`, namespace `RiseOn.Ads.AdMob.Native`. Pack
-phụ thuộc Ads Core 8.0.1 và plugin Google Mobile Ads như bảng yêu cầu bên dưới.
-Developer có thể dùng API renderer trực tiếp để tự quản lý placement, hoặc dùng
-adapter AdMob của Ads để điều phối quảng cáo. Developer dùng AdsSdk.Boot khi
-khởi tạo qua adapter; cài renderer riêng không tự chạy mediation.
-Developer đối chiếu [thứ tự lớp](#thứ-tự-lớp) khi xếp preview với UI khác.
+Package `com.riseon.ads.admob.native` , namespace `RiseOn.Ads.AdMob.Native` . Pack depends on Ads Core 8.0.1 and Google Mobile Ads plugin as required in the table below. Developers can use the renderer API directly to manage placements themselves, or use the Ads AdMob adapter to coordinate ads. Developers use AdsSdk.Boot when initializing via adapter; Installing a separate renderer does not automatically run mediation. Developer compares [class order ](#class-order) when stacking preview with other UI.
 
-## Mục lục
+## Contents
 
-- [Yêu cầu](#yêu-cầu)
-- [Cài đặt](#cài-đặt)
-- [Tổng quan](#tổng-quan)
-- [Giao diện người chơi thấy](#giao-diện-người-chơi-thấy)
-- [Build và khởi tạo](#build-và-khởi-tạo)
-- [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
-  - [Tạo placement](#tạo-placement)
-  - [Nửa màn hình: chiều cao và trượt](#nửa-màn-hình-chiều-cao-và-trượt)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Overview](#overview)
+- [The interface the player sees](#the-interface-the-player-sees)
+  - [Check size and fallback](#check-size-and-fallback)
+- [Build and initialize](#build-and-initialize)
+- [Quick start](#quick-start)
+  - [Create placements](#create-placements)
+  - [Half screen: height and slide](#half-screen-height-and-slide)
   - [Pause](#pause)
-  - [Callback đến trên thread native](#callback-đến-trên-thread-native)
-  - [Ô hình chữ nhật](#ô-hình-chữ-nhật)
-  - [Trong Editor](#trong-editor)
-- [Thứ tự lớp](#thứ-tự-lớp)
-- [Thành phần](#thành-phần)
-- [Lịch sử thay đổi](#lịch-sử-thay-đổi)
-- [Giấy phép](#giấy-phép)
+  - [The callback arrives on the native thread](#the-callback-arrives-on-the-native-thread)
+  - [Rectangular box](#rectangular-box)
+  - [In the Editor](#in-the-editor)
+- [Class order](#class-order)
+- [Components](#components)
+- [Change log](#change-log)
+- [Startup profile](#startup-profile)
+- [License](#license)
 
-## Yêu cầu
+## Requirements
 
-Các phụ thuộc dưới đây được Package Manager tự cài theo `package.json`; project không cần bật thêm module thủ công.
+The following dependencies are automatically installed by Package Manager according to `package.json` ; project does not need to enable additional modules manually.
 
-| Phụ thuộc | Phiên bản | Dùng cho |
+| Dependency | Version | Purpose |
 | --- | --- | --- |
-| `com.unity.modules.androidjni` | 1.0.0 | Cầu nối Android Java của Runtime |
-| `com.unity.modules.uielements` | 1.0.0 | UIDocument, preview và debugger |
-| `com.unity.modules.imgui` | 1.0.0 | Inspector và trang cấu hình trong Editor |
+| `com.unity.modules.androidjni` | 1.0.0 | Runtime Android Java Bridge |
+| `com.unity.modules.uielements` | 1.0.0 | UIDocument, preview and debugger |
+| `com.unity.modules.imgui` | 1.0.0 | Inspector and configuration page in Editor |
 
 
-| Phụ thuộc | Cách có | Dùng cho |
+| Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.3 | | Bản đang dùng để phát triển |
-| [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Pack không dùng Odin, nhưng mọi pack RiseOn đều cần nó, để cài đặt như nhau |
-| `com.google.ads.mobile` 11.5.0 | Tự cài theo `package.json`, từ OpenUPM | Plugin Google Mobile Ads cho Unity. Plugin này mang theo SDK native (Android `play-services-ads`, iOS pod `Google-Mobile-Ads-SDK`) |
-| `com.riseon.ads` 8.0.1 | Tự cài theo `package.json`, từ registry RiseOn | Renderer preview dùng chung |
-| `com.unity.ugui` 2.0.0 | Tự cài theo `package.json` | Bản xem trước trong Editor |
+| Unity 6000.3 | | Version being used for development |
+| [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | The pack does not use Odin, but all RiseOn packs need it, for the same installation |
+| `com.google.ads.mobile` 11.5.0 | Resolved automatically from `package.json` , from OpenUPM | Google Mobile Ads plugin for Unity. It includes the native SDKs (Android `play-services-ads`, iOS pod `Google-Mobile-Ads-SDK`) |
+| `com.riseon.ads` 8.0.1 | Resolved automatically from `package.json` , from the RiseOn registry | Shared preview renderer |
+| `com.unity.ugui` 2.0.0 | Resolved automatically from `package.json`  | Preview in Editor |
 
-"Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
-trong manifest, cả khi cài pack bằng git URL. Odin không có trên UPM nên phải cài vào
-project trước. Thiếu Odin thì project báo một lỗi từ
-`RiseOn.Ads.AdMob.Native.Requirements`.
+"Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.AdMob.Native.Requirements` .
 
-## Cài đặt
+## Installation
 
-**Registry RiseOn** (khuyên dùng): thêm registry RiseOn với scope `com.riseon`, và
-OpenUPM với scope `com.google`, `com.cysharp` (plugin Google Mobile Ads và UniTask của Core), vào `Packages/manifest.json`,
-rồi thêm package:
+**Registry RiseOn** (recommended): add RiseOn registry with scope `com.riseon` , and OpenUPM with scopes `com.google` , `com.cysharp` (Core's Google Mobile Ads and UniTask plugin), to `Packages/manifest.json` , then add package:
 
 <!-- riseon:self-install -->
 ```json
@@ -82,167 +72,99 @@ rồi thêm package:
 ```
 <!-- /riseon:self-install -->
 
-**Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần registry RiseOn và OpenUPM như ví
-dụ trên. Rồi *Package Manager → + → Add package from git URL*:
+**Git URL**: dependencies are still taken by version from the registry, so the manifest needs the RiseOn and OpenUPM registry as in the example above. Then *Package Manager → + → Add package from git URL*:
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/AdMob.Native
 ```
 
-**Thư mục local**:
-`"com.riseon.ads.admob.native": "file:D:/path/to/Ads/AdMob.Native"`.
+**Local directory**: `"com.riseon.ads.admob.native": "file:D:/path/to/Ads/AdMob.Native"` .
 
-## Tổng quan
+## Overview
 
-| Kiểu | Lớp | Dùng cho |
+| Type | Class | Purpose |
 |---|---|---|
-| Toàn màn hình | `FullScreenAd` | App open, interstitial, end card |
-| Nửa màn hình | `HalfScreenAd` | Collapsible ở nửa dưới màn hình; `HeightRatio` là phần bị che |
-| Ô hình chữ nhật | `RectAd` | Một ô game đặt chỗ và cỡ: một ô trong danh sách (in-feed), một khối như MRec; mỗi ô một instance |
+| Full screen | `FullScreenAd` | App open, interstitial, end card |
+| Half screen | `HalfScreenAd` | Collapsible on the bottom half of the screen; `HeightRatio` is the hidden part |
+| Rectangular box | `RectAd` | A game cell places and sizes: a cell in the list (in-feed), a block like MRec; Each cell has one instance |
 
-Ad được vẽ bằng view native của hệ điều hành, đè lên Unity. Assembly core giữ API
-và máy trạng thái; hai assembly transport Android/iOS cùng biên dịch trong Editor; player chỉ chứa
-transport của nền tảng đích. Dev dùng preview UIDocument/UI Toolkit để tương tác,
-uGUI để vẽ trong Editor. Bootstrap tự cắm platform đúng vào core lúc khởi động. Pack chỉ lo nạp và
-hiển thị; chính sách của game (gói bỏ quảng cáo, tần suất, remote config) nằm ở
-phía game, trước khi gọi pack.
+Ads are drawn using the operating system's native view, overlaying Unity. Assembly core holds the API and state machine; two Android/iOS assembly transports compiled together in the Editor; player only contains the target platform's transport. Dev uses preview UIDocument/UI Toolkit to interact, uGUI to draw in the Editor. Bootstrapper automatically plugs the correct platform into the core at startup. Pack only takes care of loading and displaying; The game's policies (ad removal pack, frequency, remote config) are on the game side, before calling pack.
 
-## Giao diện người chơi thấy
+## The interface the player sees
 
-Dev chọn form bằng `FullScreenLayout`, `HeightRatio` hoặc cỡ của `RectAd`; pack tự
-xếp creative, listing (icon, chữ và CTA) trong safe area. Dev kiểm theme sáng/tối
-trên máy; preview dùng theme của Editor.
+Dev selects form by `FullScreenLayout` , `HeightRatio` or size of `RectAd` ; pack automatically arranges creative, listing (icon, text and CTA) in safe area. Dev checks the light/dark theme on the device; preview uses Editor's theme.
 
-| Form | Dev kiểm khi tích hợp |
+| Form | Dev checks when integrating |
 |---|---|
-| Interstitial / End card | Creative nằm cạnh hoặc trên listing theo diện tích có thể dùng; cả ảnh sắc và listing nằm trong safe area. |
-| App open | Thẻ trên nền game tối; pill “Continue to app” là lối ra, có spinner khi chờ và chevron khi hết chờ, không có X riêng. Dev dùng `RedirectOnClose` để chọn việc mở quảng cáo khi bấm pill. |
-| Panel nửa màn hình / ô hình chữ nhật | Ảnh/video nằm cạnh hoặc trên listing; ảnh tĩnh có thể làm nền với scrim. Dev kiểm quy tắc góc và vùng listing của Plain/Background bên dưới. |
-| Hàng compact | Với safe height dưới 120 dp/pt và bố cục Plain, dev kiểm một hàng icon–chữ–CTA giữa hai nhóm dấu/control. Video phải vừa vùng media; bố cục không vừa bị từ chối. |
+| Interstitial / End card | Creative is located next to or above the listing according to usable area; Both the image and listing are in the safe area. |
+| App open | Card on dark game background; pill “Continue to app” is the exit, there is a spinner when waiting and a chevron when waiting is over, no separate X. Dev uses `RedirectOnClose` to choose whether to open an ad when pressing pill. |
+| Half screen panel/rectangular panel | Photos/videos located next to or on the listing; Still images can be used as background with scrim. Dev checks the Plain/Background corner and listing rules below. |
+| Compact row | With a safe height below 120 dp/pt and Plain layout, the developer checks an icon-text-CTA row between two control groups. The video must fit into the media area; layout that does not fit is rejected. |
 
-Dev kiểm fallback theo thứ tự: media ở cỡ chữ recipe → media ở tier cuối → icon
-thay ảnh khi `MediaAspect <= 0` và có icon → Plain (chỉ listing), ở cỡ recipe rồi
-tier cuối. Mỗi lần thử media xét Side/Stack, rồi Background cho ảnh tĩnh trong
-panel đủ cao. Ảnh không xếp vừa sẽ bị bỏ; icon không thay một ảnh có sẵn.
-Dev kiểm icon thay ảnh chỉ xuất hiện trong Side/Stack ở cỡ chữ recipe, dùng sàn
-120 dp/pt mỗi chiều như media và không làm nền Background. Dev kiểm identity icon ở
-vị trí icon trong listing, kể cả Plain và khi icon cũng đứng thay ảnh.
+Dev checks fallback in order: media at recipe font size → media at last tier → icon changes image when `MediaAspect <= 0` and has icon → Plain (listing only), at recipe size then last tier. Each time you test media, consider Side/Stack, then the Background for the still image in the panel is high enough. Photos that do not fit will be discarded; icon does not replace an existing image. Dev checks that image replacement icon only appears in Side/Stack at recipe font size, uses 120 dp/pt each side as media and not as background. Dev checks the icon identity at the icon position in the listing, including Plain and when the icon also stands in place of the image.
 
-Khi cả Side và Stack đều vừa, dev kiểm Stack ưu tiên khung dọc, Side ưu tiên
-khung ngang hoặc vuông, trừ khi kiểu kia cho diện tích creative lớn hơn ×1,2.
-Với cùng creative và nội dung, dev đối chiếu từng cỡ khung; tăng cả chiều rộng
-và chiều cao có thể đổi kiểu nhiều lần.
-Dev kiểm Stack giữ sàn ảnh 120 dp/pt mỗi chiều trước khi giữ thêm chữ; icon trong
-listing kiểu cột phải vừa chiều rộng vùng nội dung.
+When both Side and Stack fit, the developer checks that Stack prioritizes vertical frames, Side prioritizes horizontal or square frames, unless the other type gives creative area greater than ×1.2. With the same creative and content, the dev compares each frame size; Increase both width and height and you can change styles multiple times. Dev checks the stack to keep the image at 120 dp/pt each way before adding text; Icons in column-style listings must fit the width of the content area.
 
-Dev kiểm nền mờ phủ phần trống quanh creative và giữ độ sáng; video dùng ảnh
-tĩnh SDK cung cấp, hoặc màu theme khi thiếu ảnh tĩnh. Trong Side, blur phủ cả
-cột media, gồm phần ngoài safe area; ảnh sắc căn giữa trong phần safe của cột.
-Dev kiểm ảnh sắc giữ trọn hình, tránh góc bo; chỉ nền/blur phủ dưới notch.
+Dev checks the blurred background covering the empty area around the creative and keeping the brightness; videos use still images provided by the SDK, or theme colors when still images are missing. In Side, the blur covers the entire media column, including the outside of the safe area; The image is centered in the safe section of the column. Dev checks the image color to keep the whole image, avoiding rounded corners; just the background/blur overlaid below the notch.
 
-### Kiểm kích thước và fallback
+### Check size and fallback
 
-Dev kiểm chữ giữ các dòng trọn và dấu … ở dòng cuối vượt khung. Với headline
-không cuộn, dev kiểm 25 ký tự đầu cùng dấu … hoặc toàn bộ tên ngắn hơn. Dev kiểm
-Row thu icon trước khi bớt nội dung và listing giữ identity icon khi ad có icon.
+Dev checks the text, keeping the whole lines and the mark... on the last line beyond the frame. With a non-scrolling headline, the developer checks the first 25 characters with a punctuation mark… or the entire shorter name. Dev checks the Row to collect the icon before removing the content and the listing keeps the icon identity when the ad has an icon.
 
-Dev kiểm CTA giữ nhãn chữ khi khung hẹp. Ở tier cuối, chữ listing dùng 11 sp/pt;
-Row có thể thu CTA/icon theo chiều cao và dùng `HeadlineScroll`/`ActionScroll`
-để cuộn headline một dòng rồi cuộn nhãn CTA khi cần. Dev kiểm chuyển động chữ
-trong preview và trên máy bằng quan sát theo thời gian.
+Dev checks CTA to keep text label when frame is narrow. In the last tier, the word listing uses 11 sp/pt; Row can shrink the CTA/icon by height and use `HeadlineScroll` / `ActionScroll` to scroll the headline one line and then scroll the CTA label as needed. Dev checks text movement in preview and on the device by observing over time.
 
-Dev kiểm Ad/AdChoices theo hai góc trên creative sắc trong Side/Stack, kể cả icon
-thay ảnh. Với panel Collapsible/InFeed ở Plain và Background, dev kiểm hai dấu
-ở hai góc trên panel trong safe area; X/timer dưới dấu phía nó. Hai góc cắt bằng
-nhau và đều dành chỗ cho control khi có control, để listing giữ vị trí khi timer
-và X nằm khác phía. Dấu và ảnh sắc đều tránh góc bo của khung.
+Dev checks Ad/AdChoices in two corners of the creative color in Side/Stack, including the image change icon. With the Collapsible/InFeed panel in Plain and Background, the dev checks the two marks in the two corners of the panel in the safe area; X/timer below its mark. The two cut corners are equal and both make room for the control when there is a control, so that the listing keeps its position when the timer and X are on different sides. Marks and images avoid rounded corners of the frame.
 
-Dev kiểm cách chọn vùng listing của panel Plain/Background ở mỗi mức bớt nội dung:
+Dev checks how to select the listing area of ​​the Plain/Background panel at each level of content removal:
 
-1. Dev kiểm listing rộng hết khi căn giữa cả panel có chạm hai vùng góc không;
-   nếu không chạm, giữ nguyên nội dung đã thử và hiển thị ở giữa phần panel dưới
-   dải góc.
-2. Nếu chưa có kết quả, dev kiểm vùng hẹp giữa hai góc, cao hết vùng trong panel,
-   với listing căn giữa theo chiều dọc.
-3. Nếu vùng hẹp không vừa, dev kiểm vùng rộng hết dưới hai góc, căn giữa trong
-   phần thấp đó.
+1. Dev checks whether the listing is completely wide when centered and does not touch the two corner areas; If not touched, keep the tested content and display it in the middle of the panel under the corner strip.
+2. If there are no results, the developer checks the narrow area between the two corners, the full height of the area in the panel, with the listing vertically centered.
+3. If the narrow area does not fit, the dev checks the wide area under the two corners, centering it in that low part.
 
-Dev kiểm đủ các lần thử ở mỗi mức trước khi bớt thêm nội dung. Với Background,
-dev kiểm listing cao tối đa nửa safe height và ảnh sắc tránh cả hai vị trí control,
-kể cả phía đối diện control đang hiện. Với Plain toàn màn hình đủ cao, dev kiểm
-dấu ở trên listing và control ở góc safe area; app open dùng pill làm lối ra.
+Dev checks enough attempts at each level before adding content. For Background, the dev checks the listing to be at least half the safe height and the image avoids both control positions, including the side opposite the currently displayed control. With the full screen Plain high enough, the dev checks the check mark above the listing and the control in the safe area corner; app open uses pill as the exit.
 
-Dev kiểm hàng compact chừa gap giữa vùng nội dung và nhóm dấu/control mỗi bên.
-Khi không có control, hoặc control nằm cạnh dấu, hai dấu căn giữa theo chiều dọc
-hàng. Với safe height từ 32 dp/pt, control nằm dưới dấu; dưới ngưỡng này, control
-nằm bên phải Ad hoặc bên trái AdChoices. Dev kiểm dấu, glyph control và chữ số
-co theo khung; padding dọc nhường chỗ cho CTA khi hàng thấp. Dev dùng `PanelHeight`
-để đặt UI game sát panel; kích thước chi tiết và kiểm capture nằm trong
-[tools/native-layout/README.md](https://github.com/riseongamestudio/Ads/blob/6218b5a719053249f038dfeabb49d2eaeee2db63/tools/native-layout/README.md).
+Dev checks the compact row to leave a gap between the content area and the control/mark group on each side. When there is no control, or the control is next to a mark, the two marks are centered vertically in the row. With a safe height of 32 dp/pt, the control is below the mark; Below this threshold, the control is either to the right of Ad or to the left of AdChoices. Dev checks marks, glyph controls and numbers according to frame; Vertical padding gives way to CTAs when rows are low. Dev uses `PanelHeight` to place the game UI close to the panel; Detailed dimensions and capture checks are in [tools/native-layout/README.md ](https://github.com/riseongamestudio/Ads/blob/6218b5a719053249f038dfeabb49d2eaeee2db63/tools/native-layout/README.md) .
 
-Dev kiểm X/timer có cùng hình thức trên Android, iOS và Editor, đọc đúng số đếm
-ngay khi hiện và qua các lần xếp lại. Dev dùng nút pause/sound của SDK khi xem
-video thật; chạm video là click mở store/link của quảng cáo.
+Dev checks that X/timer has the same form on Android, iOS and Editor, reads the correct count immediately upon display and through reorders. Dev uses SDK's pause/sound button when watching real video; Touching the video means clicking to open the ad's store/link.
 
-Dev dùng preview để kiểm bố cục, theme, chữ dài, safe area và lớp canvas ở các cỡ
-Game view; creative và AdChoices là nội dung tổng hợp. Dev kiểm badge Ad vuông
-trong preview Native; icon app trên pill bo 6 pt với target iOS và tròn với target
-khác, spinner dùng màu chữ theme. Dev kiểm creative thực tế trên máy.
+Developers use preview to check layout, theme, text length, safe area and canvas layer at Game view sizes; creative and AdChoices are synthetic content. Dev checks square Ad badge in Native preview; The app icon on the pill is 6 pt for iOS targets and round for other targets, the spinner uses theme font color. Dev checks actual creative on the device.
 
-## Build và khởi tạo
+## Build and initialize
 
-Dev phát quảng cáo thật chọn Android hoặc iOS. Dev build desktop hoặc WebGL vẫn
-giữ package, không cần cấu hình ID mobile; pack ghi một lỗi khi khởi tạo trước
-scene đầu tiên và không tạo native client. Các lần gọi API sau không lặp lỗi nền
-tảng, readiness giữ false và lệnh hiện overlay trả sự kiện lỗi không hỗ trợ.
-Android dùng **Standard** trong Assets > Google Mobile Ads > Settings; Next-Gen
-thiếu class native-ad classic nên bị chặn. Khi cài adapter AdMob, trang Ads hiển
-thị lỗi này ở đầu trang với nút **Use Standard**. Preview vẫn chạy trong Editor.
-Dev tạo ad sau `SubsystemRegistration` và sau khi Google Mobile Ads khởi tạo;
-thiếu bootstrap gây `InvalidOperationException` tại constructor.
+Dev plays real ads, choose Android or iOS. Dev build desktop or WebGL still retains the package, no need to configure mobile ID; pack logs an error when initializing before the first scene and does not create a native client. Subsequent API calls do not return platform errors, readiness remains false and the overlay command returns unsupported error events. Android uses **Standard** in Assets > Google Mobile Ads > Settings; Next-Gen lacks the native-ad classic class so it is blocked. When installing the AdMob adapter, the Ads page shows this error at the top of the page with the **Use Standard** button. Preview still runs in Editor. Dev creates ad after `SubsystemRegistration` and after Google Mobile Ads initializes; Missing bootstrap causes `InvalidOperationException` in constructor.
 
-## Hướng dẫn nhanh
+## Quick start
 
-### Tạo placement
+### Create placements
 
-Mỗi placement toàn màn hình hay nửa màn hình là một instance sống trọn đời
-app, tạo một lần lúc khởi động, sau khi Google Mobile Ads đã khởi tạo:
+Each full-screen or half-screen placement is an instance that lives for the entire life of the app, created once at startup, after Google Mobile Ads has been initialized:
 
 ```csharp
 using RiseOn.Ads.AdMob.Native;
 
 var interstitial = new FullScreenAd(new FullScreenAd.Settings {
     AdUnitId = "ca-app-pub-xxxxxxxx/yyyyyyyy",
-    Format   = "interstitial",                 // tên placement, đi kèm mọi OnAdPaid
+    Format   = "interstitial",                 // placement name, included with every OnAdPaid
     Close    = new CloseSettings { Cooldown = 3 },
 });
 interstitial.OnAdPaid   += info => LogRevenue(info.Format, info.Value, info.Currency);
 interstitial.OnAdHidden += OnInterstitialClosed;
-interstitial.Load();      // gọi một lần; pack tự nạp tiếp
+interstitial.Load();      // call once; pack refills automatically
 
-// khi cần hiện
+// when needed
 if (interstitial.IsReady()) interstitial.Show();
 ```
 
-- Kết quả hiển thị về qua `OnAdDisplayed`, `OnAdDisplayFailed`, `OnAdHidden`.
-- `OnAdLoadFailed` với `AdError.PoolStalled` (-3): 5 ad liên tiếp của unit không vừa
-  chỗ nào đang xin ad, nên pack ngừng nạp unit đó. Log lỗi ghi các cỡ đã thử. Nới ô
-  hay panel cho đủ chỗ; unit gửi video mà chỗ hiện ad dưới 120dp thì đặt Media type
-  của ad unit là Image trên AdMob. Pack nạp lại khi có chỗ xin ad ở một cỡ chưa thử.
-- Màu không đặt được: nền, chữ và nút theo theme sáng tối của máy; thẻ app open
-  thì game tối đi phía sau. Ô hình chữ nhật và panel nửa màn hình cũng
-  mang màu mặt của theme.
-- Placement nào hiện ad thứ hai ngay khi ad đầu đóng thì đặt `CacheSize = 2`.
-- `CloseSettings` quyết nút đóng: thời gian chờ (`Cooldown`), cạnh đặt nút
-  (`CloseSide`), vị trí đồng hồ (`TimerSide`), bấm đóng có mở quảng cáo không
-  (`RedirectOnClose`); đổi sau được bằng `SetClose`.
-- `Layout` chọn cách xếp; bỏ trống là
-  `Interstitial`. Đặt lúc tạo, không đổi sau.
+- Results are displayed via `OnAdDisplayed` , `OnAdDisplayFailed` , `OnAdHidden` .
+-  `OnAdLoadFailed` with `AdError.PoolStalled` (-3): 5 consecutive ads of a unit that does not fit anywhere that is asking for an ad, so the pack stops loading that unit. The error log records the sizes tried. Loosen the box or panel to make enough room; If the unit sends a video where the ad display is under 120dp, set the Media type of the ad unit to Image on AdMob. The pack is refilled when there is room, please ad in a size that has not been tried.
+- Colors cannot be set: background, text and buttons according to the light and dark theme of the device; If the app card is open, the game will be behind. Rectangular panels and half-screen panels also carry the theme's face color.
+- For any placement that shows the second ad as soon as the first ad closes, set `CacheSize = 2` .
+-  `CloseSettings` determines the close button: timeout ( `Cooldown` ), button placement edge ( `CloseSide` ), clock position ( `TimerSide` ), whether clicking close opens an ad ( `RedirectOnClose` ); Can be changed later with `SetClose` .
+-  `Layout` select arrangement; leave blank as `Interstitial` . Set at creation time, do not change later.
 
-  Cách xếp mỗi form và các trường hợp thiếu media ở
-  [Giao diện người chơi thấy](#giao-diện-người-chơi-thấy). Ad xoay theo game.
+  How to arrange each form and cases of missing media in [Player interface sees ](#the-interface-the-player-sees) . Ads rotate according to the game.
 
-### Nửa màn hình: chiều cao và trượt
+### Half screen: height and slide
 
 ```csharp
 var collapsible = new HalfScreenAd(new HalfScreenAd.Settings {
@@ -250,150 +172,85 @@ var collapsible = new HalfScreenAd(new HalfScreenAd.Settings {
     HeightRatio = .5f,
 });
 
-float height = collapsible.PanelHeight;   // có ngay, trước cả khi nạp ad
+float height = collapsible.PanelHeight;   // Available immediately, before loading ads
 collapsible.Show(slideIn: true, slideOutOnClose: true);
-collapsible.Hide(slideOut: true);         // ẩn bằng code
+collapsible.Hide(slideOut: true);         // hidden by code
 ```
 
-- Dev dùng `PanelHeight` để đặt nội dung khít sau panel, theo **đơn vị của nền tảng**:
-  pixel trên Android, point trên iOS, pixel `Screen` trong Editor. Lấy đúng số này:
-  chiều cao không phụ thuộc creative. Khi đối chiếu theo dp/pt, dev dùng
-  `min(screenHeight, max(requestedSafeHeight + bottomInset, 15 + bottomInset, 32))`,
-  với `requestedSafeHeight = normalizedRatio * screenHeight` và `bottomInset`
-  là safe inset đáy. Dev chuẩn hóa `HeightRatio` trước phép nhân: giá trị hữu hạn
-  được clamp vào `[0,1]`, còn `NaN` hoặc vô cực dùng `0.5` làm `normalizedRatio`.
-  Phân biệt sàn safe height 15 dp/pt (`NativeLayout.PanelFloor`)
-  và sàn toàn view 32 dp/pt (`NativeLayout.AdMin`). Khi đối chiếu pixel, tính cả việc
-  Android làm tròn chiều cao yêu cầu tới pixel gần nhất và Android/Editor làm tròn
-  mỗi mức sàn lên pixel.
-- Dev kiểm tra panel ở chiều cao đã resolve khi creative render được. Nếu sàn nâng
-  chiều cao toàn view yêu cầu trước bước giới hạn theo màn hình, đọc cảnh báo qua
-  `Log.w` trên Android, `NSLog` trên iOS hoặc `Debug.LogWarning` trong Editor.
-  Ví dụ với chiều cao safe yêu cầu 20 pt và inset đáy 20 pt, dev nhận `PanelHeight`
-  40 pt khi màn hình đủ cao và không có cảnh báo sàn. Các lần tính với ratio đã
-  chuẩn hóa trùng ratio cảnh báo gần nhất không lặp cảnh báo; ratio đã chuẩn hóa
-  khác phát cảnh báo sẽ cho phép ratio đầu cảnh báo lại. Dev kiểm log với màn hình
-  cao 800 dp/pt, inset đáy 0, density/scale 1 và chưa có ratio cảnh báo: chuỗi
-  `0 -> 0.01 -> 0` cho `PanelHeight` 32 ở cả ba lần và phát ba cảnh báo.
-  Dev dùng quy tắc ratio cảnh báo gần nhất khi đếm log; host không lưu tập hợp
-  mọi ratio đã cảnh báo trong phiên. Video không vừa các chiều cao
-  tối thiểu này nên panel không hiển thị; dev tăng `HeightRatio` để đủ chỗ cho media
-  tối thiểu 120 dp/pt và phần nội dung, hoặc đặt Media type của ad unit là Image
-  trên AdMob.
-- `slideIn`: panel trượt lên từ mép dưới. `OnAdDisplayed` bắn khi trượt xong,
-  đồng hồ của nút đóng bắt đầu đếm từ lúc đó; trong lúc trượt mọi chạm lên panel
-  bị nuốt.
-- `slideOutOnClose`: người chơi bấm đóng thì panel trượt xuống, trượt xong mới
-  bắn `OnAdHidden`. Đóng kiểu `RedirectOnClose` luôn ẩn ngay, không trượt.
-- Panel không đổi kích thước khi trượt, chỉ dịch nội dung; mép màn hình cắt phần
-  đã ra ngoài.
+- Dev uses `PanelHeight` to place content tightly behind the panel, according to **platform units**: pixels on Android, points on iOS, pixels `Screen` in Editor. Get this number right: height does not depend on creativity. When comparing by dp/pt, the dev uses `min(screenHeight, max(requestedSafeHeight + bottomInset, 15 + bottomInset, 32))` , with `requestedSafeHeight = normalizedRatio * screenHeight` and `bottomInset` as the bottom safe inset. Dev normalizes `HeightRatio` before multiplication: finite values ​​are clamped to `[0,1]` , while `NaN` or infinity uses `0.5` as `normalizedRatio` . Distinguish between safe height floor 15 dp/pt ( `NativeLayout.PanelFloor` ) and full view floor 32 dp/pt ( `NativeLayout.AdMin` ). When reconciling pixels, take into account that Android rounds the requested height to the nearest pixel and that Android/Editor rounds each floor level to the pixel.
+- Dev checks the panel at the resolved height when the creative is rendered. If the full view height lift platform requires a pre-limited step according to the screen, read the warning via `Log.w` on Android, `NSLog` on iOS or `Debug.LogWarning` in Editor. For example, with a safe height request of 20 pt and bottom inset of 20 pt, the dev receives `PanelHeight` 40 pt when the screen is high enough and there is no floor warning. Calculations with a normalized ratio that matches the most recent alarm ratio do not repeat the alarm; Another normalized ratio that generates warnings will allow the first ratio to warn again. Dev checks log with screen height 800 dp/pt, bottom inset 0, density/scale 1 and no warning ratio: string `0 -> 0.01 -> 0` gives `PanelHeight` 32 all three times and raises three warnings. Dev uses the nearest warning ratio rule when counting logs; The host does not save the set of all ratios reported during the session. The video does not fit these minimum heights so the panel is not displayed; dev increase `HeightRatio` to have enough room for at least 120 dp/pt media and content, or set the ad unit's Media type to Image on AdMob.
+-  `slideIn` : panel slides up from the bottom edge. `OnAdDisplayed` fires when the slide is finished, the close button's timer starts counting from that moment; While sliding, every touch on the panel is swallowed.
+-  `slideOutOnClose` : When the player presses close, the panel slides down. After sliding, the player fires `OnAdHidden` . Close style `RedirectOnClose` always hides immediately, does not slide.
+- The panel does not change size when sliding, only the content is translated; The edge of the screen cuts off the exposed part.
 
 ### Pause
 
-Ad toàn màn hình cư xử như mọi SDK quảng cáo: trên Android nó là một Activity
-nên hệ thống tự pause Unity; trên iOS nó gọi `UnityPause(1)` khi hiện và
-`UnityPause(0)` khi đóng. `UnityPause` là cờ chứ không đếm, nên thứ khác muốn giữ
-game dừng xuyên qua ad thì phải tự giữ pause của mình và đặt lại sau khi ad đóng.
-Bản xem trước trong Editor **không** đổi `Time.timeScale`. Ad nửa màn hình và ô
-hình chữ nhật không pause gì.
+Full-screen ads behave like any advertising SDK: on Android it is an Activity so the system pauses itself in Unity; on iOS it calls `UnityPause(1)` when visible and `UnityPause(0)` when closed. `UnityPause` is a flag, not a count, so if anything else wants to keep the game paused through the ad, it must hold its own pause and reset it after the ad closes. Editor preview **doesn't change `Time.timeScale` . The ad has half the screen and the rectangular box doesn't pause at all.
 
-### Callback đến trên thread native
+### The callback arrives on the native thread
 
-Event trên máy giữ nguyên thread callback native và **không được tự chuyển** sang
-thread Unity; preview gọi trực tiếp trên thread Editor. Việc gì
-đụng tới Unity trong handler phải tự đưa về main thread (`UniTask.Post`,
-`SynchronizationContext`...). Giá trị cần đọc trong callback thì tính sẵn từ
-trước, đừng để nó được ghi qua một lệnh post sang main thread.
+Events on the machine retain the native callback thread and are **not transferred** to the Unity thread; preview called directly on the Editor thread. Anything that touches Unity in the handler must be sent to the main thread ( `UniTask.Post` , `SynchronizationContext` ...). The value to be read in the callback is pre-calculated, do not let it be written through a post command to the main thread.
 
-### Ô hình chữ nhật
+### Rectangular box
 
 ```csharp
 var cell = new RectAd(new RectAd.Settings {
     AdUnitId  = "ca-app-pub-xxxxxxxx/zzzzzzzz",
-    Format    = "in_feed",                                         // tên placement, đi kèm mọi OnAdPaid
-    CacheSize = 2,                                                  // ad nhờ kho giữ sẵn
+    Format    = "in_feed",                                         // placement name, included with every OnAdPaid
+    CacheSize = 2,                                                  // Admin asked the warehouse to keep it available
 });
 
-cell.SetSize(new Vector2Int(widthPx, heightPx));                    // dev gọi khi đo được ô và khi ô đổi cỡ
-cell.SetPosition(new Vector2Int(xPx, yPxFromTop));                   // tọa độ pixel, gốc trên-trái
+cell.SetSize(new Vector2Int(widthPx, heightPx));                    // dev calls when the cell is measured and when the cell is resized
+cell.SetPosition(new Vector2Int(xPx, yPxFromTop));                   // pixel coordinates, top-left origin
 cell.Show();
-cell.Hide();                                                          // khi ô rời màn hình
-cell.Dispose();                                                       // khi bỏ ô khỏi giao diện
+cell.Hide();                                                          // when the cell leaves the screen
+cell.Dispose();                                                       // when removing cells from the interface
 ```
 
-- Ô tự nạp từ lúc tạo, kể cả khi chưa đặt cỡ; tạo sớm để ad kịp sẵn trước khi ô
-  hiện. Các ô cùng ad unit dùng chung một kho, giữ số lớn nhất trong các
-  `CacheSize` của chúng: màn hiện ba ô cùng lúc thì đặt `CacheSize = 3`.
-- Ô ẩn không giữ ad chưa hiện: `Hide` trả ad đó về kho cho ô khác; ad vừa hiện
-  chưa đủ 4s thì ở lại cho lần hiện sau của chính ô đó.
-- Phải `SetSize` trước `SetPosition` và `Show`; `SetSize` lần nữa thì ô ẩn đi, gọi
-  `Show` lại để hiện theo cỡ mới. `Hide`, `SetSize` và `Dispose` hủy callback
-  `onDisplayed` đang chờ; callback của lần show cũ không hoàn tất lần show mới.
-- Chỉ show khi ô nằm trọn trong khung nhìn. Pack không vẽ gì khi chưa có ad, nên
-  giữ một placeholder của game bên dưới ô.
-- Dev đo ô từ uGUI và đổi kích thước, tọa độ sang pixel theo
-  [contract tích hợp, mục A11](Runtime/README.md#a11-tích-hợp).
-  Dev dùng bán kính do recipe InFeed quyết định ở 12 dp/pt; tham số
-  `roundCornerPx` không thay đổi bán kính.
+- Cells load automatically from the moment of creation, even if the size is not set; Create early so ads can be ready before the box appears. Cells with the same ad unit share the same inventory, keeping the largest number in their `CacheSize` : if three cells are displayed at the same time, set `CacheSize = 3` .
+- Hidden cells do not keep undisplayed ads: `Hide` returns that ad to the inventory for another cell; If the ad has not appeared for 4 seconds, it will stay until the next time the same cell appears.
+- Must be `SetSize` before `SetPosition` and `Show` ; `SetSize` again, the box is hidden, call `Show` again to display it at the new size. `Hide` , `SetSize` and `Dispose` cancel the pending callback `onDisplayed` ; The callback of the old show did not complete the new show.
+- Only show when the cell is completely in the viewport. Packs do not draw anything without an ad, so keep a placeholder of the game below the box.
+- Dev measures the cell from uGUI and converts the size and coordinates to pixels according to [integrated contract, section A11 ](Runtime/README.md#a11-integration) . Dev uses the radius determined by the InFeed recipe at 12 dp/pt; parameter `roundCornerPx` does not change the radius.
 
-### Trong Editor
+### In the Editor
 
-Dev dùng bản xem trước có UIDocument/UI Toolkit nhận click, không cần EventSystem
-của game. Phần vẽ dùng canvas uGUI Screen Space Overlay; sorting order lấy từ
-`NativeAdEditorLayers` (xem [thứ tự lớp](#thứ-tự-lớp)), panel nhận input đứng ngay trên
-canvas tương ứng (+0.5). Canvas của game phải nằm dưới số nhỏ nhất trong đó.
-Dev bấm CTA để mở AdMob, bấm AdChoices để mở trang giải thích. Dev kiểm click
-video mở store/link trên thiết bị riêng: chạm creative/icon trong preview không
-mở URL; nền và khoảng trống không nhận click. Chi tiết:
-[Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md).
+Dev uses preview version with UIDocument/UI Toolkit to receive clicks, no need for game EventSystem. Drawing part uses canvas uGUI Screen Space Overlay; sorting order taken from `NativeAdEditorLayers` (see [class order ](#class-order) ), the panel receiving input stands right on the corresponding canvas (+0.5). The game's canvas must be below the smallest number in it. Dev clicks CTA to open AdMob, clicks AdChoices to open explanation page. Dev checks clicking video to open store/link on own device: touching creative/icon in preview does not open URL; Background and empty space do not receive clicks. Details: [Runtime/Platforms/Editor/README.md ](Runtime/Platforms/Editor/README.md) .
 
-## Thứ tự lớp
+## Class order
 
-Nhiều package cùng vẽ lên Unity (pack này, màn che của một package khác, banner
-của SDK khác...). Không package nào gọi package nào; thứ tự giữ bằng một bảng
-chung, mỗi package tự đặt lớp của mình theo bảng:
+Many packages draw on Unity (this package, another package's screen, another SDK's banner...). No package calls any other package; The order is kept by a common table, each package places its own class according to the table:
 
-| Lớp | iOS: bậc trong `layer.name` | Editor: `NativeAdEditorLayers` | Android |
+| Class | iOS: rank in `layer.name`  | Editor: `NativeAdEditorLayers` | Android |
 |---|---|---|---|
-| Ad toàn màn hình (pack này) | không có bậc: controller được present luôn trên mọi subview | `FullScreen` | Activity |
-| Màn che toàn màn hình | `3000` | bên hiện ad đặt cùng giá trị stub full-screen | Activity |
-| Ad nửa màn hình (pack này) | `2000` | `HalfScreen` | window `TYPE_APPLICATION_SUB_PANEL` |
-| Màn che nửa màn hình | `1000` | bên hiện ad đặt cùng giá trị stub half-screen | window `TYPE_APPLICATION_SUB_PANEL` |
-| View không đánh dấu (vd. banner của SDK khác) | `0` | bên hiện ad đặt theo canvas stub | |
-| Ô hình chữ nhật (pack này) | `-1000` | `RectAd` | window `TYPE_APPLICATION_PANEL` |
+| Full-screen ad (this pack) | no hierarchy: controller is presented on all subviews | `FullScreen` | Activity |
+| Full-screen cover | `3000` | The ad side now sets the same full-screen stub value | Activity |
+| Half screen ads (this pack) | `2000` | `HalfScreen` | window `TYPE_APPLICATION_SUB_PANEL` |
+| The screen covers half the screen | `1000` | The ad side now sets the same half-screen stub value | window `TYPE_APPLICATION_SUB_PANEL` |
+| View without markup (e.g. banner of another SDK) | `0` | The ad side is placed according to the canvas stub | |
+| Rectangular box (this pack) | `-1000` | `RectAd` | window `TYPE_APPLICATION_PANEL` |
 
-- **iOS**: mọi lớp là subview trực tiếp của view Unity. View đặt
-  `layer.name = @"riseon.layer.<bậc>"` rồi chèn ngay dưới subview đầu tiên (đếm
-  từ dưới lên) có bậc **cao hơn**; không có thì `addSubview`. View không đánh
-  dấu tính là bậc `0`. Cùng bậc thì cái đến sau nằm trên. Mỗi package tự viết
-  hàm chèn của mình (ở đây là `RANLayerOrder.h`).
-- **Android**: window xếp theo type rồi theo thứ tự add, không có API chèn. Hai
-  lớp nửa màn hình cùng type, nên window nào muốn nằm dưới ad nửa màn hình phải
-  được **add trước** khi ad `Show`, và từ đó tới khi gỡ chỉ được ẩn/hiện, không
-  được add lại. Hợp đồng này do bên điều phối giữ.
-- **Editor**: dev đặt canvas game dưới các field `NativeAdEditorLayers`.
-  Cả `FullScreen`, `HalfScreen` và `RectAd` mặc định **30000** trong dải OS.
-  Adapter AdMob gán số của stub tương ứng từ Ads Core; dev dùng Native riêng có
-  thể đặt ba field trước khi tạo preview, trong giới hạn sorting order signed 16-bit.
-  Preview mặc định nằm dưới hộp Consent **31000** và fake store IAP **32000**.
+- **iOS**: every layer is a direct subview of the Unity view. View set `layer.name = @"riseon.layer.<rank>"` and insert it right below the first subview (counting from bottom to top) with a **higher** rank; If not, then `addSubview` . View not marked as level `0` . On the same level, the one that comes later is on top. Each package writes its own insert function (here it is `RANLayerOrder.h` ).
+- **Android**: windows are sorted by type then by add order, no insert API. The two half-screen layers are of the same type, so any window that wants to be under the half-screen ad must be **added before** advertising `Show` , and from then on until removed, it can only be hidden/shown, not added again. This contract is kept by the coordinator.
+- **Editor**: dev places game canvas under fields `NativeAdEditorLayers` . Both `FullScreen` , `HalfScreen` and `RectAd` default to **30000** in the OS range. The AdMob adapter assigns the corresponding stub number from Ads Core; Developers using Native only can set three fields before creating a preview, within the 16-bit signed sorting order limit. The default preview is under the Consent box **31000** and fake store IAP **32000**.
 
-## Thành phần
+## Components
 
-| Tài liệu | Nội dung |
+| Document | Content |
 |---|---|
-| [Runtime/README.md](Runtime/README.md) | Contract tích hợp: thread, callback, cache, lỗi, build, xếp lớp và tọa độ |
-| [Runtime/Platforms/Android/README.md](Runtime/Platforms/Android/README.md) | Riêng Android: Activity, window type, luồng giao sự kiện, cổng javac, adb |
-| [Runtime/Platforms/iOS/README.md](Runtime/Platforms/iOS/README.md) | Riêng iOS: ABI, pt/px, UIKit, doanh thu, subview và UnityPause |
-| [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md) | Preview Editor: tương tác UI Toolkit, phần vẽ uGUI, theme, control và sorting order |
+| [Runtime/README.md](Runtime/README.md) | Contract integration: thread, callback, cache, error, build, layering and coordinates |
+| [Runtime/Platforms/Android/README.md](Runtime/Platforms/Android/README.md) | Android only: Activity, window type, event flow, javac port, adb |
+| [Runtime/Platforms/iOS/README.md](Runtime/Platforms/iOS/README.md) | iOS: ABI, pt/px, UIKit, revenue, subviews, and UnityPause |
+| [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md) | Preview Editor: UI Toolkit interaction, uGUI drawing, theme, control and sorting order |
 
-## Lịch sử thay đổi
+## Change log
 
-Xem [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md).
 
-## Profile khởi động
+## Startup profile
 
-Dev cấu hình lịch khởi tạo Ads trong profile Bootstrapper 4.0.0. Adapter này giữ cấu hình mediation và SDK riêng; bước Ads của Core khởi tạo các mediation được chọn. Dev chờ `AdsSdk.Boot.WhenReady()` sau kích hoạt boot để đọc kết quả chung.
+Dev configures Ads initialization schedule in Bootstrapper 4.0.0 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
-## Giấy phép
+## License
 
-MIT, xem [LICENSE.md](LICENSE.md).
+MIT; see [LICENSE.md](LICENSE.md).

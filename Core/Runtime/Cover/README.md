@@ -1,166 +1,95 @@
-# Màn che
+# Covers
 
-Dev tích hợp xem [RiseOn Ads](../../README.md) để cài đặt và cấu hình chung.
+Integration Dev see [RiseOn Ads ](../../README.md) for general installation and configuration.
 
-Hai lớp màu trơn do nền tảng vẽ, nằm trên mọi thứ Unity vẽ: `FullScreenCover`
-màu đen, như nền sau ad full-screen của các mạng, che cả màn và **dừng game**;
-`HalfScreenCover` làm nền dưới một ad nửa màn hình trong lúc chuỗi ad đổi ad, màu
-mặt theo theme sáng hay tối của máy (`#FFFFFF` / `#29292B`, đúng màu panel của
-collapsible), **không** dừng gì. Màu do nền tảng chọn, không có tham số hay thiết
-lập. Cả hai `internal`, chỉ bộ điều phối quảng cáo dùng. Mọi hàm gọi được từ thread bất kỳ.
+Two plain color layers drawn by the platform, over everything Unity draws: black `FullScreenCover` , like the full-screen ad background of networks, covers the screen and **stops the game**; `HalfScreenCover` works as a background under a half-screen ad while the ad chain changes ads, face color according to the device's light or dark theme ( `#FFFFFF` / `#29292B` , correct collapsible panel color), **doesn't** stop anything. Colors are chosen by the platform, with no parameters or settings. Both `internal` , used only by the advertising dispatcher. Any function can be called from any thread.
 
-## Mục lục
+## Contents
 
 - [API](#api)
-- [Luật phải trả cho cái pause](#luật-phải-trả-cho-cái-pause)
-- [Thứ tự lớp](#thứ-tự-lớp)
+- [Pause and terminal callbacks](#pause-and-terminal-callbacks)
+- [Class order](#class-order)
 - [Android](#android)
 - [iOS](#ios)
 - [Editor](#editor)
-- [Chưa kiểm trên máy](#chưa-kiểm-trên-máy)
+- [Haven't checked on the device yet](#havent-checked-on-the-device-yet)
 
 ## API
 
-| Hàm | Làm gì |
+| Method | Behavior |
 |---|---|
-| `FullScreenCover.Show()` | Che cả màn, dừng game. Gọi lại khi đang che thì giữ lại pause, không thêm lớp thứ hai |
-| `FullScreenCover.Hide()` | Gỡ, game chạy lại |
-| `HalfScreenCover.Prepare(panelHeight)` | Thêm vào **ẩn**, đúng chỗ của nó trong thang lớp, màu theo theme lúc gọi. Đã có thì sơn lại theo theme và đổi cao tại chỗ |
-| `HalfScreenCover.Reveal()` / `Conceal()` | Chỉ hiện/ẩn, không bao giờ thêm lại |
-| `HalfScreenCover.Remove()` | Gỡ hẳn |
+| `FullScreenCover.Show()` | Cover the whole screen, stop the game. When calling back while covering, keep pause, do not add a second layer |
+| `FullScreenCover.Hide()` | Remove the cover and let the game resume |
+| `HalfScreenCover.Prepare(panelHeight)` | Add **hidden**, its right place in the class scale, color according to the theme when called. If it already exists, repaint it according to the theme and change the height on the spot |
+| `HalfScreenCover.Reveal()` / `Conceal()` | Only show/hide, never add again |
+| `HalfScreenCover.Remove()` | Remove completely |
 
-- `panelHeight` là `PanelHeight` của chính ad nửa màn hình, truyền nguyên: pixel
-  trên Android, point trên iOS, pixel `Screen` trong Editor. `≤ 0` là cả màn.
-  Dev phải truyền `PanelHeight` của ad; đo lại từ decor view có thể lệch với display metrics khi máy có cutout hoặc gesture bar.
-- Màn che half chỉ nuốt chạm trên vùng panel; dải phía trên thuộc về game.
-- Ad toàn màn hình (của SDK nào cũng vậy) luôn mở **trên** màn che full.
+-  `panelHeight` is `PanelHeight` of the half-screen ad itself, transmitting raw: pixels on Android, points on iOS, pixels `Screen` in Editor. `≤ 0` is the whole screen. Dev must transmit ad's `PanelHeight` ; Measuring from decor view may deviate from display metrics when the device has a cutout or gesture bar.
+- The half curtain only covers the panel area; The strip above belongs to the game.
+- Full screen ads (for any SDK) always open **on** full screen.
 
-## Luật phải trả cho cái pause
+## Pause and terminal callbacks
 
-Game dừng thì **C# không chạy trên player loop**, mà `Hide()` là một lời gọi C#:
+The game stops when **C# does not run on the player loop**, but `Hide()` is a C# call:
 
-> Thứ gỡ màn che full **không được** xếp lịch qua player loop của Unity.
+> Full veil removal is **not** scheduled through Unity's player loop.
 
-Lời gọi thì thread nào cũng được (JNI/DllImport post sang main native, còn sống
-khi Unity dừng). Cái chết là **chỗ xếp lịch**: `Update`, coroutine,
-`UniTask.Post`, callback của SDK đã marshal về main thread Unity. Đường sống là
-callback bắn trên thread của chính SDK quảng cáo (vd. AppLovin MAX với
-`InvokeEventsOnUnityMainThread = false`; trên iOS đó là một `NSOperationQueue`
-nền — iOS không được miễn).
+The call can be made on any thread (JNI/DllImport post to main native, alive when Unity stops). The risk is **scheduling through the player loop**: `Update` , coroutine, `UniTask.Post` , SDK callback marshaled to the main Unity thread. The lifeline is the callback fired on the thread of the ad SDK itself (e.g. AppLovin MAX with `InvokeEventsOnUnityMainThread = false` ; on iOS it's a background `NSOperationQueue` — iOS is not exempt).
 
-- **Mọi** đường kết thúc một lượt show phải gỡ, kể cả hiển thị thất bại.
-- Mọi thứ đứng trước `Hide` trong callback đó phải không ném và không đụng API
-  Unity (`PlayerPrefs`, `FindAnyObjectByType`, GameObject…). Điều kiện cần tra
-  thì dev tính trước trên thread Unity rồi truyền vào dạng bool; exception trước `Hide` giữ màn che và pause.
-- Giữ màn che full tới khi ad phía sau **đi hẳn**: gỡ là game chạy lại.
+- **Every terminal show callback must call `Hide()`, including display failures.**
+- Everything preceding `Hide` in that callback must not be thrown and must not touch the Unity API ( `PlayerPrefs` , `FindAnyObjectByType` , GameObject…). The condition to be checked must be calculated by the developer first on the Unity thread and then passed into bool form; previous exception `Hide` hold the curtain and pause.
+- Keep the screen full until the ad behind **goes completely**: remove it and the game will run again.
 
-## Thứ tự lớp
+## Class order
 
-Dev tích hợp trên Android/iOS dùng thứ tự lớp native trong bảng dưới. Dev kiểm
-trong Editor dùng cột `AdsEditorLayers` để xác định canvas; các canvas dùng chung
-**Editor Sorting Order**, nên thứ tự các hàng không biểu thị sorting order khác nhau:
+Dev integration on Android/iOS uses the native class order in the table below. The developer checks in the Editor using the column `AdsEditorLayers` to determine the canvas; The canvases share the same **Editor Sorting Order**, so the row order does not represent a different sorting order:
 
-| Lớp | iOS: bậc trong `layer.name` | Editor: `AdsEditorLayers` | Android |
+| Class | iOS: rank in `layer.name`  | Editor: `AdsEditorLayers` | Android |
 |---|---|---|---|
-| Ad toàn màn hình | không có bậc: controller được present | `FullScreenAd` | Activity |
-| Màn che toàn màn hình | `3000` | `FullScreenCover` | Activity |
-| Ad nửa màn hình | `2000` | `HalfScreenAd` | window `TYPE_APPLICATION_SUB_PANEL` |
-| Màn che nửa màn hình | `1000` | `HalfScreenCover` | window `TYPE_APPLICATION_SUB_PANEL`, **add trước** ad |
-| View không đánh dấu (vd. banner của SDK khác) | `0` | `OverGame` | |
-| Ô in-feed, native MRec | `-1000` | `NativeRect` | window `TYPE_APPLICATION_PANEL` |
+| Full-screen ad | no step: controller is presented | `FullScreenAd` | Activity |
+| Full-screen cover | `3000` | `FullScreenCover` | Activity |
+| Ad half screen | `2000` | `HalfScreenAd` | window `TYPE_APPLICATION_SUB_PANEL` |
+| The screen covers half the screen | `1000` | `HalfScreenCover` | window `TYPE_APPLICATION_SUB_PANEL` , **added first** ad |
+| View without markup (e.g. banner of another SDK) | `0` | `OverGame` | |
+| In-feed slot, native MRec | `-1000` | `NativeRect` | window `TYPE_APPLICATION_PANEL` |
 
-Dev kiểm trong Editor đặt **Editor Sorting Order** trên trang Ads trong dải
-**30000–32767**, mặc định **30000**. Mọi canvas Screen Space Overlay trong bảng,
-gồm banner, native MRec, ad và màn che, dùng trực tiếp cùng số này. Dev đặt canvas
-game dưới số đã chọn; `AdsEditorLayers.Step` bằng **0**, nên không có khoảng sorting
-order để xen UI game giữa các lớp ad. Dev kiểm màn che half-screen theo skin của
-Editor (Light hay Dark).
+Dev checks in Editor and sets **Editor Sorting Order** on the Ads page in the range **30000–32767**, default **30000**. All Screen Space Overlay canvases in the table, including banner, native MRec, ad, and screen, use this same number directly. Dev places the game canvas under the selected number; `AdsEditorLayers.Step` is equal to **0**, so there is no sorting order space to intersperse game UI between ad classes. Dev checks the half-screen cover according to the Editor's skin (Light or Dark).
 
 ## Android
 
-`RiseOnAds.androidlib`, package Java `com.riseon.ads`: `FullScreenCover`,
-`FullScreenCoverActivity`, `HalfScreenCover`, `BaseCover`. C# gọi qua
-`CoverPlatformAndroid` (`AndroidJavaClass.CallStatic`).
+ `RiseOnAds.androidlib` , Java package `com.riseon.ads` : `FullScreenCover` , `FullScreenCoverActivity` , `HalfScreenCover` , `BaseCover` . C# calls via `CoverPlatformAndroid` ( `AndroidJavaClass.CallStatic` ).
 
-- **Màn che full là Activity**: chỉ Activity trên cùng mới làm hệ thống pause
-  Unity bên dưới, đúng như ad Activity. Không dòng nào gọi `UnityPlayer.pause()`.
-  - Theme `RiseOnFullScreenCoverTheme` **đục**: `Theme.Translucent` bảo
-    WindowManager rằng window có thể không phủ hết, nên Activity dưới được giữ
-    VISIBLE và mọi khoảnh khắc window chưa vẽ xong, compositor lấp bằng frame
-    cuối của Unity — game lộ qua màn che. `windowBackground` đen,
-    `windowAnimationStyle @null`.
-  - **Không `android:noHistory`**: cờ đó finish Activity ngay khi nó stop, mà
-    ad Activity mở lên trên làm nó stop — màn che chết đúng lúc đang che vết nối.
-  - Màn che đang lên thì `Start` bỏ qua, không mở cái thứ hai (`singleTop` chặn
-    thêm một lớp nữa). Back bị nuốt có
-    chủ ý (`onBackPressed` + callback predictive back).
-- **Màn che half là window** (Dialog) `TYPE_APPLICATION_SUB_PANEL`,
-  `Gravity.BOTTOM`, `FLAG_NOT_FOCUSABLE`, cao đúng `panelHeight` — **short
-  window**, dải trên không nằm trong input region.
-  - Android xếp window theo type rồi theo **thứ tự add**; không có API chèn.
-    Ad half cũng là `SUB_PANEL`, nên màn che nằm dưới ad **chỉ vì được add
-    trước**. `Prepare` add rồi ẩn ngay trong cùng một message (frame đầu vẽ
-    sau cả hai, không ai thấy); `Reveal`/`Conceal` đặt `VISIBLE`/`GONE` cho
-    decor view **trực tiếp** — không qua `Dialog.show()`, vì trên window chưa
-    add (vd. Activity đã chết) nó sẽ add lại, tức nhảy lên đỉnh. Đổi cao dùng
-    `Window.setLayout`, cập nhật tại chỗ.
-  - `Prepare` phải tới **trước** `Show` của ad, và **cùng một phía** UI
-    thread: hai lệnh đều post lên main looper thì giữ đúng thứ tự gọi; một
-    lệnh chạy ngay (gọi từ UI thread) còn lệnh kia post thì không.
-- Callback/C#: mọi lệnh hop main bằng `BaseCover.RunOnMainThread` (Handler main
-  looper, không phải `Activity.runOnUiThread` — cái đó không có gì để post khi
-  Activity null).
+- **Full cover is Activity**: only the top Activity will pause the Unity system below, just like ad Activity. No line calls `UnityPlayer.pause()` .
+  - Theme `RiseOnFullScreenCoverTheme` **opaque**: `Theme.Translucent` tells WindowManager that the window may not be completely covered, so the bottom Activity is kept VISIBLE and every time the window is not finished drawing, the compositor fills in with the last frame of Unity — the game is revealed through the curtain. `windowBackground` black, `windowAnimationStyle @null` .
+  - **No `android:noHistory` **: the flag finishes the Activity as soon as it stops, but the Activity ad opens to stop it - the screen dies just when it's covering the connection.
+  - While the curtain is rising, `Start` ignores it and does not open the second one ( `singleTop` blocks one more layer). Back was intentionally swallowed ( `onBackPressed` + callback predictive back).
+- **Half curtain is window** (Dialog) `TYPE_APPLICATION_SUB_PANEL` , `Gravity.BOTTOM` , `FLAG_NOT_FOCUSABLE` , correct height `panelHeight` — **short window**, upper band is not in input region.
+  - Android sorts windows by type and then by **add order**; there is no insert API. Ad half is also `SUB_PANEL` , so the shade is below the ad **only because it was added first**. `Prepare` added and then hidden in the same message (first frame drawn after both, no one sees); `Reveal` / `Conceal` set `VISIBLE` / `GONE` for decor view **directly** — not through `Dialog.show()` , because on a window that hasn't been added yet (eg Activity is dead), it will add it again, which means jumping to the top. Change high using `Window.setLayout` , updated on the spot.
+  -  `Prepare` must come **before** admin's `Show` , and **on the same side** UI thread: both commands are posted to the main looper, so the correct calling order is maintained; One command runs immediately (called from the UI thread) and the other post command does not.
+- Callback/C#: every main hop command equals `BaseCover.RunOnMainThread` (Handler main looper, not `Activity.runOnUiThread` — that has nothing to post when Activity is null).
 
 ## iOS
 
-`Native/ROAdsCover.mm`, C# gọi qua `CoverPlatformIOS` (`DllImport`). Mọi hàm C
-`dispatch_async` sang main queue.
+ `Native/ROAdsCover.mm` , C# calls through `CoverPlatformIOS` ( `DllImport` ). All C functions `dispatch_async` to main queue.
 
-- Cả hai màn che là **subview** của view Unity, chèn theo bậc
-  (`ROAdsInsertSubviewAtTier`: đặt `layer.name = "riseon.layer.<bậc>"`, chèn
-  ngay dưới subview đầu tiên từ dưới lên có bậc cao hơn, không có thì
-  `addSubview:`). Không dùng `zPosition`: UIKit hit-test theo thứ tự mảng
-  `subviews`. Thứ tự đến không quan trọng.
-  - Không phải `UIWindow`: `windowLevel` xếp tuyệt đối trên **mọi thứ**, kể cả
-    ad mà SDK mediation present.
-  - Không phải present: một VC chỉ present được một thứ; màn che chiếm slot
-    đúng lúc SDK cần nó để mở ad.
-- Màn che half là container phủ cả host, `hitTest:` trả "không phải tôi" ở mọi
-  chỗ ngoài panel; panel cao `panelHeight` (point, giữ phần lẻ — làm tròn lệch
-  tới ⅓pt trên màn 3x). `Prepare` thêm với `hidden = YES`.
-- **Pause**: màn che full gọi `UnityPause(1)` và **giữ** nó. `UnityPause` là cờ,
-  không đếm, và mọi ad toàn màn (SDK nào cũng vậy, kể cả native ad của RiseOn)
-  pause khi mở và **resume khi đóng** — cú resume rơi giữa lúc màn che còn
-  đứng. Không có sự kiện nào báo, nên `ROAdsPauseGuard` là một `CADisplayLink`
-  (common run-loop modes) chỉ sống khi màn che full đứng: mỗi frame đọc
-  `UnityIsPaused()`, thấy bị xóa thì đặt lại, log một lần mỗi lượt. Có thể lọt
-  **một frame** game chạy sau khi ad đóng, sau màn che đục. `Hide` khi không có
-  màn che thì không đụng cờ (tránh chạy lại game mà một ad đang giữ dừng).
+- Both covers are **subviews** of the Unity view, inserted in order ( `ROAdsInsertSubviewAtTier` : set `layer.name = "riseon.layer.<rank>"` , inserted right below the first subview from the bottom with a higher order, if not then `addSubview:` ). Do not use `zPosition` : UIKit hit-test in order of array `subviews` . The order of arrival does not matter.
+  - Not `UIWindow` : `windowLevel` ranks absolutely above **everything**, including ads that SDK present mediation.
+  - Not present: a VC can only present one thing; The curtain occupies the slot right when the SDK needs it to open the ad.
+- Half curtain is a container that covers the whole host, `hitTest:` returns "not me" everywhere outside the panel; high panel `panelHeight` (point, keep odd parts — round off to ⅓pt on 3x screen). `Prepare` added with `hidden = YES` .
+- **Pause**: full screen call `UnityPause(1)` and **hold** it. `UnityPause` is a flag, not a count, and all full-screen ads (all SDKs, including RiseOn's native ads) pause when opened and **resume when closed** — the resume falls while the screen is still standing. There are no reported events, so `ROAdsPauseGuard` is a `CADisplayLink` (common run-loop modes) that only lives when the curtain is full: each frame reads `UnityIsPaused()` , if it's cleared, reset it, logged once per turn. It is possible to leak **one frame** of the game running after the ad closes, behind a cloudy screen. `Hide` when there is no cover, do not touch the flag (avoid re-running the game where an ad is holding it).
 
 ## Editor
 
-`CoverPlatformEditor` + `EditorCover` (canvas Screen Space Overlay riêng,
-`DontDestroyOnLoad`).
+`CoverPlatformEditor` + `EditorCover` (a separate Screen Space Overlay canvas, `DontDestroyOnLoad`).
 
-- Dev kiểm ad full-screen giả qua `FullScreenAd` và màn che qua `FullScreenCover`;
-  cả hai dùng chung **Editor Sorting Order**. Dev không dùng sorting order để suy
-  ra thứ tự hiển thị giữa các canvas ad cùng số.
-- Ẩn = `Canvas.enabled = false` (giữ chỗ). Area là `Image` có `raycastTarget` kể cả
-  khi trong suốt, như window trên máy.
-- Màn che không dừng game. Pause trong Editor thuộc về lượt full-screen: chuỗi bắt
-  đầu hiện ad đầu thì pack gọi `IEditorPauseHandler.Pause()` của `com.riseon.utils`, ad cuối
-  đóng thì `IEditorPauseHandler.Resume()` (xem README của pack, mục "Lớp manager").
-- Lệnh từ thread khác được post về thread Unity qua `SynchronizationContext`
-  bắt ở `BeforeSceneLoad` (`EditorThread`).
-- **Không tái tạo hiểm họa của máy**: Editor ở time scale 0 vẫn chạy mọi
-  `Update`; một `Hide` không bao giờ tới trên máy vẫn tới ở đây.
-- asmdef `RiseOn.Ads.Platforms.Editor` là `defineConstraints: ["UNITY_EDITOR"]`
-  với `includePlatforms: []`, **không** `includePlatforms: ["Editor"]`: Unity
-  cấm `AddComponent` một MonoBehaviour của assembly editor-only.
+- Dev checks fake full-screen ad via `FullScreenAd` and hidden screen via `FullScreenCover` ; Both use the same **Editor Sorting Order**. Dev does not use sorting order to infer the display order between canvas ads of the same number.
+- Hidden = `Canvas.enabled = false` (placeholder). Area is `Image` with `raycastTarget` even when transparent, like a window on a computer.
+- The curtain doesn't stop the game. Pause in the Editor belongs to the full-screen turn: the string that starts displaying the first ad is the pack called `IEditorPauseHandler.Pause()` of `com.riseon.utils` , the last ad that closes is `IEditorPauseHandler.Resume()` (see README of the pack, section "Manager class").
+- Commands from other threads are posted to the Unity thread via `SynchronizationContext` captured at `BeforeSceneLoad` ( `EditorThread` ).
+- **Does not reproduce machine hazards**: Editor at time scale 0 still runs all `Update` ; a `Hide` that never arrived on the machine still arrived here.
+- asmdef `RiseOn.Ads.Platforms.Editor` is `defineConstraints: ["UNITY_EDITOR"]` with `includePlatforms: []` , **not** `includePlatforms: ["Editor"]` : Unity prohibits `AddComponent` from being an editor-only MonoBehaviour.
 
-## Chưa kiểm trên máy
+## Haven't checked on the device yet
 
-- Android: window `Prepare` rồi ẩn (decor `GONE`) có thật sự không nhận chạm,
-  và có giữ đúng chỗ dưới ad qua nhiều lượt `Reveal`/`Conceal` không — đọc bằng
-  `adb shell dumpsys window windows`.
-- iOS: chưa build (Windows không biên dịch được Obj-C++).
+- Android: window `Prepare` and then hidden (decor `GONE` ) does it really not accept touch, and does it keep the right place under the ad after many turns `Reveal` / `Conceal` — read with `adb shell dumpsys window windows` .
+- iOS: not yet built (Windows cannot compile Obj-C++).
