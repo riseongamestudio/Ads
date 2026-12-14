@@ -72,7 +72,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "8.0.2"
+    "com.riseon.ads": "8.0.3"
   }
 }
 ```

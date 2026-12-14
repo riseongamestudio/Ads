@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [8.0.3] - 2026-12-14
+
 ### Fixed
 
 - Cancel pending Android full-screen covers when an ad fails or closes before Activity creation. Late Activities and old destruction callbacks cannot retain or replace a newer cover owner.
