@@ -1,116 +1,104 @@
-# Lịch sử thay đổi
+# Change log
 
-Mọi thay đổi đáng kể của `com.riseon.ads.admob` được ghi ở đây. Định dạng theo
-[Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo
-[Semantic Versioning](https://semver.org/lang/vi/).
+Any significant changes to `com.riseon.ads.admob` are noted here. Formatted according to [Keep a Changelog ](https://keepachangelog.com/en/1.1.0/) , numbered according to [Semantic Versioning ](https://semver.org/) .
 
 ## [Unreleased]
-
 ## [1.2.8] - 2026-12-08
 
-### Sửa lỗi
+### Bug fix
 
-- Developer cài vào project sạch nhận Ads Core 8.0.1 với đủ Unity module; khai báo các phụ thuộc Runtime/Editor dùng trực tiếp.
+- Developer installs into a clean project and receives Ads Core 8.0.1 with full Unity module; Declare Runtime/Editor dependencies for direct use.
 
 
 ## [1.2.7] - 2026-12-08
 
 
-### Thay đổi
+### Change
 
-- Nâng dependency Ads Core lên 8.0.0 và các dependency RiseOn đúng version đã compile cùng; dev cấu hình lịch Ads ở profile Bootstrapper 4.0.0. Adapter không thêm BootStep hay đổi API công khai.
+- Upgrade Ads Core dependency to 8.0.0 and compile RiseOn dependencies to the correct version; dev configures Ads schedule in Bootstrapper 4.0.0 profile. The adapter does not add BootStep or change the public API.
 
 ## [1.2.6] - 2026-12-07
 
-### Thay đổi
+### Change
 
-- Developer cài Utils 5.1.3 theo bảng README; trang Ads của Project Settings rút nhãn dài bằng dấu ba chấm ở cửa sổ hẹp và giữ tên đầy đủ trong tooltip.
+- Developer installs Utils 5.1.3 according to README table; The Ads page of Project Settings removes the long ellipsis label from the narrow window and keeps the full name in the tooltip.
 
 ## [1.2.5] - 2026-12-06
 
-### Thay đổi
+### Change
 
-- Developer dùng adapter với Ads 7.0.0, AdMob.Native 5.1.1 và Utils 5.1.1; developer khởi tạo mediation qua AdsSdk.Boot, hủy attempt sẽ dừng waiter SDK.
+- Developer uses adapter with Ads 7.0.0, AdMob.Native 5.1.1 and Utils 5.1.1; Developer initiates mediation via AdsSdk.Boot, canceling the attempt will stop the waiter SDK.
 
 ## [1.2.4] - 2026-12-05
 
-### Thay đổi
+### Change
 
-- Dev dùng AdMob cài Ads Core từ 6.0.0, Native AdMob từ 5.0.0 và Utils từ 5.0.0 để nhận tích hợp RemoteConfig mới cùng hỗ trợ build desktop/WebGL không chạy SDK.
-- Dev cấu hình cache hoặc tra lỗi thiếu fill của video mở liên kết tới mục Cache và lỗi trong Runtime README của Native AdMob, kể cả khi chỉ đọc package AdMob riêng.
+- Devs using AdMob install Ads Core from 6.0.0, Native AdMob from 5.0.0 and Utils from 5.0.0 to receive new RemoteConfig integration and support for desktop/WebGL builds without running the SDK.
+- The developer configures the cache or checks the video's missing fill error by opening a link to the Cache and errors section in Native AdMob's Runtime README, even when only reading the native AdMob package.
 
 
 ## [1.2.3] - 2026-12-05
 
-### Sửa
+### Fix
 
-- Người bảo trì adapter đọc comment preview native dùng chung sorting order với placeholder và màn che Core, khớp mapping ba field hiện tại.
+- The native preview comment reader adapter maintainer shares the same sorting order with the Core placeholder and screen, matching the current three-field mapping.
 
 ## [1.2.2] - 2026-12-04
 
-### Cập nhật triển khai
+### Implementation update
 
-- Dev đọc hướng dẫn Core qua liên kết GitHub khi mở riêng package từ tarball.
+- Devs read the Core instructions via the GitHub link when opening a separate package from the tarball.
 
-- Người bảo trì adapter dùng static local cho helper một owner và const PascalCase, giữ thứ tự callback và retry.
-- Người bảo trì nhận source C# canonical trong Git và archive, không phụ thuộc core.autocrlf.
-- Người bảo trì dùng tooling và workflow ghim cùng revision đã duyệt, kiểm năm package trước phát hành; manifest có repository đúng thư mục và README có block cài đặt được đánh dấu.
+- Adapter maintainers use static local for the helper an owner and const PascalCase, keeping callback and retry order.
+- Maintainers receive source C# canonical in Git and archives, regardless of core.autocrlf.
+- Maintainers use tooling and workflow to pin and approve revisions, checking the package year before release; manifest has the repository in the correct directory and README has the installation block marked.
 
-### Đổi
+### Change
 
-- Dev cài AdMob.Native tối thiểu 4.0.0; trang Ads và bước kiểm build native dùng chung checker Standard/Next-Gen trên Android. Dev dùng nút Use Standard để sửa cấu hình.
+- Dev installs AdMob.Native at least 4.0.0; The Ads page and native build checker share the same Standard/Next-Gen checker on Android. Dev uses the Use Standard button to edit the configuration.
 
-- Dev bảo trì đọc helper tạo network row ngay trong thao tác poll Package Manager; helper static nhận catalog tường minh và giữ đúng delegate unsubscribe.
+- The maintenance developer reads the network row creation helper right in the Package Manager poll operation; The static helper receives the explicit catalog and holds the correct unsubscribe delegate.
 
-- Dev thấy nhóm tùy chọn Android rõ ràng. Build Android bị chặn khi native bridge cài cùng GMA Next-Gen; nút Use Standard sửa lựa chọn SDK với Undo. Poll network giữ đúng delegate để gỡ đăng ký.
-- Dev nâng dependency Ads Core lên bản major 5.0.0 và Utils lên 3.0.0; xem hướng dẫn nâng cấp của hai package đó.
-- Dev dùng format section riêng đổi attribute thành `AdFormatSection(title, nameof(unitMember), order)`; không đổi key dữ liệu đã serialize.
+- Dev sees the Android option group clearly. Android build blocked when native bridge installed with GMA Next-Gen; Use Standard button edits SDK selection with Undo. Poll network holds the correct delegate to unsubscribe.
+- Dev upgraded Ads Core dependency to major version 5.0.0 and Utils to 3.0.0; See the upgrade instructions for those two packages.
+- Dev uses a separate format section to change the attribute to `AdFormatSection(title, nameof(unitMember), order)` ; Do not change the serialized data key.
 
 ## [1.2.1] - 2026-11-29
 
-### Đổi
+### Change
 
-- Phụ thuộc `com.riseon.ads.admob.native` 3.1.0: chữ của ô hình chữ nhật hiện đủ,
-  icon đứng thay ảnh khi ad không có ảnh vừa chỗ. Xem CHANGELOG của gói đó.
+- Depends on `com.riseon.ads.admob.native` 3.1.0: the text of the rectangular box is fully visible, the icon stands in place of the image when the ad does not have an image that fits. See the CHANGELOG of that package.
 
 ## [1.2.0] - 2026-11-27
 
-Cần `com.riseon.ads` 4.0.0: adapter bản này không chạy với Core 3.0.0.
+Need `com.riseon.ads` 4.0.0: this version adapter does not run with Core 3.0.0.
 
-### Đổi
+### Change
 
-- Theo `com.riseon.ads` mới: `Show` của mediation nhận `close`.
-- Native toàn màn hình đặt nút đóng theo `close` của lần hiện, không còn đọc **Close**
-  từ mục Formats; màu theo theme máy, adapter không còn truyền màu.
-- Phụ thuộc lên bản phát hành cùng đợt: `com.riseon.ads` 4.0.0,
-  `com.riseon.ads.admob.native` 3.0.0.
+- According to new `com.riseon.ads` : mediation's `Show` receives `close` .
+- Fullscreen native sets the close button according to the `close` of the current instance, no longer reads **Close** from the Formats section; color according to device theme, adapter no longer transmits color.
+- Depends on the same release: `com.riseon.ads` 4.0.0, `com.riseon.ads.admob.native` 3.0.0.
 
 ## [1.1.0] - 2026-11-26
 
-Cần `com.riseon.ads` 3.0.0: adapter bản này không chạy với Core 2.0.0.
+Need `com.riseon.ads` 3.0.0: this version adapter does not run with Core 2.0.0.
 
-### Đổi
+### Change
 
-- Theo `com.riseon.ads` mới: `Show` của mediation nhận placement.
-- Placement của lần show gần nhất của mỗi format đi cùng `AdImpression.Placement`, cả với native.
-- Native app open và native end card dùng layout riêng của `com.riseon.ads.admob.native`
-  (`FullScreenLayout.AppOpen`, `EndCard`); native interstitial giữ `Interstitial`.
-- Trong mục Networks, nút vừa bấm (hay chữ phiên bản vừa chọn) quay tại chỗ trong lúc
-  Package Manager chạy, thay cho dòng quay ở đầu mục.
-- `Editor/MediationIcon.png`: logo AdMob, Core vẽ nó trên ad giả trong Editor.
-- Phụ thuộc lên bản phát hành cùng đợt: `com.riseon.ads` 3.0.0,
-  `com.riseon.ads.admob.native` 2.1.0 (cần `FullScreenLayout`), `com.riseon.utils` 2.0.0.
+- According to the new `com.riseon.ads` : `Show` of mediation receives placement.
+- Placement of the most recent show of each format goes with `AdImpression.Placement` , even for native.
+- Native app open and native end card use `com.riseon.ads.admob.native` 's own layout ( `FullScreenLayout.AppOpen` , `EndCard` ); native interstitial holds `Interstitial` .
+- In the Networks section, the button you just clicked (or the version text you just selected) rotates in place while Package Manager runs, replacing the spinning line at the beginning of the section.
+-  `Editor/MediationIcon.png` : AdMob logo, Core draws it on the fake ad in Editor.
+- Depends on the same release: `com.riseon.ads` 3.0.0, `com.riseon.ads.admob.native` 2.1.0 (requires `FullScreenLayout` ), `com.riseon.utils` 2.0.0.
 
 ## [1.0.1] - 2026-11-20
 
-### Đổi
+### Change
 
-- Cần Unity 6000.3, bản đang dùng để phát triển, thay cho 6000.0 chưa từng được thử:
-  `package.json` ghi `unity`, nên Package Manager không cài pack vào project Unity cũ
-  hơn.
-- Phụ thuộc RiseOn lên bản phát hành cùng đợt: `com.riseon.ads` 2.0.0,
-  `com.riseon.ads.admob.native` 2.0.1, `com.riseon.utils` 1.0.18.
+- Need Unity 6000.3, the version being used for development, instead of 6000.0, which has never been tried: `package.json` records `unity` , so Package Manager does not install the package into the older Unity project.
+- RiseOn depends on the same release: `com.riseon.ads` 2.0.0, `com.riseon.ads.admob.native` 2.0.1, `com.riseon.utils` 1.0.18.
 
 ## [1.0.0] - 2026-11-20
 
-Bản đầu tiên.
+First version.

@@ -1,53 +1,49 @@
 # RiseOn.Ads.Max
 
-Mediation AppLovin MAX cho `com.riseon.ads`.
+Mediation AppLovin MAX for `com.riseon.ads`.
 
 Package `com.riseon.ads.max`, namespace `RiseOn.Ads.Max`, mediation id `max`.
 
-## Mục lục
+## Contents
 
-- [Yêu cầu](#yêu-cầu)
-- [Cài đặt](#cài-đặt)
-- [Tổng quan](#tổng-quan)
-- [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
-- [Định dạng](#định-dạng)
-- [Những điều cần biết](#những-điều-cần-biết)
-- [Setting của SDK](#setting-của-sdk)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Overview](#overview)
+- [Quick start](#quick-start)
+- [Format](#format)
+- [Things to know](#things-to-know)
+- [Setting of SDK](#setting-of-sdk)
 - [Network](#network)
-- [Thành phần](#thành-phần)
-- [Lịch sử thay đổi](#lịch-sử-thay-đổi)
-- [Giấy phép](#giấy-phép)
+- [Components](#components)
+- [Change log](#change-log)
+- [Startup profile](#startup-profile)
+- [License](#license)
 
-## Yêu cầu
+## Requirements
 
-Các phụ thuộc dưới đây được Package Manager tự cài theo `package.json`; project không cần bật thêm module thủ công.
+The following dependencies are automatically installed by Package Manager according to `package.json` ; project does not need to enable additional modules manually.
 
-| Phụ thuộc | Phiên bản | Dùng cho |
+| Dependency | Version | Purpose |
 | --- | --- | --- |
-| `com.cysharp.unitask` | 2.5.11 | API bất đồng bộ của provider |
-| `com.unity.modules.imgui` | 1.0.0 | Inspector và trang cấu hình trong Editor |
-| `com.unity.modules.unitywebrequest` | 1.0.0 | Runtime và Integration Manager của AppLovin MAX SDK |
+| `com.cysharp.unitask` | 2.5.11 | Provider's asynchronous API |
+| `com.unity.modules.imgui` | 1.0.0 | Inspector and configuration page in Editor |
+| `com.unity.modules.unitywebrequest` | 1.0.0 | Runtime and Integration Manager of AppLovin MAX SDK |
 
 
-| Phụ thuộc | Cách có | Dùng cho |
+| Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.3 | | Bản đang dùng để phát triển |
-| [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của MAX trên trang Ads |
-| `com.riseon.ads` 8.0.1 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.consent` 6.0.0 | Tự cài theo `package.json` | Editor đọc cấu hình Child Directed để kiểm trước build |
-| `com.riseon.utils` 6.0.0 | Tự cài theo `package.json` | Các mục của MAX trên trang Ads |
-| `com.applovin.mediation.ads` 8.6.5 | Tự cài theo `package.json`, từ registry AppLovin | AppLovin MAX SDK |
+| Unity 6000.3 | | Version being used for development |
+| [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | MAX items on the Ads page |
+| `com.riseon.ads` 8.0.1 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
+| `com.riseon.consent` 6.0.0 | Resolved automatically from `package.json`  | The editor reads the Child Directed configuration to pre-check the build |
+| `com.riseon.utils` 6.0.0 | Resolved automatically from `package.json`  | MAX items on the Ads page |
+| `com.applovin.mediation.ads` 8.6.5 | Resolved automatically from `package.json` , from the AppLovin registry | AppLovin MAX SDK |
 
-"Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
-trong manifest, cả khi cài pack bằng git URL. Odin không có trên UPM nên phải cài vào
-project trước. Thiếu Odin thì project báo một lỗi từ `RiseOn.Ads.Max.Requirements`.
+"Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.Max.Requirements` .
 
-## Cài đặt
+## Installation
 
-**Registry RiseOn** (khuyên dùng): thêm registry RiseOn với scope `com.riseon`,
-OpenUPM với scope `com.cysharp`, `com.google` (phụ thuộc của `com.riseon.ads`), và
-registry AppLovin với scope `com.applovin`, vào `Packages/manifest.json`, rồi thêm
-package:
+**Registry RiseOn** (recommended): add RiseOn registry with scope `com.riseon` , OpenUPM with scope `com.cysharp` , `com.google` (dependency of `com.riseon.ads` ), and AppLovin registry with scope `com.applovin` , to `Packages/manifest.json` , then add packages:
 
 <!-- riseon:self-install -->
 ```json
@@ -76,122 +72,79 @@ package:
 ```
 <!-- /riseon:self-install -->
 
-**Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần OpenUPM và
-registry AppLovin như ví dụ trên; `com.riseon.utils`, `com.riseon.consent`,
-`com.riseon.serializables` và `com.riseon.ads` lấy từ registry RiseOn, hoặc cài bằng git
-URL trước theo thứ tự này. Rồi *Package Manager → + → Add package from git URL*:
+**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM and the AppLovin registry as in the example above; `com.riseon.utils` , `com.riseon.consent` , `com.riseon.serializables` and `com.riseon.ads` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/Max
 ```
 
-**Thư mục local**: `"com.riseon.ads.max": "file:D:/path/to/Ads/Max"`.
+**Local directory**: `"com.riseon.ads.max": "file:D:/path/to/Ads/Max"` .
 
-## Tổng quan
+## Overview
 
-Dev tích hợp dùng adapter này qua Ads Core: Core chờ consent, chọn mediation theo thứ tự của từng format và chạy manager của project. Dev bảo trì adapter sửa phần chuyển đổi cấu hình và callback SDK trong Runtime.
+Integrating developers use this adapter via Ads Core: Core waits for consent, selects mediation according to the order of each format and runs the project manager. Dev maintains the adapter and fixes configuration transitions and SDK callbacks in Runtime.
 
-## Hướng dẫn nhanh
+## Quick start
 
-Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md).
+The integrated developer opens **RiseOn > Ads**, fills in the SDK key and advertising ID for Android/iOS in the newly installed mediation. In **Formats**, the developer chooses mediation for each format needed; Empty list turns off that formatting. Dev fixes errors at the top of the page before building, turns on Test when the SDK provides unit tests, then calls the project manager according to [Core instructions ](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) .
 
-## Định dạng
+## Format
 
-`Banner`, `MRec`, `Interstitial`, `Rewarded`, `AppOpen`. Mỗi định dạng có ad unit id
-riêng cho Android và iOS.
+ `Banner` , `MRec` , `Interstitial` , `Rewarded` , `AppOpen` . Each format has its own ad unit id for Android and iOS.
 
-## Những điều cần biết
+## Things to know
 
-- Sự kiện của SDK đến trên thread của SDK (`InvokeEventsOnUnityMainThread = false`),
-  nên ad MAX đứng đầu một `AdChain` được. MAX chỉ cho gọi API trên thread Unity, nên
-  không đứng sau bước khác.
-- Consent: `SetHasUserConsent` và `SetDoNotSell` theo trạng thái chung.
-- Game cho trẻ em (Child Directed ở RiseOn > Consent): trang Ads báo lỗi có nút mở Consent và chặn build khi target dùng MAX; runtime cũng không khởi động và
-  log lỗi, vì điều khoản của AppLovin cấm khởi tạo SDK cho trẻ em. Bỏ MAX khỏi danh
-  sách ưu tiên của game đó.
-- Doanh thu MAX báo bằng USD.
-- Placement game truyền khi hiện ad full-screen đi vào `MaxSdk.Show…`, nên dashboard
-  MAX tách số liệu theo placement đó.
+- The SDK's event arrives on the SDK's thread ( `InvokeEventsOnUnityMainThread = false` ), so ad MAX is headed by a `AdChain` . MAX only calls the API on the Unity thread, so it doesn't come after any other step.
+- Consent: `SetHasUserConsent` and `SetDoNotSell` according to general status.
+- Game for children (Child Directed in RiseOn > Consent): Ads page reports an error with a button to open Consent and block building when the target uses MAX; The runtime also does not start and logs errors, because AppLovin's terms prohibit creating SDKs for children. Remove MAX from that game's priority list.
+- MAX revenue is reported in USD.
+- The game placement transmitted when displaying a full-screen ad goes into `MaxSdk.Show…` , so the MAX dashboard separates data according to that placement.
 
-## Setting của SDK
+## Setting of SDK
 
-Dưới mediation trên trang **RiseOn > Ads** hiện, đọc và ghi thẳng vào file
-`AppLovinSettings` của SDK:
+Under mediation on the **RiseOn > Ads** page show, read and write directly to the SDK file `AppLovinSettings` :
 
-| Mục | Ý nghĩa |
+| Item | Meaning |
 |---|---|
-| SDK Key | Lấy ở MAX dashboard: Account > General > Keys |
-| Ad Review | "Enable MAX Ad Review" của AppLovin |
-| AdMob App ID | App id AdMob mà adapter Google của MAX cần. Chính là ô ở trang **RiseOn > Consent**: sửa ở đâu cũng là một bản, và pack Consent ghi nó vào `AppLovinSettings` |
+| SDK Key | Get it from MAX dashboard: Account > General > Keys |
+| Ad Review | "Enable MAX Ad Review" by AppLovin |
+| AdMob App ID | App id AdMob that MAX's Google adapter needs. It's the box on page **RiseOn > Consent**: every edit is the same, and the Consent pack records it in `AppLovinSettings`  |
 
-**Consent flow của MAX phải tắt** (Integration Manager > Privacy Settings), vì nó hiện
-form và popup ATT lần nữa. Khi nó bật, trang **RiseOn > Consent** báo lỗi kèm nút
-**Turn it off**, và build dừng.
+**MAX's Consent flow must be turned off** (Integration Manager > Privacy Settings), because it displays the ATT form and popup again. When it's on, the **RiseOn > Consent** page shows an error with a **Turn it off** button, and the build stops.
 
-**Build iOS kéo thư viện qua CocoaPods.** Nhiều adapter của AppLovin ghi phiên bản
-Swift package mà External Dependency Manager không đọc được, như `8.2.1.0.0` và
-`{IOS_ADAPTER_VERSION}`. Khi EDM bật Swift Package Manager (Assets > External
-Dependency Manager > iOS Resolver > Settings), bước resolve của nó lỗi sau khi export,
-và project Xcode thiếu thư viện iOS. Lúc đó, đầu trang **RiseOn > Ads**
-có lỗi kèm tên các package ấy và nút **Use CocoaPods** (tắt Swift Package Manager của
-EDM), và build iOS dừng.
+**Build iOS pulls libraries through CocoaPods.** Many AppLovin adapters write versions of Swift packages that External Dependency Manager cannot read, such as `8.2.1.0.0` and `{IOS_ADAPTER_VERSION}` . When EDM enabled Swift Package Manager (Assets > External Dependency Manager > iOS Resolver > Settings), its resolve step failed after export, and the Xcode project was missing iOS libraries. At that time, the top of the **RiseOn > Ads** page had an error with the names of those packages and the **Use CocoaPods** button (turn off EDM's Swift Package Manager), and the iOS build stopped.
 
 ## Network
 
-Mục con **Networks** của mediation (gập sẵn) là danh sách network trong Integration
-Manager của AppLovin. Trang Ads mở mà chưa có danh sách thì pack đọc ngay từ server
-của AppLovin, kể cả khi mục còn gập. Unity compile làm mất danh sách; pack đọc lại khi
-trang mở hoặc khi thanh Networks hiện trên trang. Nút ↻ trên thanh đọc lại.
+The **Networks** subsection of mediation (pre-folded) is the network list in AppLovin's Integration Manager. If the Ads page is open without a list, the pack will be read immediately from AppLovin's server, even if the item is still folded. Unity compile loses the list; pack reads again when the page opens or when the Networks bar appears on the page. ↻ button on the readback bar.
 
-- Mỗi dòng: tên network; phiên bản adapter trong project theo từng nền tảng, ví dụ
-  `Android 25.5.0.0, iOS 13.13.0.0`, hoặc **Not installed**; khi AppLovin báo có
-  bản mới hơn thì thêm mũi tên tới bản đó. Tên có tooltip khi AppLovin báo adapter
-  không chạy với plugin MAX trong project.
-- Nút cuối dòng: **Install** khi chưa cài, **Update** khi có bản mới hơn,
-  **Uninstall** khi đã cài. **Update All** trên thanh cập nhật lần lượt mọi adapter
-  cũ, như **Upgrade All** của Integration Manager; mờ khi không có adapter nào cũ.
-- Chọn nhiều dòng: bấm vào chỗ trống của dòng để chọn riêng dòng đó, bấm lại để bỏ
-  chọn; Ctrl (macOS: Cmd) thêm hay bớt từng dòng; Shift chọn cả dải từ dòng bấm trước,
-  Ctrl+Shift thêm cả dải đó vào các dòng đang chọn. Khi mục đang mở và có từ hai dòng
-  được chọn, thanh thay **Update All** bằng các nút cho chúng: **Install n** (dòng
-  chưa cài), **Update n** (dòng có bản mới hơn), **Uninstall n** (dòng gỡ được), mỗi
-  nút chỉ hiện khi có dòng hợp; tooltip liệt kê tên. Cài và cập nhật lấy bản mới nhất.
-  Cài và cập nhật chạy lần lượt như **Update All**; gỡ bỏ mọi dòng trong một request
-  khi plugin là package. Bấm xong thì bỏ chọn.
-- Cài và cập nhật gọi hàm cài của Integration Manager. Plugin MAX nằm trong `Assets`
-  thì hàm đó tải và import adapter vào `Assets`. Plugin MAX là package thì hàm đó ghi
-  các package của adapter vào manifest, rồi pack gửi một request Package Manager với
-  đúng các package ấy, để biết lúc xong và lý do khi lỗi.
-- Gỡ: plugin trong `Assets` thì gọi hàm gỡ của Integration Manager; plugin là package
-  thì pack gửi request bỏ các package của network mà manifest ghi trực tiếp (hàm gỡ
-  của AppLovin bỏ thêm bản beta của chúng, pack thì không). Plugin là package mà
-  network không có package nào trong manifest thì dòng của nó không có **Uninstall**.
-- Plugin là package thì trong lúc hàm cài của AppLovin resolve, Editor không phản hồi
-  (đo trên một project thử, cài Moloco: khoảng 14 giây); nút vừa bấm đã quay trước đó.
-- Package của AppLovin không có chữ ký, nên sau khi cài Unity có thể hiện hộp
-  **Missing Signature**. Đó là hộp của Unity, không phải của pack.
-- Trong lúc chờ, nút vừa bấm quay tại chỗ (di chuột lên ghi việc đang chạy) và mọi
-  nút cài, gỡ trên trang mờ đi. Plugin là package mà request lỗi thì Console báo `<việc> failed: …`,
-  như `Installing Pangle failed: …`.
-- Không chọn được phiên bản: Integration Manager chỉ đưa bản mới nhất của mỗi adapter.
-- Không đọc được danh sách thì mục báo kiểm tra kết nối mạng.
+- Each line: network name; The adapter version in the project depends on each platform, for example `Android 25.5.0.0, iOS 13.13.0.0` , or **Not installed**; When AppLovin reports a newer version, add an arrow to that version. The name has a tooltip when AppLovin reports that the adapter is not running with the MAX plugin in the project.
+- Button at the end of the line: **Install** when not installed, **Update** when a newer version is available, **Uninstall** when installed. **Update All** on the bar updates all old adapters one by one, like **Upgrade All** of Integration Manager; dimmed when there are no old adapters.
+- Select multiple lines: click on an empty line to select that line alone, click again to deselect; Ctrl (macOS: Cmd) adds or removes each line; Shift selects the entire range from the previous line, Ctrl+Shift adds that range to the currently selected lines. When the item is open and has two or more lines selected, the bar replaces **Update All** with buttons for them: **Install n** (line not installed), **Update n** (line with newer version), **Uninstall n** (line uninstalled), each button appears only when there is a matching line; tooltip lists names. Install and update to the latest version. Install and update run one after another as **Update All**; remove all lines in a request when the plugin is a package. After clicking, deselect.
+- Installing and updating calls the Integration Manager installation function. The MAX plugin is in `Assets` , then that function loads and imports the adapter into `Assets` . MAX plugin is a package, the function writes the adapter's packages into the manifest, then the package sends a Package Manager request with those packages, to know when it is completed and the reason for the error.
+- Uninstalling: plugins in `Assets` calls the Integration Manager's uninstall function; If a plugin is a package, pack sends a request to remove network packages that the manifest records directly (AppLovin's remove function removes their beta version, pack does not). Plugin is a package that if the network does not have any package in the manifest, its line does not have **Uninstall**.
+- A plugin is a package, so while AppLovin's installation function resolves, the Editor does not respond (measured on a test project, installing Moloco: about 14 seconds); The button just pressed has been rotated before.
+- AppLovin's package does not have a signature, so after installing Unity, the **Missing Signature** box appears. That's Unity's box, not the pack's.
+- While waiting, the button just clicked rotates in place (hover the mouse over to record the running job) and all install and uninstall buttons on the page fade out. If a plugin is a package, if the request has an error, the Console reports `<operation> failed: …` , like `Installing Pangle failed: …` .
+- Unable to select version: Integration Manager only brings the latest version of each adapter.
+- If you can't read the list, it says check your network connection.
 
-## Thành phần
+## Components
 
-| Thành phần | Dành cho |
+| Component | Audience |
 |---|---|
-| [Runtime](Runtime) | Dev bảo trì adapter và callback SDK |
-| [Editor](Editor) | Dev cấu hình SDK, network và lỗi trước build |
-| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
+| [Runtime](Runtime) | Dev maintains adapter and callback SDK |
+| [Editor](Editor) | Dev configures SDK, network and errors before build |
+| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev integrates manager, format and ad chain |
 
-## Lịch sử thay đổi
+## Change log
 
-Xem [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md).
 
-## Profile khởi động
+## Startup profile
 
-Dev cấu hình lịch khởi tạo Ads trong profile Bootstrapper 4.0.0. Adapter này giữ cấu hình mediation và SDK riêng; bước Ads của Core khởi tạo các mediation được chọn. Dev chờ `AdsSdk.Boot.WhenReady()` sau kích hoạt boot để đọc kết quả chung.
+Dev configures Ads initialization schedule in Bootstrapper 4.0.0 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
-## Giấy phép
+## License
 
-MIT, xem [LICENSE.md](LICENSE.md).
+MIT; see [LICENSE.md](LICENSE.md).

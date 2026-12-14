@@ -1,51 +1,48 @@
 # RiseOn.Ads.AdMob
 
-Mediation Google AdMob cho `com.riseon.ads`.
+Mediation Google AdMob for `com.riseon.ads`.
 
 Package `com.riseon.ads.admob`, namespace `RiseOn.Ads.AdMob`, mediation id `admob`.
 
-## Mục lục
+## Contents
 
-- [Yêu cầu](#yêu-cầu)
-- [Cài đặt](#cài-đặt)
-- [Tổng quan](#tổng-quan)
-- [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
-- [Định dạng](#định-dạng)
-- [Những điều cần biết](#những-điều-cần-biết)
-- [Setting của SDK](#setting-của-sdk)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Overview](#overview)
+- [Quick start](#quick-start)
+- [Format](#format)
+- [Things to know](#things-to-know)
+- [Setting of SDK](#setting-of-sdk)
 - [Network](#network)
-- [Thành phần](#thành-phần)
-- [Lịch sử thay đổi](#lịch-sử-thay-đổi)
-- [Giấy phép](#giấy-phép)
+- [Components](#components)
+- [Change log](#change-log)
+- [Startup profile](#startup-profile)
+- [License](#license)
 
-## Yêu cầu
+## Requirements
 
-Các phụ thuộc dưới đây được Package Manager tự cài theo `package.json`; project không cần bật thêm module thủ công.
+The following dependencies are automatically installed by Package Manager according to `package.json` ; project does not need to enable additional modules manually.
 
-| Phụ thuộc | Phiên bản | Dùng cho |
+| Dependency | Version | Purpose |
 | --- | --- | --- |
-| `com.cysharp.unitask` | 2.5.11 | API bất đồng bộ của provider |
-| `com.unity.modules.imgui` | 1.0.0 | Inspector và trang cấu hình trong Editor |
+| `com.cysharp.unitask` | 2.5.11 | Provider's asynchronous API |
+| `com.unity.modules.imgui` | 1.0.0 | Inspector and configuration page in Editor |
 
 
-| Phụ thuộc | Cách có | Dùng cho |
+| Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.3 | | Bản đang dùng để phát triển |
-| [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của AdMob trên trang Ads |
-| `com.riseon.ads` 8.0.1 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.ads.admob.native` 5.1.3 | Tự cài theo `package.json` | Các format native |
-| `com.riseon.utils` 6.0.0 | Tự cài theo `package.json` | Các mục của AdMob trên trang Ads |
-| `com.google.ads.mobile` 11.5.0 | Tự cài theo `package.json`, từ OpenUPM | Google Mobile Ads SDK |
+| Unity 6000.3 | | Version being used for development |
+| [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | AdMob sections on the Ads page |
+| `com.riseon.ads` 8.0.1 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
+| `com.riseon.ads.admob.native` 5.1.3 | Resolved automatically from `package.json`  | Native formats |
+| `com.riseon.utils` 6.0.0 | Resolved automatically from `package.json`  | AdMob sections on the Ads page |
+| `com.google.ads.mobile` 11.5.0 | Resolved automatically from `package.json` , from OpenUPM | Google Mobile Ads SDK |
 
-"Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
-trong manifest, cả khi cài pack bằng git URL. Odin không có trên UPM nên phải cài vào
-project trước. Thiếu Odin thì project báo một lỗi từ `RiseOn.Ads.AdMob.Requirements`.
+"Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.AdMob.Requirements` .
 
-## Cài đặt
+## Installation
 
-**Registry RiseOn** (khuyên dùng): thêm registry RiseOn với scope `com.riseon`, và
-OpenUPM với scope `com.google`, `com.cysharp`, vào `Packages/manifest.json`, rồi thêm
-package:
+**Registry RiseOn** (recommended): add RiseOn registry with scope `com.riseon` , and OpenUPM with scope `com.google` , `com.cysharp` , to `Packages/manifest.json` , then add package:
 
 <!-- riseon:self-install -->
 ```json
@@ -69,143 +66,89 @@ package:
 ```
 <!-- /riseon:self-install -->
 
-**Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần OpenUPM như ví
-dụ trên; `com.riseon.utils`, `com.riseon.consent`, `com.riseon.serializables`,
-`com.riseon.ads` và `com.riseon.ads.admob.native` lấy từ registry RiseOn, hoặc cài bằng
-git URL trước theo thứ tự này. Rồi *Package Manager → + → Add package from git URL*:
+**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM as in the example above; `com.riseon.utils` , `com.riseon.consent` , `com.riseon.serializables` , `com.riseon.ads` and `com.riseon.ads.admob.native` from the RiseOn registry, or install using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/AdMob
 ```
 
-**Thư mục local**: `"com.riseon.ads.admob": "file:D:/path/to/Ads/AdMob"`.
+**Local directory**: `"com.riseon.ads.admob": "file:D:/path/to/Ads/AdMob"` .
 
-## Tổng quan
+## Overview
 
-Dev tích hợp dùng adapter này qua Ads Core: Core chờ consent, chọn mediation theo thứ tự của từng format và chạy manager của project. Dev bảo trì adapter sửa phần chuyển đổi cấu hình và callback SDK trong Runtime.
+Integrating developers use this adapter via Ads Core: Core waits for consent, selects mediation according to the order of each format and runs the project manager. Dev maintains the adapter and fixes configuration transitions and SDK callbacks in Runtime.
 
-## Hướng dẫn nhanh
+## Quick start
 
-Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md).
+The integrated developer opens **RiseOn > Ads**, fills in the SDK key and advertising ID for Android/iOS in the newly installed mediation. In **Formats**, the developer chooses mediation for each format needed; Empty list turns off that formatting. Dev fixes errors at the top of the page before building, turns on Test when the SDK provides unit tests, then calls the project manager according to [Core instructions ](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) .
 
-## Định dạng
+## Format
 
-| `AdFormat` | Cách hiện |
+| `AdFormat` | How to show |
 |---|---|
-| `Banner` | `BannerView` anchored adaptive hoặc 320x50 |
+| `Banner` |  `BannerView` anchored adaptive or 320x50 |
 | `MRec` | `BannerView` 300x250 |
-| `Interstitial`, `Rewarded`, `RewardedInterstitial`, `AppOpen` | Định dạng full-screen của Google |
-| `NativeInterstitial`, `NativeAppOpen`, `NativeEndCard` | `FullScreenAd` của `com.riseon.ads.admob.native` |
-| `NativeCollapsible` | `HalfScreenAd` của `com.riseon.ads.admob.native` |
-| `NativeInFeed`, `NativeMRec` | `RectAd` của `com.riseon.ads.admob.native` |
+| `Interstitial`, `Rewarded`, `RewardedInterstitial`, `AppOpen` | Google full-screen format |
+| `NativeInterstitial`, `NativeAppOpen`, `NativeEndCard` |  `FullScreenAd` of `com.riseon.ads.admob.native`  |
+| `NativeCollapsible` |  `HalfScreenAd` of `com.riseon.ads.admob.native`  |
+| `NativeInFeed`, `NativeMRec` |  `RectAd` of `com.riseon.ads.admob.native`  |
 
-Mỗi định dạng có ad unit id riêng cho Android và iOS. Ô trống ở nền tảng nào thì
-định dạng đó không tải ở nền tảng đó (có log lỗi). Vị trí, kiểu banner và
-nút đóng của native đặt ở mục **Formats** của trang (README `com.riseon.ads`);
-mục **Formats** của AdMob giữ unit id của từng format, format native có thêm
-**Cache Size**.
+Each format has its own ad unit id for Android and iOS. If the box is empty on any platform, that format will not load on that platform (there is an error log). The location, banner style and native close button are located in the **Formats** section of the page (README `com.riseon.ads` ); AdMob's **Formats** section holds the unit id of each format, the native format has an additional **Cache Size**.
 
-## Những điều cần biết
+## Things to know
 
-- Sự kiện của SDK đến trên thread của SDK (`RaiseAdEventsOnUnityMainThread` tắt), để
-  interstitial AdMob nối được end card native trong `AdChain`.
-- iOS: mediation gọi `MobileAds.SetiOSAppPauseOnBackground(true)`, để Unity dừng dưới
-  ad full-screen như trên Android (ở đó Activity của ad lấy focus là Unity dừng).
-- Rewarded và rewarded interstitial trên iOS: plugin đưa sự kiện nhận thưởng về thread
-  Unity, có khi đến sau sự kiện đóng. Mediation chờ một frame sau khi đóng rồi mới báo
-  kết thúc, và trên iOS các định dạng này không có bước sau trong `AdChain`.
-- Ad full-screen của Google quá hạn (1 giờ, app open 4 giờ) thì `IsReady` trả
-  `false` và tải ad mới.
-- Native MRec và in-feed: mỗi ô game tạo là một `RectAd` riêng, trên kho của format
-  đó. Ô tắt không giữ ad chưa hiện: ad đó về kho cho ô khác; ad vừa hiện chưa đủ 4
-  giây thì ở lại cho lần bật sau của chính ô đó. Mỗi format thêm một `RectAd` không
-  bao giờ hiện, tạo lúc khởi động, để kho có ad sẵn trước khi game tạo ô đầu tiên.
-- Mỗi format native có ô **Cache Size** trong mục của nó: số ad format nhờ kho giữ
-  sẵn. Mặc định 1; collapsible 2, vì chuỗi collapsible cần một ad cho mỗi bước;
-  in-feed thì tăng khi một màn hiện nhiều ô cùng lúc.
-- Mọi format native cùng ad unit id và cùng chế độ tắt tiếng dùng chung một kho
-  ad đã tải, giữ số lớn nhất trong các **Cache Size** của chúng: ad không vừa ô này
-  vẫn còn cho ô hay format khác (xem [Cache và lỗi của Native AdMob](https://github.com/riseongamestudio/Ads/blob/main/AdMob.Native/Runtime/README.md#cache-và-lỗi)).
-- Consent: trẻ em → `AgeRestrictedTreatment.Child`; không cho bán dữ liệu →
-  extra `rdp=1`. Phần cá nhân hóa SDK tự đọc từ chuỗi TCF UMP đã lưu.
-- Nút **Test** của mỗi ô unit id dùng demo unit Google công bố
-  ([Android](https://developers.google.com/admob/android/test-ads),
-  [iOS](https://developers.google.com/admob/ios/test-ads)): banner dùng unit
-  anchored adaptive, MRec dùng unit banner cố định, mọi format native dùng unit
-  native ảnh. Không dùng unit native video của Google: trên iPhone thật, ô in-feed
-  không chứa nổi MediaView 120 thì unit đó ngừng fill (xem [Cache và lỗi của Native AdMob](https://github.com/riseongamestudio/Ads/blob/main/AdMob.Native/Runtime/README.md#cache-và-lỗi)).
-  Demo unit chạy được với App ID thật của app.
+- SDK events arrive on the SDK thread ( `RaiseAdEventsOnUnityMainThread` off), so that the AdMob interstitial connects to the native end card in `AdChain` .
+- iOS: mediation calls `MobileAds.SetiOSAppPauseOnBackground(true)` , so that Unity stops under a full-screen ad like on Android (where the ad's Activity gets focus and Unity stops).
+- Rewarded and rewarded interstitial on iOS: plugin brings the reward event to the Unity thread, sometimes after the closing event. Mediation waits for a frame after closing before reporting completion, and on iOS these formats do not have the following step in `AdChain` .
+- Google's full-screen ad is overdue (1 hour, app open 4 hours), then `IsReady` returns `false` and downloads a new ad.
+- Native MRec and in-feed: each game box created is a separate `RectAd` , on that format's repository. The disabled cell does not keep the ad that has not appeared: that ad is stored in another cell; The ad has just appeared for less than 4 seconds, then stays until the next pop-up of that same cell. Each format adds a `RectAd` that is never displayed, created at startup, so that the inventory has ads available before the game creates the first box.
+- Each native format has a **Cache Size** box in its section: the number of ad formats kept by the repository. Default 1; collapsible 2, because the collapsible chain needs an ad for each step; in-feed increases when a screen displays many cells at the same time.
+- All native formats with the same ad unit id and the same mute mode share the same loaded ad store, keeping the largest number in their **Cache Size**: ads that do not fit in one box are still available for another box or format (see [Native AdMob Cache and errors ](https://github.com/riseongamestudio/Ads/blob/main/AdMob.Native/Runtime/README.md#cache-and-errors) ).
+- Consent: children → `AgeRestrictedTreatment.Child` ; Do not allow data to be sold → extra `rdp=1` . The SDK personalization section reads itself from the saved TCF UMP string.
+- The **Test** button of each unit id box uses the demo unit Google announced ([Android ](https://developers.google.com/admob/android/test-ads) , [iOS ](https://developers.google.com/admob/ios/test-ads) ): banner uses anchored adaptive units, MRec uses fixed unit banners, all native formats use native unit images. Do not use Google's native video unit: on a real iPhone, if the in-feed box cannot contain MediaView 120, the unit stops filling (see [Cache and errors of Native AdMob ](https://github.com/riseongamestudio/Ads/blob/main/AdMob.Native/Runtime/README.md#cache-and-errors) ). Demo unit can run with the app's real App ID.
 
-## Setting của SDK
+## Setting of SDK
 
-Dưới mediation trên trang **RiseOn > Ads** hiện:
+Under mediation on the **RiseOn > Ads** page shows:
 
-| Mục | Ý nghĩa |
+| Item | Meaning |
 |---|---|
-| App ID | App id AdMob của project, Android và iOS. Chính là ô ở trang **RiseOn > Consent** (pack `com.riseon.consent`): sửa ở đâu cũng là một bản, và pack Consent ghi nó vào file settings của Google Mobile Ads |
-| Next-Gen SDK | "Upgrade to the GMA Next-Gen SDK" của Google, chỉ Android |
-| Background Init, Background Loading | Ngược với "Disable initialization optimization" và "Disable ad loading optimization" của Google |
-| Gradle Fixes, Coroutines Fix | "Enable Gradle build pre-processor" và "Enable kotlinx.coroutines packaging option" của Google |
+| App ID | App id AdMob of the project, Android and iOS. It's the box on the **RiseOn > Consent** page (pack `com.riseon.consent` ): every edit is the same, and the Consent pack records it in the settings file of Google Mobile Ads |
+| Next-Gen SDK | Google's "Upgrade to the GMA Next-Gen SDK", Android only |
+| Background Init, Background Loading | Contrast with Google's "Disable initialization optimization" and "Disable ad loading optimization". |
+| Gradle Fixes, Coroutines Fix | "Enable Gradle build pre-processor" and "Enable kotlinx.coroutines packaging option" from Google |
 
-Các ô này đọc và ghi thẳng vào file settings của Google Mobile Ads (Assets > Google
-Mobile Ads > Settings), không có bản riêng. Ô câu xin tracking của file không hiện:
-câu đó do pack Consent ghi, và ô đó phải trống; trang Consent có nút **Clear it**, và
-build iOS dừng khi chưa xóa.
+These boxes read and write directly to the Google Mobile Ads settings file (Assets > Google Mobile Ads > Settings), there is no separate version. The file's request for tracking box does not appear: that sentence is written by the Consent pack, and that box must be empty; The Consent page has a **Clear it** button, and the iOS build stops without clearing it.
 
 ## Network
 
-Mục con **Networks** của mediation (gập sẵn) liệt kê các adapter mediation của
-Google. Mỗi network là một package `com.google.ads.mobile.mediation.*` trên OpenUPM.
+The **Networks** subsection of mediation (pre-folded) lists Google's mediation adapters. Each network is a package `com.google.ads.mobile.mediation.*` on OpenUPM.
 
-- Trang Ads mở mà chưa có danh sách thì pack tìm ngay các package đó trong mọi
-  registry của manifest, kể cả khi mục còn gập. Unity compile làm mất danh sách; pack
-  tìm lại khi trang mở hoặc khi thanh Networks hiện trên trang. Nút ↻ trên thanh tìm
-  lại. Manifest phải có OpenUPM với scope `com.google` (phần Yêu cầu đã cần nó); thiếu
-  thì mục báo thiếu registry.
-- Mỗi dòng: tên network; phiên bản trong project, hoặc **Not installed**; khi có bản
-  mới hơn thì thêm mũi tên tới bản đó, ví dụ `7.2.2 → 7.3.0`.
-- Nút cuối dòng: **Install** khi chưa cài, **Update** khi có bản mới hơn,
-  **Uninstall** khi manifest ghi package đó trực tiếp. **Update All** trên thanh
-  cập nhật mọi adapter cũ trong một request; mờ khi không có adapter nào cũ.
-- Chọn nhiều dòng: bấm vào chỗ trống của dòng để chọn riêng dòng đó, bấm lại để bỏ
-  chọn; Ctrl (macOS: Cmd) thêm hay bớt từng dòng; Shift chọn cả dải từ dòng bấm trước,
-  Ctrl+Shift thêm cả dải đó vào các dòng đang chọn. Khi mục đang mở và có từ hai dòng
-  được chọn, thanh thay **Update All** bằng các nút cho chúng: **Install n** (dòng
-  chưa cài), **Update n** (dòng có bản mới hơn), **Uninstall n** (dòng gỡ được), mỗi
-  nút chỉ hiện khi có dòng hợp; tooltip liệt kê tên. Cài và cập nhật lấy bản mới nhất.
-  Mỗi nút gửi một request cho mọi dòng của nó. Bấm xong thì bỏ chọn.
-- Chọn phiên bản: **Install** mở danh sách (có ô tìm) mọi bản tương thích với Unity
-  của project mà registry có, mới nhất trên cùng và được chọn sẵn; chọn một bản thì
-  cài đúng bản đó. Adapter đã cài thì bấm vào chữ phiên bản (có dấu ▾) để mở cùng danh
-  sách và đổi sang bản khác, cũ hơn cũng được; trong lúc đổi, chữ phiên bản quay tại
-  chỗ (di chuột lên ghi việc đang chạy, như **Changing Pangle to 7.2.1**), và bản đang
-  có trong project mờ trong danh sách. Adapter đã cài mà lần tìm
-  không thấy (ví dụ offline) thì chữ phiên bản không có ▾.
-- Cài, cập nhật và gỡ đi qua Package Manager. Trong lúc chờ, nút vừa bấm quay tại
-  chỗ (di chuột lên ghi việc đang chạy, như **Installing Pangle**), và mọi nút cài, gỡ
-  trên trang mờ đi; xong thì Unity compile lại. Lỗi thì Console báo `<việc> failed: …`, như
-  `Updating Pangle failed: …`.
-- Package của OpenUPM không có chữ ký, nên sau khi cài Unity có thể hiện hộp
-  **Missing Signature**. Đó là hộp của Unity, không phải của pack.
-- Không tìm được registry (ví dụ offline) thì mục ghi lỗi và chỉ còn các adapter
-  đã cài, không kèm bản mới.
+- If the Ads page opens without a list, pack will immediately find those packages in every manifest registry, even if the item is still folded. Unity compile loses the list; pack is found again when the page opens or when the Networks bar appears on the page. ↻ button on the search bar again. Manifest must have OpenUPM with scope `com.google` (the Requirements section already needs it); If not, the registry entry is missing.
+- Each line: network name; version in project, or **Not installed**; When a newer version is available, add an arrow to that version, for example `7.2.2 → 7.3.0` .
+- Button at the end of the line: **Install** when not installed, **Update** when there is a newer version, **Uninstall** when the manifest records that package directly. **Update All** on the bar updates all old adapters in one request; dimmed when there are no old adapters.
+- Select multiple lines: click on an empty line to select that line alone, click again to deselect; Ctrl (macOS: Cmd) adds or removes each line; Shift selects the entire range from the previous line, Ctrl+Shift adds that range to the currently selected lines. When an item is open and has two or more lines selected, the bar replaces **Update All** with buttons for them: **Install n** (line not installed), **Update n** (line with newer version), **Uninstall n** (line uninstalled), each button appears only when there is a matching line; tooltip lists names. Install and update to the latest version. Each node sends a request for every row. After clicking, deselect.
+- Select version: **Install** opens a list (with search box) of all Unity-compatible versions of the project that the registry has, newest on top and pre-selected; If you choose a version, install the correct version. If the adapter has been installed, click on the word version (with a ▾ mark) to open the same list and change to another, older version; While changing, the version text rotates in place (hover over the running text, like **Changing Pangle to 7.2.1**), and the current version in the project appears in the list. If the adapter is installed but cannot be found (for example offline), the word version does not have ▾.
+- Install, update and uninstall via Package Manager. While waiting, the button just clicked rotates in place (hover the mouse over to record a running action, like **Installing Pangle**), and all the install and uninstall buttons on the page fade; Once done, Unity compiles again. Error, Console reports `<operation> failed: …` , like `Updating Pangle failed: …` .
+- OpenUPM's package does not have a signature, so after installing Unity, the **Missing Signature** box appears. That's Unity's box, not the pack's.
+- If the registry cannot be found (e.g. offline), the entry shows an error and only the installed adapters remain, not the new version.
 
-## Thành phần
+## Components
 
-| Thành phần | Dành cho |
+| Component | Audience |
 |---|---|
-| [Runtime](Runtime) | Dev bảo trì adapter và callback SDK |
-| [Editor](Editor) | Dev cấu hình SDK, network và lỗi trước build |
-| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
+| [Runtime](Runtime) | Dev maintains adapter and callback SDK |
+| [Editor](Editor) | Dev configures SDK, network and errors before build |
+| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev integrates manager, format and ad chain |
 
-## Lịch sử thay đổi
+## Change log
 
-Xem [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md).
 
-## Profile khởi động
+## Startup profile
 
-Dev cấu hình lịch khởi tạo Ads trong profile Bootstrapper 4.0.0. Adapter này giữ cấu hình mediation và SDK riêng; bước Ads của Core khởi tạo các mediation được chọn. Dev chờ `AdsSdk.Boot.WhenReady()` sau kích hoạt boot để đọc kết quả chung.
+Dev configures Ads initialization schedule in Bootstrapper 4.0.0 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
-## Giấy phép
+## License
 
-MIT, xem [LICENSE.md](LICENSE.md).
+MIT; see [LICENSE.md](LICENSE.md).

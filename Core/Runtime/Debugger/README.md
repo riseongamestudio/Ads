@@ -1,62 +1,44 @@
 # Debugger
 
-Dev tích hợp xem [RiseOn Ads](../../README.md) để cài đặt và cấu hình chung.
+Integration Dev see [RiseOn Ads ](../../README.md) for general installation and configuration.
 
-Cửa sổ debug của pack cho bản build test. Người đọc là dev gắn nó vào menu cheat
-của game và tester dùng nó trên máy.
+Pack debug window for test build. The dev reader attaches it to the game's cheat menu and the tester uses it on the computer.
 
-## Mở cửa sổ
+## Open the window
 
-| Hàm | Làm gì |
+| Method | Behavior |
 |---|---|
-| `AdsDebugger.Show()` | Mở cửa sổ. Đang mở thì không làm gì |
-| `AdsDebugger.Hide()` | Đóng cửa sổ (nút **Close** trong cửa sổ cũng gọi hàm này) |
-| `AdsDebugger.IsShowing` | Cửa sổ đang mở |
+| `AdsDebugger.Show()` | Open the window. While it's open, it doesn't do anything |
+| `AdsDebugger.Hide()` | Close the window (the **Close** button in the window also calls this function) |
+| `AdsDebugger.IsShowing` | The window is open |
 
-- Chỉ gọi trên thread Unity.
-- Pack không tự mở cửa sổ và không có nút nổi: chỉ `AdsDebugger.Show()` mở nó. Game
-  gọi hàm này từ menu cheat của mình, nên bản store không có cách mở cửa sổ.
+- Call only on Unity thread.
+- Pack does not open the window itself and has no floating button: only `AdsDebugger.Show()` opens it. The game calls this function from its cheat menu, so the store version has no way to open the window.
 
-## Trong cửa sổ
+## In the window
 
-- **Advertising ID** của máy: GAID trên Android, IDFA trên iOS, kèm nút **Copy**.
-  Tester đăng ký ID này trên AdMob và LevelPlay để máy nhận quảng cáo test mà không
-  cần đổi unit id hay build lại:
-  - AdMob: dán vào Settings → Test devices trên web AdMob. Máy nhận quảng cáo test
-    từ unit thật.
-  - LevelPlay: dán vào Settings → Test devices, rồi chọn ad source cần thử và bấm
-    **Test ads**. Máy chỉ nhận quảng cáo của mạng đó, và LevelPlay tự trả cấu hình
-    về như cũ trong vòng một giờ
-    ([Unity, Integration testing](https://docs.unity.com/en-us/grow/levelplay/sdk/unity/integration-testing)).
+- **Advertising ID** of the device: GAID on Android, IDFA on iOS, with **Copy** button. Testers register this ID on AdMob and LevelPlay so that the machine can receive test ads without having to change the unit id or rebuild:
+  - AdMob: paste into Settings → Test devices on the AdMob website. The machine receives test ads from real units.
+  - LevelPlay: paste into Settings → Test devices, then select the ad source to test and click **Test ads**. The machine only receives advertisements from that network, and LevelPlay automatically returns the configuration to the same within an hour ([Unity, Integration testing ](https://docs.unity.com/en-us/grow/levelplay/sdk/unity/integration-testing) ).
 
-  MAX không cần ID này: tester bật test ads trong Mediation Debugger (nút bên dưới)
-  ([AppLovin, Test Mode](https://support.applovin.com/en/max/unity/testing-networks/test-mode/)).
-- Không đọc được ID thì cửa sổ ghi lý do thay cho ID:
-  - Android: người dùng đã xóa advertising ID (Settings → Privacy → Ads), hoặc
-    Google Play services lỗi (cửa sổ ghi lỗi nó trả về).
-  - iOS: app chưa được phép theo dõi (ATT), nên IDFA toàn số 0. Dòng **Tracking
-    (ATT)** ghi trạng thái. Trạng thái `Denied` có thêm nút mở Settings của app để
-    bật lại. `Restricted` thì Screen Time hoặc quản lý thiết bị đang khóa quyền này,
-    Settings của app không có công tắc để bật.
-  - Editor và nền tảng khác: không có advertising ID.
-- Mỗi mediation đang chạy có một nút mở công cụ debug của SDK đó:
+  MAX does not need this ID: tester enables test ads in Mediation Debugger (button below) ([AppLovin, Test Mode ](https://support.applovin.com/en/max/unity/testing-networks/test-mode/) ).
+- If the ID cannot be read, the window writes the reason instead of the ID:
+  - Android: user has deleted advertising ID (Settings → Privacy → Ads), or Google Play services error (error window it returns).
+  - iOS: app is not allowed to track (ATT), so IDFA is all 0. The **Tracking (ATT)** line records the status. The status `Denied` has an additional button to open the app's Settings to turn it back on. `Restricted` , Screen Time or device management is blocking this permission, the app's Settings do not have a switch to turn it on.
+  - Editor and other platforms: no advertising ID.
+- Each running mediation has a button that opens the debug tool for that SDK:
 
-  | Mediation | Công cụ |
+  | Mediation | Tools |
   |---|---|
-  | AdMob | Ad Inspector (chỉ mở trên máy đã đăng ký test) |
+  | AdMob | Ad Inspector (only opens on devices registered for testing) |
   | MAX | Mediation Debugger |
   | LevelPlay | Test Suite |
 
-  Công cụ không mở được thì dòng chữ dưới nút ghi việc cần làm. Trên Android công
-  cụ là Activity riêng, game bị pause; khi cửa sổ đang mở, pause đó không tính là
-  người chơi rời game, nên quay về không bật app open ad. LevelPlay chỉ mở
-  Test Suite khi được báo trước lúc khởi tạo: lần bấm đầu trên một máy chỉ lưu cờ
-  vào `PlayerPrefs` (`RiseOn.Ads.LevelPlay.TestSuite`). Tester đóng hẳn app rồi mở
-  lại, từ đó nút mở Test Suite. Cờ ở lại trên máy tới khi xóa dữ liệu app.
+  If the tool cannot be opened, the text below the button says what to do. On Android the tool is a separate Activity, the game is paused; When the window is open, that pause does not count as the player leaving the game, so return without turning on the open ad app. LevelPlay only opens Test Suite when prompted at initialization: the first click on a machine only saves the flag to `PlayerPrefs` ( `RiseOn.Ads.LevelPlay.TestSuite` ). The tester completely closes the app and then reopens it, from there the button opens the Test Suite. The flag stays on the device until app data is deleted.
 
-## Lớp và chạm
+## Layer and touch
 
-- Developer mở debugger bằng UIDocument/UI Toolkit, không cần EventSystem; game sở hữu EventSystem và input module của game. Pack không tạo hoặc xóa chúng.
-- Developer chỉnh **Debugger Order** trên trang Project Settings > RiseOn > Ads; mặc định 25000 trong dải công cụ 20000–29999. UIDocument có nền mờ phủ màn hình, nhận pointer của UI Toolkit trên cửa sổ.
-- Developer tự bỏ qua input gameplay đọc trực tiếp từ `Input`/Input System khi `AdsDebugger.IsShowing`; callback UI Toolkit không khóa các đường đọc input đó.
-- Tester ẩn banner, MRec và native trước khi mở debugger trên thiết bị: view nền tảng nằm trên nội dung Unity, chạm vào ad vẫn kích hoạt ad.
+- Developer opens debugger using UIDocument/UI Toolkit, no need for EventSystem; The game owns the EventSystem and the game's input module. Pack does not create or delete them.
+- Developer adjusts **Debugger Order** on Project Settings > RiseOn > Ads page; default 25000 in tool range 20000–29999. UIDocument has a blurred background that covers the screen, receiving the UI Toolkit pointer on the window.
+- Developers automatically bypass gameplay input reading directly from `Input` /Input System when `AdsDebugger.IsShowing` ; UI Toolkit callbacks do not block those input paths.
+- Tester hides the banner, MRec and native before opening the debugger on the device: the platform view is above the Unity content, touching the ad still activates the ad.

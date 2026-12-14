@@ -1,50 +1,53 @@
-# Lịch sử thay đổi
-
-Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Định dạng theo
-[Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo
-[Semantic Versioning](https://semver.org/lang/vi/).
+# Change log
 
 ## [Unreleased]
 
+### Fixed
+
+- Cancel pending Android full-screen covers when an ad fails or closes before Activity creation. Late Activities and old destruction callbacks cannot retain or replace a newer cover owner.
+- Preserve cover ownership through configuration recreation and reject a failed Activity launch without leaving a pending show.
+
+Any significant changes to `com.riseon.ads` are noted here. Formatted according to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), numbered according to [Semantic Versioning](https://semver.org/).
+
 ## [8.0.2] - 2026-12-09
 
-- Dev dùng theme control chung của Utils cho toàn bộ control con trong view giả lập, kể cả thanh cuộn khi nội dung tràn.
+- The developer uses the Utils general control theme for all child controls in the simulated view, including the scroll bar when the content overflows.
 
 ## [8.0.1] - 2026-12-08
 
-### Sửa lỗi
+### Bug fix
 
-- Khai báo các Unity module dùng bởi code Runtime/Editor (Screen Capture, Audio, Android JNI, JSON Serialize và IMGUI) để developer cài package vào project sạch biên dịch được.
+- Declare the Unity modules used by the Runtime/Editor code (Screen Capture, Audio, Android JNI, JSON Serialize and IMGUI) so that the developer can install the package into a clean, compilable project.
 
 
 ## [8.0.0] - 2026-12-08
 
 
-### Thay đổi
+### Change
 
-- Dev cấu hình lịch boot theo profile của Bootstrapper 4.0.0; pack khai mặc định qua `CreateDefaults()` và giữ cấu hình nghiệp vụ riêng.
-- Consumer nhận lỗi rõ khi chờ trước kích hoạt hoặc khi profile tắt step; dependency RiseOn khớp các version đã kiểm trong sandbox local.
+- Dev configures boot schedule according to Bootstrapper 4.0.0 profile; pack declares by default via `CreateDefaults()` and keeps its own business configuration.
+- The consumer receives a clear error when waiting before activating or when the profile turns off the step; RiseOn dependency matches the versions checked in the local sandbox.
 
 ## [7.0.1] - 2026-12-07
 
-### Thay đổi
+### Change
 
-- Developer cài Bootstrapper 3.0.1, Utils 5.1.3 và Serializables 3.0.0 theo bảng README. Developer mở trang Ads ở cửa sổ Project Settings hẹp thấy nhãn dài như Rewarded Interstitial và Editor Sorting Order rút bằng dấu ba chấm, tên đầy đủ nằm trong tooltip.
+- Developer installs Bootstrapper 3.0.1, Utils 5.1.3 and Serializables 3.0.0 according to README table. The developer opens the Ads page in the narrow Project Settings window and sees long labels like Rewarded Interstitial and Editor Sorting Order drawn with three dots, the full name is in the tooltip.
 
 ## [7.0.0] - 2026-12-06
 
-### Thay đổi
+### Change
 
-- Developer đọc README gốc để cấu hình `AdsSdk.Boot` qua Bootstrapper, cài đủ dependency Core và dùng RemoteConfig tùy chọn từ 2.0.0 trở lên.
-- Developer đọc tài liệu debugger theo UIDocument, EventSystem do game sở hữu và Debugger Order trên trang Ads.
-- Developer cấu hình và chạy `AdsSdk.Boot` qua Bootstrapper thay cho startup tự động; step mặc định Background, Requires Consent và Requires RemoteConfig khi cài integration tùy chọn.
-- Developer chờ kết quả Boot rồi kiểm `IsInitialized` trước khi gọi API ad; API thao tác trước ready báo lỗi rõ. SDK được khởi tạo trong step, không chờ tải ad; lỗi từng SDK có nguồn, lỗi toàn bộ giữ exception gốc và hỗ trợ Retry.
-- Developer mở debugger UIDocument không cần EventSystem; game giữ ownership EventSystem. Developer chỉnh Debugger Order trên trang Ads; debugger theo light/dark của Editor hoặc nền tảng mobile.
-- Developer bấm Create Ads settings để tạo `Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset`; developer tự chuyển asset cũ từ `Assets/RiseOn/Resources/` sang vị trí này, pack không tự di chuyển.
-- Developer giữ pack trong desktop/WebGL build; validator bỏ kiểm credentials mobile, Boot trả NotApplicable có lý do và ghi một lỗi unsupported mỗi phiên.
-- Người bảo trì kiểm catalog dùng đúng object AdsSdk.Boot để WhenReady hoàn tất theo attempt; settings mới tạo được ưu tiên hơn bộ mặc định tạm.
-- Người bảo trì dùng const PascalCase trong creative preview và chạy SourcePolicy cho worktree cùng Git snapshot trước phát hành.
-- Developer cài Bootstrapper 3.0.0, Consent 5.0.0, Utils 5.1.1 và Serializables 2.3.1 theo bảng README; developer chờ các dependency cùng đợt được served trước khi phát hành.
+- Developer reads the original README to configure `AdsSdk.Boot` via Bootstrapper, install all Core dependencies and use optional RemoteConfig from 2.0.0 or higher.
+- Developers read debugger documents according to UIDocument, EventSystem owned by the game and Debugger Order on the Ads page.
+- Developer configures and runs `AdsSdk.Boot` via Bootstrapper instead of automatic startup; default step Background, Requires Consent and Requires RemoteConfig when installing optional integration.
+- Developer waits for Boot results then checks `IsInitialized` before calling ad API; The pre-ready operation API reports a clear error. SDK is initialized in step, not waiting for ad loading; error each SDK has source, error all keep original exception and Retry support.
+- Developer opens UIDocument debugger without EventSystem; The game holds ownership EventSystem. Developer adjusts Debugger Order on Ads page; debugger according to light/dark of Editor or mobile platform.
+- Developer click Create Ads settings to create `Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset` ; The developer manually moved the old asset from `Assets/RiseOn/Resources/` to this location, the pack did not move automatically.
+- The developer keeps the pack in the desktop/WebGL build; The validator unchecks mobile credentials, Boot returns NotApplicable for a reason and logs an unsupported error every session.
+- The maintainer checks that the catalog uses the correct AdsSdk.Boot object so that WhenReady completes according to the attempt; Newly created settings take precedence over temporary defaults.
+- Maintainers use const PascalCase in creative preview and run SourcePolicy for worktree and Git snapshot before release.
+- Developer installs Bootstrapper 3.0.0, Consent 5.0.0, Utils 5.1.1 and Serializables 2.3.1 according to README table; Developers wait for dependencies in the same batch to be served before releasing.
 
 ## [6.1.0] - 2026-12-06
 
@@ -65,13 +68,13 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 
 ## [6.0.0] - 2026-12-05
 
-### Thay đổi
+### Change
 
-- Người bảo trì placeholder xem các helper tạo video, nhãn banner và nút thưởng ngay cuối hàm sử dụng; các helper dùng chung vẫn ở cấp class, giữ nguyên hành vi và callback.
-- Dev tích hợp Remote Config cài `com.riseon.remoteconfig` từ 1.0.1; picker và runtime dùng assembly `RiseOn.RemoteConfig`, giữ nguyên ID số của key và dữ liệu asset.
-- Dev nâng từ tích hợp cũ gỡ `com.riseon.firebase.remoteconfig`, cài `com.riseon.remoteconfig`, rồi đổi `using RiseOn.Firebase.RemoteConfig` trong code game thành `using RiseOn.RemoteConfig`. Dev không cài đồng thời hai ID vì asset của chúng trùng GUID. Core không giữ bridge cho package cũ; đề xuất phát hành major 6.0.0.
-- Dev build desktop/WebGL giữ các package Ads và không cần ID mobile; Core kết thúc khởi tạo sau một lỗi nền tảng, không chạy mediation/SDK. Consent dependency tối thiểu là 4.0.1.
-- Dev dùng Utils cài từ 5.0.0 theo API hiện hành; helper generator, advertising ID và placeholder nằm cuối hàm sử dụng dưới dạng static local; sáu method đứng lẻ dùng thân block, giữ nguyên hành vi.
+- The placeholder maintainer sees video creation helpers, banner labels, and reward buttons right at the end of the usage function; Shared helpers remain at the class level, retaining the same behavior and callbacks.
+- Dev integrates Remote Config and installs `com.riseon.remoteconfig` from 1.0.1; picker and runtime use assembly `RiseOn.RemoteConfig` , preserving the numeric ID of the key and asset data.
+- The dev upgraded from the old integration, removed `com.riseon.firebase.remoteconfig` , installed `com.riseon.remoteconfig` , then changed `using RiseOn.Firebase.RemoteConfig` in the game code to `using RiseOn.RemoteConfig` . Dev does not install two IDs at the same time because their assets have the same GUID. Core does not keep bridges for old packages; Proposed release of major 6.0.0.
+- Dev build desktop/WebGL keeps Ads packages and does not need mobile ID; Core ends initialization after a platform error, not running mediation/SDK. Minimum Consent dependency is 4.0.1.
+- Dev uses Utils installed from 5.0.0 according to the current API; helper generator, advertising ID and placeholder are at the end of the function used as static local; The six odd-standing methods use block bodies, keeping the behavior the same.
 
 
 ### Added
@@ -81,323 +84,179 @@ Mọi thay đổi đáng kể của `com.riseon.ads` được ghi ở đây. Đ�
 ### Changed
 
 - Editor interstitial, rewarded end card, app open and MRec placeholders apply the shared engine's rectangles, real font metrics, whole text lines and fitted creative. Native previews share this renderer.
-- Người bảo trì phát hành Core major 6.0.0 cho tích hợp RemoteConfig mới; version package giữ nguyên tới bước phát hành.
+- Maintainers release Core major 6.0.0 for new RemoteConfig integration; The version package remains the same until the release step.
 
 ## [5.0.1] - 2026-12-05
 
-### Sửa
+### Fix
 
-- Dev tích hợp màn che đọc hướng dẫn Editor dùng chung Editor Sorting Order trong dải 30000–32767 và đặt canvas game dưới số đã chọn; bảng native Android/iOS giữ thứ tự riêng.
-- Dev dùng Create Own nhận file manager và dữ liệu cùng tên; dev tự cập nhật caller trong mọi assembly và reference cần thiết theo hướng dẫn README.
-- Dev xem Ads trong Editor nhận mặc định 30000 cho mọi canvas stub và preview native qua adapter; debugger dùng 25000. Field Editor Sorting Order chỉ nhận 30000–32767, lỗi trỏ đúng field và giữ nguyên asset cũ.
-- Dev nâng cấp asset có số ngoài dải chủ động sửa Editor Sorting Order; đặt UI game dưới số đã chọn. Các layer cùng số, Step bằng 0; không dùng khoảng +100 để xen UI game giữa các lớp ad.
-- Người bảo trì dùng Build, ReadIdAsync, EnsureEventSystem và ShowLaunchAdAsync dưới dạng static local tại owner; enum Repaint dùng pattern comparison, giữ callback và lifetime.
+- The developer integrates the Editor's guide reading screen using the Editor Sorting Order in the range 30000–32767 and places the game canvas under the selected number; Native Android/iOS tables keep their own order.
+- Dev uses Create Own to receive file manager and data with the same name; The dev automatically updates the caller in all necessary assemblies and references according to the README instructions.
+- Devs viewing Ads in the Editor receive a default of 30000 for all canvas stubs and native previews via adapter; debugger uses 25000. Field Editor Sorting Order only accepts 30000–32767, error pointing to the correct field and keeping the old asset intact.
+- Dev upgrading assets with out-of-range numbers proactively edits Editor Sorting Order; Place the game UI under the selected number. For layers with the same number, Step is 0; Do not use around +100 to intersperse game UI between ad classes.
+- Maintainers use Build, ReadIdAsync, EnsureEventSystem and ShowLaunchAdAsync as local static at the owner; enum Repaint uses pattern comparison, keeps callback and lifetime.
 
 ## [5.0.0] - 2026-12-04
 
-### Cập nhật triển khai
+### Implementation update
 
-- Dev dùng Serializables tối thiểu 2.0.1 để Editor kiểm tên member EnumMap bằng `nameof`; giữ serialized keys và dữ liệu hiện có.
-- Dev build game chọn Android hoặc iOS theo dependency Consent 3.0.0; WebGL và desktop bị chặn trước build. Dev vẫn dùng preview trong Unity Editor.
-- Dev build Android bật Minify Release nhận consumer rules của cover qua androidlib.
-- Người bảo trì dùng generator được rebuild từ source, helper static local ở owner và const PascalCase; C# trong Git và archive giữ BOM + CRLF, không newline cuối.
-- Dev đọc README có bảng Thành phần và minimum khớp manifest; Create Own yêu cầu dev tự đổi caller, catalog tải khi mở trang Ads.
-- Người bảo trì dùng tooling và workflow ghim cùng revision đã duyệt, kiểm năm package trước phát hành; manifest có repository đúng thư mục và README có block cài đặt được đánh dấu.
+- Dev uses Serializables at least 2.0.1 for Editor to check EnumMap member name with `nameof` ; keep serialized keys and existing data.
+- Dev build game choose Android or iOS according to dependency Consent 3.0.0; WebGL and desktop are blocked before build. Dev still uses preview in Unity Editor.
+- Android dev builds enable Minify Release to receive cover's consumer rules via androidlib.
+- The maintainer uses a generator rebuilt from source, a static local helper in owner and const PascalCase; C# in Git and archive keeps BOM + CRLF, not last newline.
+- Dev reads README with Composition table and minimum manifest matching; Create Own requires developers to manually change the caller and download catalog when opening the Ads page.
+- Maintainers use tooling and workflow to pin and approve revisions, checking the package year before release; manifest has the repository in the correct directory and README has the installation block marked.
 
-### Đổi
+### Change
 
-- Người bảo trì preview dùng helper static local tại hàm sở hữu và member nội bộ đúng phạm vi; các form, thao tác nút và nội dung preview giữ nguyên.
+- The preview maintainer uses the static local helper at the owner function and the internal member in the correct scope; Forms, button operations, and preview content remain the same.
 
-- Ad giả trong Editor: bản mờ của creative là chính creative giả làm mờ (gradient, đĩa
-  sáng, chữ), cùng độ sáng với creative, thay cho dải gradient kéo dài sẫm dần ra mép.
-- Ad giả rewarded: nút dừng rồi nút loa là dấu trắng trong ô chữ nhật 72×40 point phủ
-  đen 30%, sát góc trái dưới video, như player của ad video; badge Ad và AdChoices sát
-  hai góc trên video. Hai nút bấm được: nút dừng dừng bộ đếm thưởng, bấm lại đếm tiếp;
-  nút loa đổi dấu tắt tiếng. End card làm mờ trang nhẹ hơn, vẫn nhận ra hình trang, và
-  lớp tối đậm hơn, đen 60% (trang còn khoảng 40% độ sáng), như end card của Google;
-  badge Ad nằm ở góc trái trên của thẻ end card thay cho góc màn hình.
-- Ad giả rewarded: trang app và end card bỏ dòng tên cửa hàng.
-- Ad giả: badge Ad và AdChoices vuông góc khi build target là Android, bo góc khi là
-  iOS.
+- Fake ad in Editor: the blurred version of the creative is the blurred fake creative itself (gradient, light disc, text), the same brightness as the creative, instead of the gradient strip that gradually darkens to the edge.
+- Fake rewarded ad: stop button and speaker button are white marks in a 72×40 point rectangular box covered with 30% black, close to the bottom left corner of the video, like the player of the video ad; Ad and AdChoices badges are close to the two corners of the video. Two pressable buttons: stop button stops the reward counter, press again to continue counting; speaker button changes mute sign. The end card dims the page lighter, still recognizing the page image, and the dark layer is darker, 60% black (the page has about 40% brightness), like Google's end card; The Ad badge is located in the upper left corner of the end card instead of the corner of the screen.
+- Fake rewarded ads: app page and end card leave out the store name line.
+- Fake Ad: Ad badge and AdChoices are perpendicular when the build target is Android, rounded when it is iOS.
 
-- Dev nâng Utils tối thiểu lên 3.0.0, Serializables lên 2.0.1 và Consent lên 3.0.0 khi dùng Ads Core mới.
-- Dev nhận `AdChainSkip.Busy` khi một chain khác đang giữ lượt full-screen; lời gọi bị từ chối không thay listener hoặc cover của lượt đang chạy.
-- Sau khi dùng Create Own, dev tự sửa caller từ danh sách lỗi RISEONADS006; nút chỉ tạo file được chọn, không đổi script hoặc chuỗi khác.
-- Dev viết manager dùng class thường, partial, không generic/nested và có constructor public không tham số; record bị chặn bằng diagnostic Error. Generator hỗ trợ tên escaped C#.
-- Dev bảo trì adapter đăng ký nguồn lỗi với `AdsSetupIssues` để trang Ads và bước kiểm build dùng cùng contract.
+- Dev upgraded minimum Utils to 3.0.0, Serializables to 2.0.1 and Consent to 3.0.0 when using new Ads Core.
+- Dev receives `AdChainSkip.Busy` when another chain is holding a full-screen turn; Rejected calls do not change the listener or cover of the running turn.
+- After using Create Own, the developer automatically fixes the caller from the error list RISEONADS006; Button only creates the selected file, without changing other scripts or strings.
+- Dev writes manager using regular class, partial, not generic/nested and has public constructor without parameters; record is blocked by diagnostic Error. Generator supports C# escaped names.
+- The dev maintaining the adapter registers the error source with `AdsSetupIssues` so that the Ads page and the build check step use the same contract.
 
-### Sửa
+### Fix
 
-- Ad giả rewarded màn ngang: video không còn đứng trên nền trắng; bản mờ của video chạy
-  từ mép trái màn hình tới mép phải video, cao hết màn hình.
-- MRec giả không còn badge Ad thứ hai cạnh tên nhà quảng cáo.
-- Banner giả bật Adaptive cao theo chiều cao anchored adaptive banner của Google cho
-  chiều rộng vùng an toàn (50 đến 90 point, không quá 15% chiều cao màn hình) thay cho 50
-  point cố định.
+- Fake ads rewarded with horizontal screens: videos no longer stand on a white background; The blurred version of the video runs from the left edge of the screen to the right edge of the video, covering the entire screen.
+- Fake MRec no longer has the second Ad badge next to the advertiser's name.
+- The fake Adaptive banner is tall according to Google's anchored adaptive banner height for a safe area width (50 to 90 points, no more than 15% of screen height) instead of a fixed 50 points.
 
-- Host giữ ownership duy nhất trước cover/listener; close, SDK failure, exception và dispose trả ownership, completion và pause đúng một lần.
-- Callback collapsible session cũ không gỡ cover của session mới.
-- Generator dùng hint name an toàn độc lập identifier, escape tên emit và DLL được rebuild từ source.
-- Dev thấy đủ bulk action qua drop-down ở trang hẹp; icon priority giữ trong field.
-- Hai assembly cover Android/iOS đều compile trong Editor, chỉ bootstrap ở platform đúng.
-- Preview giải phóng texture bản chụp do holder tạo trước khi thay ảnh và khi đóng hoặc hủy holder; texture mượn giữ ownership của caller. Ảnh chụp tạm được giải phóng cả khi blur lỗi.
-- Dev bảo trì drawer đọc helper static ngay trong owner với context tường minh; `steps` dùng internal và nameof, giữ nguyên key/initializer serialize. Const nội bộ dùng PascalCase.
+- Host holds sole ownership before cover/listener; close, SDK failure, exception and dispose return ownership, completion and pause exactly once.
+- The old session collapsible callback does not remove the cover of the new session.
+- The generator uses a secure hint name independent of the identifier, escapes the emit name, and the DLL is rebuilt from the source.
+- Dev sees enough bulk action via drop-down on narrow page; The priority icon is kept in the field.
+- Both Android/iOS cover assemblies are compiled in Editor, only bootstrap on the correct platform.
+- Preview releases the snapshot texture created by the holder before replacing the image and when closing or destroying the holder; The borrowed texture holds the caller's ownership. Temporary snapshots are released even if blur fails.
+- The developer maintains the static helper reader drawer right in the owner with an explicit context; `steps` uses internal and nameof, keeping the serialize key/initializer intact. Internal const uses PascalCase.
 
-### Nâng cấp lên 5.0.0
+### Upgrade to 5.0.0
 
-- `AdPacing.FirstSeconds`, `MinIntervalSeconds`, `AfterRewardedSeconds` đổi thành private; dev dùng `Allows(...)` cho quyết định pacing và chỉnh dữ liệu qua settings.
-- `DefaultAdsManager.PacedAd` và `ReturnAd` đổi thành private; dev bỏ lời gọi hai enum này từ tool ngoài class. Tên và giá trị key serialize giữ nguyên.
-- `AdFormatUtils.ToFullScreen` được bỏ; dev kiểm `IsFullScreen()` trước khi chọn `AdFullScreenFormat` cần dùng.
-- Dev thay constructor attribute format section bằng `AdFormatSection(title, nameof(unitMember), order)` để chỉ rõ member unit ID của format.
-- Dev nâng project theo migration của Utils 3.0.0, Serializables 2.0.0 và Consent 3.0.0.
+-  `AdPacing.FirstSeconds` , `MinIntervalSeconds` , `AfterRewardedSeconds` changed to private; Developers use `Allows(...)` for pacing decisions and adjusting data via settings.
+-  `DefaultAdsManager.PacedAd` and `ReturnAd` changed to private; Dev removes calls to these two enums from tools outside the class. The serialize key name and value remain the same.
+-  `AdFormatUtils.ToFullScreen` is dropped; Dev checks `IsFullScreen()` before selecting `AdFullScreenFormat` to use.
+- Dev replaces the constructor attribute format section with `AdFormatSection(title, nameof(unitMember), order)` to specify the member unit ID of the format.
+- Dev upgrades the project according to migration of Utils 3.0.0, Serializables 2.0.0 and Consent 3.0.0.
 
 ## [4.1.0] - 2026-11-29
 
-### Thêm
+### Added
 
-- WebGL và bản build desktop: game build được mà không phải gỡ pack. Trên nền tảng ngoài
-  Android và iOS, `AdsSdk` ghi một lỗi lúc khởi động rồi xong khởi động mà không khởi
-  động mediation nào, nên không hiện ad nào. Xem mục Nền tảng khác của README.
+- WebGL and desktop builds: the game can be built without uninstalling the package. On platforms other than Android and iOS, `AdsSdk` logs an error at startup and then boots without starting any mediation, so no ads appear. See the Other Platforms section of the README.
 
-### Đổi
+### Change
 
-- Phụ thuộc `com.riseon.consent` 2.1.0, bản build được cho WebGL. Consent 2.0.0 là bản
-  major: game đang dùng Consent 1.x cần xem CHANGELOG của gói đó.
-- Ad giả trong Editor: badge "Ad" và AdChoices bo cả 4 góc như nhau, trên mọi build
-  target và mọi format.
-- Ad giả toàn màn hình: ảnh đứng trên bản mờ của chính nó ở mọi cỡ màn hình, như trên
-  máy; bản mờ không bị làm tối và đồng tâm với ảnh.
-- Ad giả rewarded: end card hiện trên bản mờ của trang app dưới một lớp tối.
-- Ad giả app open: thanh trên cùng chạy tới mép màn hình.
+- Depends on `com.riseon.consent` 2.1.0, build for WebGL. Consent 2.0.0 is a major version: games using Consent 1.x need to see the CHANGELOG of that package.
+- Fake Ad in Editor: "Ad" badge and AdChoices cover all 4 corners equally, on all build targets and all formats.
+- Fake full-screen ad: the image stands on its own matte copy on any screen size, like on a computer; The matte copy is not darkened and is concentric with the image.
+- Fake rewarded ad: end card appears on the translucent version of the app page under a dark layer.
+- Ad fake app open: top bar runs to the edge of the screen.
 
 ## [4.0.0] - 2026-11-27
 
-Bản lớn: màu của ad không còn là setting, cách đóng ad native đi theo từng lần hiện,
-và `IAdMediationFullScreen.Show` đổi chữ ký. Xem "Nâng cấp từ 3.0.0" ở cuối bản này.
+Large version: ad color is no longer a setting, native ad closing is based on each display, and `IAdMediationFullScreen.Show` changes signature. See "Upgrading from 3.0.0" at the end of this release.
 
-### Thêm
+### Added
 
-- `AdsSdk` nhận cách đóng của riêng một lần hiện: `Show(format, close, ...)`,
-  `ShowNativeInterstitialAsync(close, ...)`, `ShowNativeAppOpenAsync(close, ...)`,
-  `ShowNativeEndCardAsync(close, ...)`, `ShowCollapsibleAsync(close, ...)`, và trong chuỗi
-  `AdChain.Then(format, close, ...)`, `ThenIf(condition, format, close, ...)`,
-  `AdCollapsibleChain.Then(close, ...)`. Không truyền thì ad đóng theo **Close** của
-  format trong mục **Formats**.
-- `AdsSdk.ShowCollapsibleAsync(onDisplayed)`: một collapsible, không cần plan.
-  `DefaultAdsManager` không có plan nào rút được thì hiện đúng một collapsible như vậy,
-  thay vì không hiện gì.
-- Mục **Native Collapsible** của Formats có **Close**, như ba format native toàn màn hình.
+-  `AdsSdk` receives its own closure once: `Show(format, close, ...)` , `ShowNativeInterstitialAsync(close, ...)` , `ShowNativeAppOpenAsync(close, ...)` , `ShowNativeEndCardAsync(close, ...)` , `ShowCollapsibleAsync(close, ...)` , and in the string `AdChain.Then(format, close, ...)` , `ThenIf(condition, format, close, ...)` , `AdCollapsibleChain.Then(close, ...)` . If not transmitted, the ad will close according to the **Close** of the format in the **Formats** section.
+-  `AdsSdk.ShowCollapsibleAsync(onDisplayed)` : a collapsible, no plan needed. `DefaultAdsManager` has no plan that can be drawn, then displays exactly such a collapsible, instead of displaying nothing.
+- The **Native Collapsible** section of Formats has **Close**, as well as three full-screen native formats.
 
-### Đổi
+### Change
 
-- `IAdMediationFullScreen.Show(format, placement, listener)` thành
-  `Show(format, placement, in AdCloseSettings close, listener)`: `close` là cách đóng của
-  lần hiện (của lời gọi, không có thì của trang), cho format native; format khác bỏ qua.
-- Màu đi theo theme sáng tối của máy, không còn setting: ô **Cover** của trang, ô màu
-  nền của các format native (`AdNativeFullScreenSettings.BackgroundColor`,
-  `AdCollapsibleSettings.BackgroundColor`) và lớp `AdNativeRectSettings` (Native MRec,
-  Native In-Feed) không còn. Màn che dưới chuỗi ad toàn màn hình là màu đen, như sau ad
-  toàn màn hình của các mạng; màn che dưới chuỗi collapsible là màu mặt của theme, đúng
-  màu panel collapsible. Ô Native MRec, Native In-Feed mặc định trong suốt, giờ luôn
-  mang màu mặt đục của theme: hình game vẽ dưới ô không còn lộ ra.
-- Các lớp ad trong Editor cách nhau 100 sorting order (trước là 1), để canvas của game
-  chen được giữa hai lớp. `AdsEditorLayers.Step` (100) cho mediation vẽ lớp riêng.
-- Trang settings: mục **Display** không còn; **Editor Sorting Order** là một mục riêng,
-  ô số nằm trên thanh, mở ra thì thấy từng lớp ad với sorting order của nó.
-- Mục **Formats**: thanh của mỗi format là một dòng gồm nút tách, ô mediation, ô key
-  Remote Config; cột tên rộng bằng tên format dài nhất. Bấm ô mediation mở drop-down
-  chọn như mọi ô chọn của trang: bấm một dòng để thêm hay bỏ mediation, kéo dòng có dấu
-  tích để đổi thứ tự. File asset ghi xuống đĩa một lần khi drop-down đóng. Ô Android và
-  ô iOS của danh sách tách nền tảng mang icon nền tảng thay cho chữ.
-- Ad giả interstitial trong Editor phủ cả màn hình trên màu mặt của theme, như ad
-  full-screen của các mạng; app open giữ thẻ giữa màn hình, game tối đi phía sau.
-- Ad giả trong Editor: nút đóng của mọi format cùng một dấu ✕ (cỡ và nét như của
-  Google); nhà quảng cáo và rating nằm một dòng, cách nhau bằng dấu `·`.
-- Phụ thuộc `com.riseon.utils` 2.1.0.
+-  `IAdMediationFullScreen.Show(format, placement, listener)` to `Show(format, placement, in AdCloseSettings close, listener)` : `close` is the expression closure (of the call, without the page tense), for native format; Other formats are ignored.
+- The color follows the light and dark theme of the device, there are no more settings: the **Cover** box of the page, the background color box of native formats ( `AdNativeFullScreenSettings.BackgroundColor` , `AdCollapsibleSettings.BackgroundColor` ) and the layer `AdNativeRectSettings` (Native MRec, Native In-Feed) are no longer available. The shade under the full-screen ad string is black, as follows the full-screen ad of the networks; The shade under the collapsible string is the theme's face color, the correct collapsible panel color. Native MRec, Native In-Feed boxes are transparent by default, but now always have the theme's opaque surface color: the game image drawn under the box is no longer visible.
+- The ad layers in the Editor are separated by 100 sorting order (previously 1), so that the game canvas can fit between the two layers. `AdsEditorLayers.Step` (100) for mediation to draw a separate layer.
+- Settings page: **Display** section no longer exists; **Editor Sorting Order** is a separate item, the number box is on the bar, when opened, you will see each ad class with its sorting order.
+- **Formats** section: the bar of each format is a line including a split button, a mediation box, and a Remote Config key box; The name column is as wide as the longest format name. Click the mediation box to open the drop-down selection like any page selection box: click a line to add or remove mediation, drag the line with the check mark to change the order. The asset file is written to disk once when the drop-down closes. The Android and iOS boxes of the platform separation list have platform icons instead of text.
+- Fake interstitial ads in the Editor cover the entire screen on the theme's face, like full-screen ads on networks; app open keep the card in the middle of the screen, the game darkens behind.
+- Fake ad in Editor: close button of all formats has the same ✕ (size and stroke as Google's); Advertiser and rating are on one line, separated by `·` .
+- Depends on `com.riseon.utils` 2.1.0.
 
-### Sửa
+### Fix
 
-- Hiệu ứng trên trang (gập mở, chuyển giữa một và hai dòng) không còn đứng giữa chừng
-  tới khi di chuột.
+- Page animations (folding open, switching between one and two lines) no longer freeze on hover.
 
-### Nâng cấp từ 3.0.0
+### Upgrade from 3.0.0
 
-1. Mediation game tự viết: thêm tham số `in AdCloseSettings close` vào
-   `IAdMediationFullScreen.Show`; format native dùng nó để đặt nút đóng.
-2. Code đọc `AdNativeFullScreenSettings.BackgroundColor`,
-   `AdCollapsibleSettings.BackgroundColor`, `AdFormatSettings.NativeMRec`,
-   `AdFormatSettings.NativeInFeed` hay `AdNativeRectSettings` thì bỏ đi; màu theo theme
-   máy, không đặt được. `new AdNativeFullScreenSettings(color, close)` thành
-   `new AdNativeFullScreenSettings(close)`.
-3. `AdsSdk.ShowCollapsibleAsync(null)` báo CS0121 (cả `(Action)` lẫn
-   `(AdCollapsiblePlan)` đều nhận `null`): bỏ đối số, hoặc ghi rõ kiểu, ví dụ
-   `ShowCollapsibleAsync((Action)null)`.
-4. Ô Native MRec, Native In-Feed giờ đục: game nào để hình game lộ qua nền trong suốt
-   của ô thì hình đó không còn lộ. Placeholder cho lúc chưa có ad vẫn cần.
-5. Canvas của game đặt sorting order theo bước 1 giữa các lớp ad trong Editor thì đặt lại
-   theo bước 100 (xem bảng lớp trong README).
-6. Giá trị **Cover** và màu nền đã đặt trên trang mất khi asset lưu lại; không cần làm gì.
+1. Self-written game mediation: add parameter `in AdCloseSettings close` to `IAdMediationFullScreen.Show` ; native format uses it to set the close button.
+2. Code reading `AdNativeFullScreenSettings.BackgroundColor` , `AdCollapsibleSettings.BackgroundColor` , `AdFormatSettings.NativeMRec` , `AdFormatSettings.NativeInFeed` or `AdNativeRectSettings` is discarded; color according to device theme, cannot be set. `new AdNativeFullScreenSettings(color, close)` to `new AdNativeFullScreenSettings(close)` .
+3.  `AdsSdk.ShowCollapsibleAsync(null)` reports CS0121 (both `(Action)` and `(AdCollapsiblePlan)` receive `null` ): omit the argument, or specify the type, for example `ShowCollapsibleAsync((Action)null)` .
+4. Native MRec and Native In-Feed boxes are now opaque: any game that leaves the game image exposed through the transparent background of the box will no longer show that image. Placeholder for when there is no ad but still needed.
+5. The game's canvas sets the sorting order according to step 1 between ad classes in the Editor, then resets it to step 100 (see class table in README).
+6. The **Cover** value and background color set on the page are lost when the asset is saved; no need to do anything.
 
 ## [3.0.0] - 2026-11-26
 
-Bản lớn: luật của game rời pack sang lớp manager, lớp nền `AdsManagerBase` không còn.
-Xem "Nâng cấp từ 2.0.0" ở cuối bản này.
+Large version: game rules moved from pack to manager class, base class `AdsManagerBase` no longer exists. See "Upgrading from 2.0.0" at the end of this release.
 
-### Đổi
+### Change
 
-- Pack không còn luật của game: `AdsSdk` hiện đúng cái được gọi. Remove-ads, giãn cách
-  (First After, Min Interval, After Rewarded), end card nối sau ad, ad khi quay lại game
-  và lúc mở game (mục **On Return To Game** của trang, giờ là Manager > App Open của
-  `DefaultAdsManager`), Auto Show của banner và các plan collapsible rời trang settings và
-  lớp nền; chúng nằm trong `DefaultAdsManager`, lớp manager pack chạy khi game không có
-  lớp riêng. Ô **Included In Remove Ads**, **Use Native End Card** và các ô giãn cách của
-  mục Formats không còn; giá trị đã đặt trên trang không chuyển sang, game đặt lại trong
-  mục Manager.
-- `AdsManagerBase` thay bằng interface `IAdsManager`. Lớp manager cài nó (`public
-  partial class AdsManager : IAdsManager`) và cài tường minh `Started` (`void
-  IAdsManager.Started()`), chỉ pack gọi được, một lần khi scene đầu đã load. Dừng game
-  trong Editor dưới ad full-screen là `IEditorPauseHandler` của `com.riseon.utils`.
-  Source generator gắn thêm `sealed`; lỗi mới: lớp abstract (`RISEONADS005`), interface
-  kế thừa `IAdsManager` (`RISEONADS004`); `RISEONADS006` xem `DefaultAdsManager` ở
-  dưới. Các member `virtual` của lớp nền
-  (`AdsRemoved`, `PacingAllows`, `OnDisplayed`...) không còn: game viết luật của mình
-  trong lớp, và nghe sự kiện thẳng từ `AdsSdk`.
-- `AdsSdk` có hàm show riêng cho từng format full-screen, nhận placement:
-  `ShowInterstitialAsync`, `ShowRewardedAsync`, `ShowRewardedInterstitialAsync`,
-  `ShowAppOpenAsync`, `ShowNativeInterstitialAsync`, `ShowNativeAppOpenAsync`,
-  `ShowNativeEndCardAsync`; `ShowCollapsibleAsync(plan, onDisplayed)` hiện các bước
-  của một plan.
-- `CreateNativeMRec`, `CreateNativeInFeed` gọi trước `IsInitialized` không còn ném:
-  ô nhận khối khi mediation phục vụ format khởi động xong, giữ chỗ và trạng thái bật
-  game đã đặt. Vì vậy `HasCell` cũng là `false` tới lúc đó, không chỉ khi format tắt;
-  game muốn biết format có mediation phục vụ thì dùng `AdsSdk.Serves(format)`.
-- Danh sách mediation tách nền tảng không còn ô **Editor uses**: Editor dùng danh
-  sách của build target đang chọn (iOS, hay Android cho mọi target khác).
-- Ad giả trong Editor vẽ lại: interstitial là một thẻ (ảnh, logo, tên, mô tả, nút
-  Install hình viên thuốc) cùng bố cục với ad native của AdMob.Native, nút đóng tròn;
-  rewarded là trang app với nhãn "Reward in N seconds" và end card, màn dọc thì dải
-  video cao hết phần trống của trang; app open có thanh
-  "Continue to app" trên cùng thẻ đó, game tối đi phía sau; banner và MRec có logo,
-  chữ, nút và dấu AdChoices; màu theo theme sáng/tối của Editor. Game view nằm ngang
-  thì ad giả xếp ngang (ảnh hay video bên trái); thẻ không rộng quá 440 point nên trên
-  tablet đứng giữa. Nút Install mở trang của mediation phục vụ ad.
-- `IAdMediationFullScreen.Show(format, listener)` thành `Show(format, placement,
-  listener)`; constructor `AdImpression` nhận thêm `placement` (tùy chọn). Mediation
-  game tự viết thêm tham số này và truyền placement cho SDK nếu SDK nhận.
-- `AdChainSkip`: `Removed` và `Pacing` bỏ, thêm `Suppressed` (format bị
-  `AdsSdk.SetSuppressed` chặn). Chuỗi lấy từ `AdsSdk.Chain()`; giãn cách là việc của
-  lớp manager (`DefaultAdsManager.Allows`), không còn trong chuỗi.
-- Chuỗi chỉ có một ad App Open không có màn che: game lộ ra quanh ad, banner, MRec và
-  ô native rời màn hình trong lúc nó hiện.
-- Trên trang, khi cài, cập nhật, gỡ adapter hay network, nút vừa bấm quay tại chỗ thay
-  cho dòng quay ở đầu danh sách (`PackageJobs` của `com.riseon.utils` 2.0.0).
-- Phụ thuộc lên bản phát hành cùng đợt: `com.riseon.utils` 2.0.0,
-  `com.riseon.serializables` 1.0.6.
+- Pack no longer has game rules: `AdsSdk` shows exactly what it is called. Remove-ads, spacing (First After, Min Interval, After Rewarded), end card after ad, ad when returning to the game and when opening the game (**On Return To Game** section of the page, now Manager > App Open of `DefaultAdsManager` ), Auto Show of banners and collapsible plans leaving the settings page and background layer; they are in `DefaultAdsManager` , the manager pack class that runs when the game doesn't have its own class. The **Included In Remove Ads**, **Use Native End Card** and spacing boxes of the Formats section no longer exist; The value set on the page does not transfer, the game resets in the Manager section.
+-  `AdsManagerBase` is replaced by interface `IAdsManager` . The manager class sets it ( `public partial class AdsManager : IAdsManager` ) and explicitly sets `Started` ( `void IAdsManager.Started()` ), only the pack can be called, once when the first scene has loaded. Stop the game in Editor under full-screen ad as `IEditorPauseHandler` of `com.riseon.utils` . Source generator appended `sealed` ; new error: abstract class ( `RISEONADS005` ), inherited interface `IAdsManager` ( `RISEONADS004` ); `RISEONADS006` see `DefaultAdsManager` below. The `virtual` members of the base class ( `AdsRemoved` , `PacingAllows` , `OnDisplayed` ...) are no longer available: the game writes its rules in the class, and listens to events straight from `AdsSdk` .
+-  `AdsSdk` has a separate show function for each full-screen format, receiving placement: `ShowInterstitialAsync` , `ShowRewardedAsync` , `ShowRewardedInterstitialAsync` , `ShowAppOpenAsync` , `ShowNativeInterstitialAsync` , `ShowNativeAppOpenAsync` , `ShowNativeEndCardAsync` ; `ShowCollapsibleAsync(plan, onDisplayed)` shows the steps of a plan.
+-  `CreateNativeMRec` , `CreateNativeInFeed` call before `IsInitialized` no longer throws: box receives block when format serving mediation finishes booting, holds place and enabled game state set. So `HasCell` is also `false` until then, not just when formatting is off; If the game wants to know if the format is served by mediation, use `AdsSdk.Serves(format)` .
+- The platform-separated mediation list no longer has **Editor uses**: Editor uses the list of the currently selected build target (iOS, or Android for all other targets).
+- Fake ad in Editor redrawn: interstitial is a tag (image, logo, name, description, pill-shaped Install button) with the same layout as native ad of AdMob.Native, round button; rewarded is the app page with the label "Reward in N seconds" and the end card, the vertical screen has the video strip reaching the top of the empty part of the page; open app has a "Continue to app" bar on the same tab, dark game goes behind; banners and MRecs with logos, text, buttons and AdChoices marks; Color according to Editor's light/dark theme. If the game view is horizontal, the fake ad will be placed horizontally (picture or video on the left); The card should not be wider than 440 points so it should stand in the middle on the tablet. The Install button opens the mediation page serving ads.
+-  `IAdMediationFullScreen.Show(format, listener)` to `Show(format, placement, listener)` ; constructor `AdImpression` receives additional `placement` (optional). The mediation game itself writes this parameter and passes the placement to the SDK if the SDK receives it.
+-  `AdChainSkip` : `Removed` and `Pacing` removed, added `Suppressed` (format blocked by `AdsSdk.SetSuppressed` ). String taken from `AdsSdk.Chain()` ; Spacing is the job of the manager class ( `DefaultAdsManager.Allows` ), no longer in the chain.
+- The sequence has only one App Open ad with no cover: the game is exposed around the ad, the banner, MRec, and the native box leave the screen while it appears.
+- On the page, when installing, updating, removing an adapter or network, the button you just clicked rotates in place instead of the rotating line at the top of the list ( `PackageJobs` of `com.riseon.utils` 2.0.0).
+- Depends on the same release: `com.riseon.utils` 2.0.0, `com.riseon.serializables` 1.0.6.
 
-### Thêm
+### Added
 
-- `AdsSdk.SetSuppressed(format, on)`, `IsSuppressed(format)`: chặn một format, như
-  khi người chơi mua remove-ads. Format full-screen bị chặn thì bị bỏ khỏi mọi chuỗi,
-  format có thưởng thì thưởng luôn; banner, MRec và ô native rời màn hình và quay
-  lại khi thả; chuỗi collapsible đang chạy bị cắt.
-- `AdPacing`: field giãn cách một format cho lớp manager, mỗi ô có key Remote Config,
-  trang vẽ mỗi field một mục gập mở; `Allows(format, sharing)` cho hai format cùng lấp
-  một lúc dùng chung một giãn cách. `AdCollapsiblePlan.Pick(plans)` bốc một plan theo
-  weight.
-- `AdsSdk.Launches` và `AdsSdk.SecondsSinceDisplay(format)` thành public.
-- `AdsSdk.Serves(format)`: danh sách ưu tiên của format có mediation trên nền tảng này,
-  cho lựa chọn của game như ẩn nút của format không mediation nào phục vụ.
-- `DefaultAdsManager`: lớp manager pack chạy khi game không có lớp riêng, các luật
-  phần lớn game của studio chạy, game gọi qua `DefaultAdsManager.Ins`. Ngoài các luật
-  rời lớp nền ở trên: interstitial từ level nào (**From Level**), interstitial và
-  native interstitial chung một giãn cách (app open và native app open cũng vậy),
-  `AdsOff` cho tester, sự kiện `Opportunity` mỗi lần luật cho một lần hiện đi qua.
-  Nút **Create Own**, bên phải ô script trên thanh Manager, chép nó thành lớp của game
-  cùng các giá trị đang đặt, và đổi các chỗ gọi `DefaultAdsManager` trong `Assets` sang
-  lớp đó; lời gọi còn sót trong assembly thấy được lớp của game báo lỗi `RISEONADS006`.
-  Trang không còn hộp vàng kèm nút **New script** khi project chưa có manager: thay vào đó
-  là hộp thông tin, không dừng build, không in cảnh báo.
-- `AdImpression.Placement`: placement của lần show đi cùng doanh thu.
-- Mọi field `AdRemoteSetting` của lớp manager có ô chọn key Remote Config, và build
-  dừng khi key của nó không còn trong Remote Config. Project không có
-  `com.riseon.firebase.remoteconfig` thì ô đó mờ, ghi **No Remote Config**.
-- Ô chọn key Remote Config cho danh sách mediation của một format nằm ở cuối dòng
-  **Mediations** (dòng tên khi đã tách theo nền tảng), như ô key của mọi field khác;
-  dòng **Mediations Remote Key** riêng không còn, và không còn bị ẩn khi thiếu pack
-  Remote Config.
+-  `AdsSdk.SetSuppressed(format, on)` , `IsSuppressed(format)` : block a format, like when a player buys remove-ads. If a full-screen format is blocked, it will be removed from all chains, if a format has a reward, it will be rewarded; banner, MRec, and native tiles leave the screen and return on release; The running collapsible thread is cut off.
+-  `AdPacing` : field spaced in a format for the manager class, each cell has a Remote Config key, the page draws each field as a folded item; `Allows(format, sharing)` allows two formats to be filled at the same time using the same spacing. `AdCollapsiblePlan.Pick(plans)` pick a plan according to weight.
+- Make `AdsSdk.Launches` and `AdsSdk.SecondsSinceDisplay(format)` public.
+-  `AdsSdk.Serves(format)` : priority list of formats that have mediation on this platform, for game options such as hiding buttons of formats that are not served by mediation.
+-  `DefaultAdsManager` : manager pack class runs when the game doesn't have its own class, the rules of most studio games run, the game calls through `DefaultAdsManager.Ins` . In addition to the rules for leaving the base layer above: interstitial from any level (**From Level**), interstitial and native interstitial share the same spacing (app open and native app open too), `AdsOff` for testers, event `Opportunity` each time the rule for one current passes. The **Create Own** button, to the right of the script box on the Manager bar, copies it to the game's class with the set values, and changes the `DefaultAdsManager` calls in `Assets` to that class; Calls left in the assembly show the game's class reporting error `RISEONADS006` . The page no longer has a yellow box with a **New script** button when the project does not have a manager: instead there is an information box, which does not stop the build and does not print a warning.
+-  `AdImpression.Placement` : placement of shows associated with revenue.
+- Every field `AdRemoteSetting` of the manager class has a Remote Config key check box, and the build stops when its key is no longer in Remote Config. If the project does not have `com.riseon.firebase.remoteconfig` , the box will be dim and write **No Remote Config**.
+- The Remote Config key check box for a format's mediation list is at the end of the **Mediations** line (name line when separated by platform), like the key box for all other fields; The separate **Mediations Remote Key** line is no longer available, and is no longer hidden when a Remote Config pack is missing.
 
-### Bỏ
+### Cancel
 
-- `AdsManagerBase` cùng mọi member của nó (xem Nâng cấp).
-- `AdPacingSettings` (thay bằng `AdPacing`), `AdReturnSettings`, `AdReturnFormat`
-  (thay bằng `DefaultAdsManager.ReturnAd`), `AdPlatform`.
-- `AdFormatSettings.RemoveAdsTakes`, `PacingOf`, `EndCardFollows`, và các property
-  giãn cách `Interstitial`, `RewardedInterstitial`, `AppOpen`;
-  `AdBannerSettings.AutoShow`; `AdCollapsibleSettings.Pacing`, `Plans`;
-  `AdNativeFullScreenSettings.Pacing` và tham số `pacing` của constructor;
-  `AdsSettings.ReturnToGame`. `AdsSettings.Manager` có kiểu `IAdsManager`.
+-  `AdsManagerBase` and all its members (see Upgrade).
+-  `AdPacingSettings` (replaced with `AdPacing` ), `AdReturnSettings` , `AdReturnFormat` (replaced with `DefaultAdsManager.ReturnAd` ), `AdPlatform` .
+-  `AdFormatSettings.RemoveAdsTakes` , `PacingOf` , `EndCardFollows` , and spacing properties `Interstitial` , `RewardedInterstitial` , `AppOpen` ; `AdBannerSettings.AutoShow` ; `AdCollapsibleSettings.Pacing` , `Plans` ; `AdNativeFullScreenSettings.Pacing` and constructor parameter `pacing` ; `AdsSettings.ReturnToGame` . `AdsSettings.Manager` has model `IAdsManager` .
 
-### Nâng cấp từ 2.0.0
+### Upgrade from 2.0.0
 
-1. Cất code riêng trong lớp `AdsManager : AdsManagerBase` của game ra chỗ khác rồi xóa
-   lớp đó. Pack chạy `DefaultAdsManager`; đặt lại giãn cách, end card, remove-ads, ad
-   khi quay lại game trong mục Manager của trang (giá trị cũ trên trang không chuyển
-   sang).
-2. Đổi lời gọi `AdsManager.Ins.…` để project compile lại:
-   - sang `DefaultAdsManager.Ins`: `ShowInterstitialAsync`, `ShowRewardedAsync`,
-     `ShowRewardedInterstitialAsync`, `ShowNativeInterstitialAsync`, `CanShowRewarded`,
-     `CanShowRewardedInterstitial`, `ShowCollapsibleAsync`, `CanShowCollapsible`,
-     `ShowBanner`, `HideBanner`, `ReturnAdBlocked`; `ShowAppOpenAsync`,
-     `ShowNativeAppOpenAsync`, `ShowNativeEndCardAsync` thành
-     `ShowAsync(AdFullScreenFormat.AppOpen, placement)` (`NativeAppOpen`,
-     `NativeEndCard`), vẫn theo giãn cách;
-     `CanShowInterstitial`, `CanShowNativeInterstitial` giờ là hàm nhận `level`;
-   - sang `AdsSdk`: `IsInitialized`, `WaitUntilInitializedAsync`, `IsShowingFullScreen`,
-     `ShowMRec`, `HideMRec`, `CreateNativeMRec`, `CreateNativeInFeed`, `Chain()`,
-     `CollapsibleChain()`, `HideCollapsible()`, và các sự kiện (`Paid`, `Displayed`,
-     `PlayerReturned`...), cùng tên;
-   - `CanShowAppOpen`, `CanShowNativeAppOpen`, `CanShowNativeEndCard`: dùng
-     `DefaultAdsManager.Ins.ReturnFormat`, hay `AdsSdk.IsReady(format) &&
-     DefaultAdsManager.Ins.Allows(format)`;
-   - `override AdsRemoved` và `RefreshAdsRemoved()`: gọi `SetAdsRemoved(owned)` mỗi lần
-     mở game và khi quyền sở hữu đổi;
-   - `OnShowRequested`: nghe `DefaultAdsManager.Ins.Opportunity`, đến sau khi luật cho
-     qua (không còn trước luật);
-   - `Launches`, `SecondsSinceDisplay`, `SecondsSinceCollapsible`: `AdsSdk.Launches`,
-     `AdsSdk.SecondsSinceDisplay(format)` (`AdFormat.NativeCollapsible` cho collapsible);
-     `DrawCollapsiblePlan`: `AdCollapsiblePlan.Pick`.
-3. Game cần luật riêng thì bấm **Create Own** trên thanh Manager (nút chỉ hiện khi
-   project chưa có lớp manager, và từ chối khi đã có type cùng tên). Nút chép
-   `DefaultAdsManager` thành lớp của game và đổi các lời gọi `DefaultAdsManager` ở bước 2
-   sang lớp đó; đưa code đã cất ở bước 1 vào lớp này.
-4. `OnAttached` thay bằng `void IAdsManager.Started()`, chạy sau khi scene đầu load
-   (không còn trước scene đầu).
-5. `override PauseInEditor` thay bằng một lớp cài `IEditorPauseHandler`
-   (`OnPause`, `OnResume`) của `com.riseon.utils`.
-6. Code đọc `AdChainResult.Skip` thì đổi `Removed`, `Pacing` sang `Suppressed`.
+1. Store the separate code in the game's `AdsManager : AdsManagerBase` class somewhere else and then delete that class. Pack run `DefaultAdsManager` ; reset spacing, end card, remove-ads, ad when returning to the game in the Manager section of the page (old values ​​on the page do not carry over).
+2. Change the call to `AdsManager.Ins.…` to recompile the project:
+   - to `DefaultAdsManager.Ins` : `ShowInterstitialAsync` , `ShowRewardedAsync` , `ShowRewardedInterstitialAsync` , `ShowNativeInterstitialAsync` , `CanShowRewarded` , `CanShowRewardedInterstitial` , `ShowCollapsibleAsync` , `CanShowCollapsible` , `ShowBanner` , `HideBanner` , `ReturnAdBlocked` ; `ShowAppOpenAsync` , `ShowNativeAppOpenAsync` , `ShowNativeEndCardAsync` to `ShowAsync(AdFullScreenFormat.AppOpen, placement)` ( `NativeAppOpen` , `NativeEndCard` ), still following spacing; `CanShowInterstitial` , `CanShowNativeInterstitial` are now functions that receive `level` ;
+   - to `AdsSdk` : `IsInitialized` , `WaitUntilInitializedAsync` , `IsShowingFullScreen` , `ShowMRec` , `HideMRec` , `CreateNativeMRec` , `CreateNativeInFeed` , `Chain()` , `CollapsibleChain()` , `HideCollapsible()` , and events ( `Paid` , `Displayed` , `PlayerReturned` ...), same name;
+   - `CanShowAppOpen`, `CanShowNativeAppOpen`, `CanShowNativeEndCard`: use `DefaultAdsManager.Ins.ReturnFormat`, or `AdsSdk.IsReady(format) && DefaultAdsManager.Ins.Allows(format)`;
+   -  `override AdsRemoved` and `RefreshAdsRemoved()` : call `SetAdsRemoved(owned)` every time the game is opened and when ownership changes;
+   -  `OnShowRequested` : listen to `DefaultAdsManager.Ins.Opportunity` , comes after the law passes (no longer before the law);
+   - `Launches`, `SecondsSinceDisplay`, `SecondsSinceCollapsible`: `AdsSdk.Launches`, `AdsSdk.SecondsSinceDisplay(format)` (`AdFormat.NativeCollapsible` for collapsible); `DrawCollapsiblePlan`: `AdCollapsiblePlan.Pick`.
+3. If the game needs its own rules, click **Create Own** on the Manager bar (the button only appears when the project does not have a manager class, and is rejected when there is a type with the same name). The button copies `DefaultAdsManager` to the game's class and changes the `DefaultAdsManager` calls in step 2 to that class; Put the code saved in step 1 into this class.
+4.  `OnAttached` replaced by `void IAdsManager.Started()` , runs after the first scene loads (no longer before the first scene).
+5.  `override PauseInEditor` is replaced by a class that implements `IEditorPauseHandler` ( `OnPause` , `OnResume` ) of `com.riseon.utils` .
+6. If the code reads `AdChainResult.Skip` , change `Removed` , `Pacing` to `Suppressed` .
 
 ## [2.0.0] - 2026-11-20
 
-### Đổi
+### Change
 
-- `AdFormatExt` đổi tên thành `AdFormatUtils`, theo luật đặt tên lớp extension của các
-  pack RiseOn. Gọi kiểu extension (`format.IsFullScreen()`) không phải sửa; code gọi
-  `AdFormatExt.X(...)` thì đổi tên lớp.
-- `AdUnitTestAttribute.Ios` đổi tên thành `IOS`, theo luật viết hoa từ viết tắt hai chữ.
-  Adapter tự viết đọc field này thì đổi theo.
-- Cần Unity 6000.3, bản đang dùng để phát triển, thay cho 6000.0 chưa từng được thử:
-  `package.json` ghi `unity`, nên Package Manager không cài pack vào project Unity cũ
-  hơn.
-- Phụ thuộc RiseOn lên bản phát hành cùng đợt: `com.riseon.consent` 1.0.2,
-  `com.riseon.utils` 1.0.18, `com.riseon.serializables` 1.0.5.
+-  `AdFormatExt` was renamed `AdFormatUtils` , following the extension class naming rules of RiseOn packs. Calling the extension type ( `format.IsFullScreen()` ) is not required; code called `AdFormatExt.X(...)` then change the class name.
+-  `AdUnitTestAttribute.Ios` was renamed `IOS` , following the two-letter acronym capitalization rule. The adapter writes itself, reads this field and changes accordingly.
+- Need Unity 6000.3, the version being used for development, instead of 6000.0, which has never been tried: `package.json` records `unity` , so Package Manager does not install the package into the older Unity project.
+- RiseOn depends on the same release: `com.riseon.consent` 1.0.2, `com.riseon.utils` 1.0.18, `com.riseon.serializables` 1.0.5.
 
 ## [1.0.1] - 2026-11-20
 
-### Sửa
+### Fix
 
-- Project chưa có Odin Inspector: mọi assembly của pack dùng Odin được bỏ qua, và chỉ còn một lỗi
-  nói pack cần Odin; trước đó project báo thêm hàng loạt lỗi compile khó hiểu.
+- The project does not yet have an Odin Inspector: all assemblies of packs that use Odin are ignored, and there is only one error that says the pack needs Odin; Previously, the project reported a series of confusing compile errors.
 
 ## [1.0.0] - 2026-11-20
 
-Bản đầu tiên.
+First version.

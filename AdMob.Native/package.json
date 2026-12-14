@@ -20,5 +20,10 @@
     "type": "git",
     "url": "https://github.com/riseongamestudio/Ads.git",
     "directory": "AdMob.Native"
-  }
+  },
+  "keywords": [
+    "ads",
+    "admob",
+    "native-ads"
+  ]
 }

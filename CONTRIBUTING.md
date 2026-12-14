@@ -1,12 +1,12 @@
-# Đóng góp RiseOn Ads
+# Contribute RiseOn Ads
 
-Tác giả và reviewer đọc chuẩn revision 1 tại [CONTRIBUTING](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/CONTRIBUTING.md), [code](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/standards/code.md), [Editor UI](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/standards/editor-ui.md), [tài liệu](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/standards/documentation.md) và [phát hành](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/standards/release.md).
+Authors and reviewers read standard revision 1 at [CONTRIBUTING ](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/CONTRIBUTING.md) , [code ](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/standards/code.md) , [Editor UI ](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/standards/editor-ui.md) , [documentation ](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/standards/documentation.md) ] and [release ](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/standards/release.md) .
 
-Tác giả giữ C# UTF-8 BOM, CRLF, không newline cuối, const PascalCase, field private/internal lowerCamelCase và comment tiếng Anh Mỹ. Helper chỉ có một owner là static local ở cuối owner; tham số context truyền instance tường minh. Tác giả đổi API trực tiếp, ghi cách nâng cấp trong CHANGELOG [Unreleased] và đề xuất semver; không thêm shim hoặc tự tăng version. Người sửa UI dùng Utils và kiểm ảnh/thao tác thực; lint chưa chứng minh native runtime hoặc UX.
+The author keeps the C# UTF-8 BOM, CRLF, no final newline, const PascalCase, private/internal field lowerCamelCase and US English comments. Helper has only one owner which is static local at the end of owner; The context parameter passes the instance explicitly. The author changed the API directly, recorded the upgrade method in CHANGELOG [Unreleased] and suggested semver; Do not add shim or manually increase version. UI editors use Utils and check real images/actions; lint has not yet proven native runtime or UX.
 
-## Kiểm local
+## Check local
 
-Người kiểm cần Git, Python 3.11+, Unity 6000.3.19f1 với module Android/iOS và Odin có license. Người kiểm chạy từ gốc repo, đặt mọi output ngoài repo:
+Testers need Git, Python 3.11+, Unity 6000.3.19f1 with Android/iOS module and licensed Odin. The tester runs from the root of the repo, placing all output outside the repo:
 
 ```powershell
 $bundle = python tools/riseon.py bootstrap | ConvertFrom-Json
@@ -15,15 +15,15 @@ python tools/riseon.py check --all --worktree --json-output D:/Temp/Ads-worktree
 python tools/riseon.py check --all --ref HEAD --json-output D:/Temp/Ads-ref.json
 ```
 
-Người kiểm dùng [sandbox recipe](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/sandbox.md), chép cả năm package vào project thử ngoài repo. Người kiểm chạy Unity batchmode với timeout hữu hạn, có Odin cho Editor/Android/iOS và thiếu Odin để xác nhận chỉ Requirements báo lỗi. Người sửa JNI kiểm consumer rules qua Gradle đến app minified; người sửa lifecycle chạy ca callback muộn, cancellation, Dispose và recovery SDK. Người thiếu module/license đọc [phân quyền](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/access.md) và ghi phần chưa kiểm.
+The tester uses [sandbox recipe ](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/sandbox.md) , copies all five packages into a test project outside the repo. Tester runs Unity batchmode with finite timeout, has Odin for Editor/Android/iOS and lacks Odin to confirm only Requirements reports errors. JNI editor checks consumer rules through Gradle to minified app; Lifecycle fixer runs late callbacks, cancellation, Dispose and recovery SDK. The person lacking the module/license reads [authorization ](https://github.com/riseongamestudio/upm/blob/c828f14202f77ead2ceb4c362be03f0cd00497c5/docs/access.md) and writes the unchecked part.
 
-Người bảo trì chỉ đổi pin sau review, đồng bộ SHA/digest trong riseon-tooling.json với uses/with.tooling-sha của lint và release. Người nhận pin kiểm bootstrap từ cache trống và các liên kết chuẩn tại cùng revision trước bàn giao; kiểm local không xác nhận Actions đã chạy. Người commit stage đúng file của mình, kiểm raw Git/archive với core.autocrlf=false và giữ file đang có owner khác. Người phát hành theo runbook chung, mỗi tag một package và một lần push; quyền phát hành được giao riêng.
+The maintainer only changed the pin after review, synchronized the SHA/digest in riseon-tooling.json with uses/with.tooling-sha of lint and release. Recipient pin checks bootstrap from empty cache and canonical links at the same revision before handover; Local check does not confirm Actions have run. The committer properly stages their file, checks the raw Git/archive with core.autocrlf=false and keeps the file with a different owner. Publishers follow a common runbook, each tag has one package and one push; Issuing rights are assigned separately.
 
-## Kiểm naming và spelling trên source
+## Check naming and spelling on source
 
-Người sửa C# chạy bộ kiểm Roslyn trước commit. Bộ kiểm đọc toàn bộ năm package, kể cả nhánh `#if` bị tắt: const phải PascalCase; tên do preview sở hữu và comment dùng Gray/gray. Chuỗi rich-text và tên API bên ngoài được giữ nguyên. Bộ kiểm không thay thế compile Unity.
+The C# editor runs the Roslyn checker before committing. The tester reads all five packages, including the disabled `#if` branch: right const PascalCase; The name is owned by the preview and the comment uses Gray/gray. The rich-text string and external API name are preserved. The checker does not replace compile Unity.
 
-Người có .NET SDK 8 chạy:
+People with .NET SDK 8 run:
 
 ```powershell
 dotnet run --project tools/SourcePolicy -- --self-test
@@ -31,11 +31,11 @@ dotnet run --project tools/SourcePolicy -- . --worktree -
 dotnet run --project tools/SourcePolicy -- . --ref HEAD
 ```
 
-Người chỉ có Unity dùng compiler đi kèm, đặt output ngoài repo:
+Unity-only users use the included compiler, placing output outside the repo:
 
 ```powershell
 python tools/check_source.py --unity-data "C:/Program Files/Unity/Hub/Editor/6000.3.19f1/Editor/Data" --workdir D:/Temp/Ads-source-policy
 python tools/check_source.py --unity-data "C:/Program Files/Unity/Hub/Editor/6000.3.19f1/Editor/Data" --workdir D:/Temp/Ads-source-policy --ref HEAD
 ```
 
-Người review kiểm lại raw commit, không dùng candidate hoặc bản chép đã sửa để kết luận HEAD đạt. Job `source-policy` trong lint chạy fixture và kiểm HEAD; tác giả giữ diff của owner khác ngoài index khi commit phần sửa riêng.
+The reviewer checks the raw commit, not using candidates or edited copies, to conclude that HEAD passes. Job `source-policy` in lint runs fixture and checks HEAD; The author keeps the owner's diff other than the index when committing a separate edit.

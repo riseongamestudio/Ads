@@ -1,53 +1,48 @@
 # RiseOn.Ads.LevelPlay
 
-Mediation Unity LevelPlay cho `com.riseon.ads`.
+Mediation Unity LevelPlay for `com.riseon.ads`.
 
-Package `com.riseon.ads.levelplay`, namespace `RiseOn.Ads.LevelPlay`, mediation id
-`levelplay`.
+Package `com.riseon.ads.levelplay`, namespace `RiseOn.Ads.LevelPlay`, mediation id `levelplay`.
 
-## Mục lục
+## Contents
 
-- [Yêu cầu](#yêu-cầu)
-- [Cài đặt](#cài-đặt)
-- [Tổng quan](#tổng-quan)
-- [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
-- [Định dạng](#định-dạng)
-- [Những điều cần biết](#những-điều-cần-biết)
-- [Setting của SDK](#setting-của-sdk)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Overview](#overview)
+- [Quick start](#quick-start)
+- [Format](#format)
+- [Things to know](#things-to-know)
+- [Setting of SDK](#setting-of-sdk)
 - [Network](#network)
-- [Thành phần](#thành-phần)
-- [Lịch sử thay đổi](#lịch-sử-thay-đổi)
-- [Giấy phép](#giấy-phép)
+- [Components](#components)
+- [Change log](#change-log)
+- [Startup profile](#startup-profile)
+- [License](#license)
 
-## Yêu cầu
+## Requirements
 
-Các phụ thuộc dưới đây được Package Manager tự cài theo `package.json`; project không cần bật thêm module thủ công.
+The following dependencies are automatically installed by Package Manager according to `package.json` ; project does not need to enable additional modules manually.
 
-| Phụ thuộc | Phiên bản | Dùng cho |
+| Dependency | Version | Purpose |
 | --- | --- | --- |
-| `com.cysharp.unitask` | 2.5.11 | API bất đồng bộ của provider |
-| `com.unity.modules.androidjni` | 1.0.0 | Cầu nối Android Java của Runtime |
-| `com.unity.modules.imgui` | 1.0.0 | Inspector và trang cấu hình trong Editor |
+| `com.cysharp.unitask` | 2.5.11 | Provider's asynchronous API |
+| `com.unity.modules.androidjni` | 1.0.0 | Runtime Android Java Bridge |
+| `com.unity.modules.imgui` | 1.0.0 | Inspector and configuration page in Editor |
 
 
-| Phụ thuộc | Cách có | Dùng cho |
+| Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.3 | | Bản đang dùng để phát triển |
-| [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Các mục của LevelPlay trên trang Ads |
-| `com.riseon.ads` 8.0.1 | Tự cài theo `package.json` | Lõi quảng cáo mà adapter cắm vào |
-| `com.riseon.utils` 6.0.0 | Tự cài theo `package.json` | Các mục của LevelPlay trên trang Ads |
-| `com.unity.services.levelplay` 9.5.1 | Tự cài theo `package.json`, từ Unity Registry (tên hiển thị "Ads Mediation") | LevelPlay SDK |
+| Unity 6000.3 | | Version being used for development |
+| [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | LevelPlay sections on the Ads page |
+| `com.riseon.ads` 8.0.1 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
+| `com.riseon.utils` 6.0.0 | Resolved automatically from `package.json`  | LevelPlay sections on the Ads page |
+| `com.unity.services.levelplay` 9.5.1 | Resolved automatically from `package.json` , from the Unity Registry (display name "Ads Mediation") | LevelPlay SDK |
 
-"Tự cài" là Package Manager tự lấy theo version từ Unity Registry và các registry khai
-trong manifest, cả khi cài pack bằng git URL. Odin không có trên UPM nên phải cài vào
-project trước. Thiếu Odin thì project báo một lỗi từ
-`RiseOn.Ads.LevelPlay.Requirements`.
+"Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.LevelPlay.Requirements` .
 
-## Cài đặt
+## Installation
 
-**Registry RiseOn** (khuyên dùng): thêm registry RiseOn với scope `com.riseon`, và
-OpenUPM với scope `com.cysharp`, `com.google` (phụ thuộc của `com.riseon.ads`), vào
-`Packages/manifest.json`, rồi thêm package:
+**Registry RiseOn** (recommended): add RiseOn registry with scope `com.riseon` , and OpenUPM with scopes `com.cysharp` , `com.google` (dependency of `com.riseon.ads` ), to `Packages/manifest.json` , then add package:
 
 <!-- riseon:self-install -->
 ```json
@@ -71,99 +66,70 @@ OpenUPM với scope `com.cysharp`, `com.google` (phụ thuộc của `com.riseon
 ```
 <!-- /riseon:self-install -->
 
-**Git URL**: phụ thuộc vẫn lấy theo version từ registry, nên manifest cần OpenUPM như ví
-dụ trên; `com.riseon.utils`, `com.riseon.consent`, `com.riseon.serializables` và
-`com.riseon.ads` lấy từ registry RiseOn, hoặc cài bằng git URL trước theo thứ tự này.
-Rồi *Package Manager → + → Add package from git URL*:
+**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM as in the example above; `com.riseon.utils` , `com.riseon.consent` , `com.riseon.serializables` and `com.riseon.ads` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/LevelPlay
 ```
 
-**Thư mục local**: `"com.riseon.ads.levelplay": "file:D:/path/to/Ads/LevelPlay"`.
+**Local directory**: `"com.riseon.ads.levelplay": "file:D:/path/to/Ads/LevelPlay"` .
 
-## Tổng quan
+## Overview
 
-Dev tích hợp dùng adapter này qua Ads Core: Core chờ consent, chọn mediation theo thứ tự của từng format và chạy manager của project. Dev bảo trì adapter sửa phần chuyển đổi cấu hình và callback SDK trong Runtime.
+Integrating developers use this adapter via Ads Core: Core waits for consent, selects mediation according to the order of each format and runs the project manager. Dev maintains the adapter and fixes configuration transitions and SDK callbacks in Runtime.
 
-## Hướng dẫn nhanh
+## Quick start
 
-Dev tích hợp mở **RiseOn > Ads**, điền khóa SDK và ID quảng cáo cho Android/iOS trong mediation vừa cài. Trong **Formats**, dev chọn mediation cho từng định dạng cần dùng; danh sách trống tắt định dạng đó. Dev sửa các lỗi ở đầu trang trước khi build, bật Test khi SDK cung cấp test unit, rồi gọi manager của project theo [hướng dẫn Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md).
+The integrated developer opens **RiseOn > Ads**, fills in the SDK key and advertising ID for Android/iOS in the newly installed mediation. In **Formats**, the developer chooses mediation for each format needed; Empty list turns off that formatting. Dev fixes errors at the top of the page before building, turns on Test when the SDK provides unit tests, then calls the project manager according to [Core instructions ](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) .
 
-## Định dạng
+## Format
 
-`Banner` (adaptive hoặc 320x50), `MRec` (banner cỡ 300x250), `Interstitial`,
-`Rewarded`. App key và ad unit id riêng cho Android và iOS.
+ `Banner` (adaptive or 320x50), `MRec` (banner size 300x250), `Interstitial` , `Rewarded` . Separate app key and ad unit id for Android and iOS.
 
-## Những điều cần biết
+## Things to know
 
-- API LevelPlay của Unity đưa mọi sự kiện qua player loop, mà màn che dưới ad
-  full-screen dừng player loop. Interstitial và rewarded trên Android và iOS vì vậy đi
-  qua cầu nối của pack tới API native của LevelPlay
-  (`Plugins/Android/RiseOnAdsLevelPlay.androidlib`,
-  `Plugins/iOS/ROLevelPlayFullScreenAd.m`): sự kiện đến theo thứ tự trên thread riêng
-  của cầu nối (iOS: hàng đợi tuần tự), nên ad có màn che và nối được với các bước khác
-  trong `AdChain`. Banner và MRec vẫn dùng API của Unity.
-- Placement game truyền khi hiện ad chỉ đi cùng `AdImpression.Placement`; pack hiện ad
-  với placement mặc định của LevelPlay. Các placement khác trên dashboard LevelPlay (và
-  capping của chúng) không áp dụng; capping đặt cho placement mặc định vẫn áp, nên để
-  trống để giãn cách chỉ do lớp manager quyết.
-- LevelPlay không đảm bảo thưởng đến trước sự kiện đóng. Cầu nối giữ sự kiện đóng
-  của rewarded tối đa 1 giây chờ thưởng.
-- Unity dừng dưới interstitial và rewarded nhờ màn che của pack. Cờ
-  `LevelPlay.SetPauseGame` không dùng: LevelPlay chỉ đọc nó trong delegate của API
-  Unity, mà cầu nối thay delegate đó.
-- Consent: `SetGDPRConsent` khi GDPR áp dụng, `SetCCPA` theo do-not-sell,
-  `SetCOPPA` theo cài đặt trẻ em, tất cả trước `LevelPlay.Init`. LevelPlay cũng tự
-  đọc chuỗi TCF UMP đã lưu.
-- Doanh thu LevelPlay báo bằng USD.
-- Test Suite: LevelPlay chỉ mở nó khi `SetMetaData("is_test_suite", "enable")` chạy
-  trước `LevelPlay.Init`. Nút Test Suite trong
-  [`AdsDebugger`](https://github.com/riseongamestudio/Ads/blob/main/Core/Runtime/Debugger/README.md) lần đầu trên một máy chỉ lưu cờ
-  `RiseOn.Ads.LevelPlay.TestSuite` vào `PlayerPrefs`; lần mở app sau, pack đặt
-  metadata đó trước `Init` và nút mở Test Suite.
+- Unity's LevelPlay API routes all events through the player loop, but the screen below the full-screen ad stops the player loop. Interstitial and rewarded on Android and iOS therefore go through the pack's bridge to LevelPlay's native API ( `Plugins/Android/RiseOnAdsLevelPlay.androidlib` , `Plugins/iOS/ROLevelPlayFullScreenAd.m` ): events arrive in order on the bridge's own thread (iOS: sequential queue), so the ad has a cover and is connected to the other steps in `AdChain` . Banner and MRec still use Unity's API.
+- Placement game transfer when currently ad only comes with `AdImpression.Placement` ; pack shows ads with LevelPlay's default placement. Other placements on the LevelPlay dashboard (and their capping) do not apply; The capping set for the default placement still applies, so leave it blank so that the spacing is only decided by the manager class.
+- LevelPlay does not guarantee rewards to arrive before the closing event. The bridge holds the rewarded close event for up to 1 second waiting for the reward.
+- Unity stops under interstitial and is rewarded thanks to the pack's cover. The `LevelPlay.SetPauseGame` flag is deprecated: LevelPlay only reads it in the Unity API delegate, which the bridge replaces that delegate.
+- Consent: `SetGDPRConsent` when GDPR applies, `SetCCPA` according to do-not-sell, `SetCOPPA` according to child settings, all before `LevelPlay.Init` . LevelPlay also reads the saved TCF UMP string itself.
+- LevelPlay revenue is reported in USD.
+- Test Suite: LevelPlay opens it only when `SetMetaData("is_test_suite", "enable")` runs before `LevelPlay.Init` . The Test Suite node in [ `AdsDebugger` ](https://github.com/riseongamestudio/Ads/blob/main/Core/Runtime/Debugger/README.md) for the first time on a machine only stores the `RiseOn.Ads.LevelPlay.TestSuite` flag in `PlayerPrefs` ; Next time you open the app, pack puts that metadata before `Init` and the Test Suite open button.
 
-Developer nhận lỗi khởi tạo LevelPlay qua `AdsSdk.Boot`, gồm code và message gốc.
-Developer dùng Retry của Bootstrapper sau khi sửa app key hoặc kết nối; adapter
-không hoàn tất thành công khi SDK báo lỗi khởi tạo.
+Developer received LevelPlay initialization error via `AdsSdk.Boot` , including original code and message. Developers use Bootstrapper's Retry after editing the app key or connecting; The adapter did not complete successfully when the SDK reported an initialization error.
 
-## Setting của SDK
+## Setting of SDK
 
-Dưới mediation trên trang **RiseOn > Ads** hiện, đọc và ghi thẳng vào hai file settings
-của LevelPlay:
+Under mediation on the **RiseOn > Ads** page appear, read and write directly to two LevelPlay settings files:
 
-| Mục | Ý nghĩa |
+| Item | Meaning |
 |---|---|
-| AD_ID Permission | Thêm quyền AD_ID vào manifest Android; thiếu nó thì Android 13 trở lên không cho advertising id |
-| Adapter Debug, Integration Helper | "Enable Adapter Debug" và "Enable Integration Helper" của LevelPlay |
-| AdMob Network | LevelPlay mediate AdMob ("AdMob Integration"). Bật thì hiện thêm **AdMob App ID**: chính là ô ở trang **RiseOn > Consent**, sửa ở đâu cũng là một bản, và pack Consent ghi nó vào file của LevelPlay |
+| AD_ID Permission | Add AD_ID permission to Android manifest; Without it, Android 13 and above will not allow advertising id |
+| Adapter Debug, Integration Helper | "Enable Adapter Debug" and "Enable Integration Helper" of LevelPlay |
+| AdMob Network | LevelPlay mediates AdMob ("AdMob Integration"). When turned on, the **AdMob App ID** is displayed: it is the box on the **RiseOn > Consent** page, every edit is the same, and the Consent pack records it in LevelPlay's file |
 
-Tự khởi tạo của LevelPlay và app key của nó không hiện, vì mediation khởi tạo LevelPlay
-bằng app key của mediation.
+LevelPlay's initialization and its app key are not shown, because the mediation initializes LevelPlay with the mediation's app key.
 
 ## Network
 
-Mục con **Networks** của mediation (gập sẵn) có nút ↗ trên thanh, mở Network
-Manager của LevelPlay (**Ads Mediation > Network Manager**). Cài và cập nhật adapter
-của LevelPlay làm trong cửa sổ đó: LevelPlay không cho package khác gọi phần cài
-adapter của nó.
+The **Networks** subsection of mediation (pre-folded) has a ↗ button on the bar, which opens LevelPlay's Network Manager (**Ads Mediation > Network Manager**). Installing and updating LevelPlay's adapter is done in that window: LevelPlay does not allow other packages to call its adapter installation.
 
-## Thành phần
+## Components
 
-| Thành phần | Dành cho |
+| Component | Audience |
 |---|---|
-| [Runtime](Runtime) | Dev bảo trì adapter và callback SDK |
-| [Editor](Editor) | Dev cấu hình SDK, network và lỗi trước build |
-| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev tích hợp manager, format và chuỗi quảng cáo |
+| [Runtime](Runtime) | Dev maintains adapter and callback SDK |
+| [Editor](Editor) | Dev configures SDK, network and errors before build |
+| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev integrates manager, format and ad chain |
 
-## Lịch sử thay đổi
+## Change log
 
-Xem [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md).
 
-## Profile khởi động
+## Startup profile
 
-Dev cấu hình lịch khởi tạo Ads trong profile Bootstrapper 4.0.0. Adapter này giữ cấu hình mediation và SDK riêng; bước Ads của Core khởi tạo các mediation được chọn. Dev chờ `AdsSdk.Boot.WhenReady()` sau kích hoạt boot để đọc kết quả chung.
+Dev configures Ads initialization schedule in Bootstrapper 4.0.0 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
-## Giấy phép
+## License
 
-MIT, xem [LICENSE.md](LICENSE.md).
+MIT; see [LICENSE.md](LICENSE.md).
