@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using RiseOn.Consent;
-using RiseOn.Utils;
+using RiseOn.Core;
 using Sirenix.OdinInspector;
 using Unity.Services.LevelPlay;
 using UnityEngine;
@@ -19,9 +19,12 @@ namespace RiseOn.Ads.LevelPlay {
     [Serializable, TypeRegistryItem("LevelPlay")]
     internal sealed class LevelPlayMediation
         : IAdMediationBanner
+        , IMRecSlot
         , IAdMediationMRec
         , IAdMediationFullScreen
         , IAdMediationDebugger {
+        float IMRecSlot.MRecHeightPx => mRecAd != null ? BannerViewport.HeightInPixels(AdMRecSettings.HeightInUnits) : 0;
+
         public const string MediationId = "levelplay";
 
         private const string LogTag = nameof(LevelPlayMediation);
@@ -121,8 +124,7 @@ namespace RiseOn.Ads.LevelPlay {
                     case AdFormat.Banner:
                         if (!HasUnitId(format, context.banner)) return;
 
-                        var bannerSettings = context.context.Formats.Banner;
-                        context.bannerAd = CreateBanner(context, format, context.banner.Value, bannerSettings.Adaptive ? LevelPlayAdSize.CreateAdaptiveAdSize() : LevelPlayAdSize.BANNER, bannerSettings.Position);
+                        context.RefreshBanner();
                         break;
 
                     case AdFormat.MRec:
@@ -167,32 +169,35 @@ namespace RiseOn.Ads.LevelPlay {
                     return false;
                 }
 
-                static LevelPlayBannerAd CreateBanner(LevelPlayMediation context, AdFormat format, string unitId, LevelPlayAdSize size, AdScreenPosition position) {
-                    var config = new LevelPlayBannerAd.Config.Builder();
-                    config.SetSize(size);
-                    config.SetPosition(ToLevelPlay(position));
-                    config.SetDisplayOnLoad(false);
 
-                    // A banner refreshes and retries by itself.
-                    var ad = new LevelPlayBannerAd(unitId, config.Build());
-                    ad.OnAdLoaded              += _ => context.context?.ReportLoaded(format);
-                    ad.OnAdLoadFailed          += error => context.context?.ReportLoadFailed(format, new AdError(error.ErrorCode, error.ErrorMessage));
-                    ad.OnAdImpressionDataReady += data => context.ReportPaid(format, data.AdNetwork, data.MediationAdUnitId, data.Revenue ?? 0);
-                    ad.LoadAd();
-                    return ad;
+            }
+        }
 
-                    static LevelPlayBannerPosition ToLevelPlay(AdScreenPosition position) {
-                        switch (position) {
-                            case AdScreenPosition.TopLeft:     return LevelPlayBannerPosition.TopLeft;
-                            case AdScreenPosition.Top:         return LevelPlayBannerPosition.TopCenter;
-                            case AdScreenPosition.TopRight:    return LevelPlayBannerPosition.TopRight;
-                            case AdScreenPosition.Center:      return LevelPlayBannerPosition.Center;
-                            case AdScreenPosition.BottomLeft:  return LevelPlayBannerPosition.BottomLeft;
-                            case AdScreenPosition.Bottom:      return LevelPlayBannerPosition.BottomCenter;
-                            case AdScreenPosition.BottomRight: return LevelPlayBannerPosition.BottomRight;
-                            default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
-                        }
-                    }
+        static LevelPlayBannerAd CreateBanner(LevelPlayMediation context, AdFormat format, string unitId, LevelPlayAdSize size, AdScreenPosition position) {
+            var config = new LevelPlayBannerAd.Config.Builder();
+            config.SetSize(size);
+            config.SetPosition(ToLevelPlay(position));
+            config.SetDisplayOnLoad(false);
+            config.SetRespectSafeArea(true);
+
+            // A banner refreshes and retries by itself.
+            var ad = new LevelPlayBannerAd(unitId, config.Build());
+            ad.OnAdLoaded              += _ => context.context?.ReportLoaded(format);
+            ad.OnAdLoadFailed          += error => context.context?.ReportLoadFailed(format, new AdError(error.ErrorCode, error.ErrorMessage));
+            ad.OnAdImpressionDataReady += data => context.ReportPaid(format, data.AdNetwork, data.MediationAdUnitId, data.Revenue ?? 0);
+            ad.LoadAd();
+            return ad;
+
+            static LevelPlayBannerPosition ToLevelPlay(AdScreenPosition position) {
+                switch (position) {
+                    case AdScreenPosition.TopLeft:     return LevelPlayBannerPosition.TopLeft;
+                    case AdScreenPosition.Top:         return LevelPlayBannerPosition.TopCenter;
+                    case AdScreenPosition.TopRight:    return LevelPlayBannerPosition.TopRight;
+                    case AdScreenPosition.Center:      return LevelPlayBannerPosition.Center;
+                    case AdScreenPosition.BottomLeft:  return LevelPlayBannerPosition.BottomLeft;
+                    case AdScreenPosition.Bottom:      return LevelPlayBannerPosition.BottomCenter;
+                    case AdScreenPosition.BottomRight: return LevelPlayBannerPosition.BottomRight;
+                    default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
                 }
             }
         }
@@ -220,6 +225,7 @@ namespace RiseOn.Ads.LevelPlay {
             lifetime?.Cancel();
             lifetime?.Dispose();
             lifetime = null;
+            bannerShown = false;
 
             bannerAd?.DestroyAd();
             mRecAd?.DestroyAd();
@@ -234,8 +240,33 @@ namespace RiseOn.Ads.LevelPlay {
 
         // ---- Banner, MRec
 
-        public void ShowBanner() => bannerAd?.ShowAd();
-        public void HideBanner() => bannerAd?.HideAd();
+        private bool bannerShown;
+
+        public void RefreshBanner() {
+            bannerAd?.DestroyAd();
+            bannerAd = null;
+            context.ReportBannerHeight(null);
+            if (!IsInitialized || banner.IsEmpty) return;
+
+            var settings = context.Formats.Banner;
+            var scale = BannerViewport.PixelsPerUnit;
+            var size = settings.Adaptive ? LevelPlayAdSize.CreateAdaptiveAdSize(BannerViewport.SafeWidth(scale)) : LevelPlayAdSize.BANNER;
+            if (size == null || size.Height <= 0) throw new InvalidOperationException("LevelPlay: the native banner slot has no height");
+
+            context.ReportBannerHeight(BannerViewport.HeightInPixels(size.Height));
+            bannerAd = CreateBanner(this, AdFormat.Banner, banner.Value, size, settings.Position);
+            if (bannerShown) bannerAd.ShowAd();
+        }
+
+        public void ShowBanner() {
+            bannerShown = true;
+            bannerAd?.ShowAd();
+        }
+
+        public void HideBanner() {
+            bannerShown = false;
+            bannerAd?.HideAd();
+        }
         public void ShowMRec()   => mRecAd?.ShowAd();
         public void HideMRec()   => mRecAd?.HideAd();
 

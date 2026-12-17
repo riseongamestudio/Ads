@@ -1,5 +1,6 @@
-﻿using System.Collections.Generic;
-using RiseOn.Utils.Editor;
+﻿using System;
+using System.Collections.Generic;
+using RiseOn.Core.Editor;
 using RiseOn.Ads.AdMob.Native.Editor;
 using RiseOn.Ads.Editor;
 using RiseOn.Consent.Editor;
@@ -19,7 +20,12 @@ namespace RiseOn.Ads.AdMob.Editor {
         private static readonly AdMobNetworks networks = new();
 
         static AdMobEditor() {
-            AdsSetupIssues.Register(typeof(AdMobMediation), (_, _, _) => System.Array.Empty<SettingsIssue>(), NativeSdkIssues);
+            ProviderRegistry.Register<AdsBoolInput>(new ActionDescriptor { id = "ads.admob.nextgen.set", description = "Set the AdMob Android SDK pair", kind = ActionKind.Mutation, undo = true }, _ => null, input => SetNextGen(input.value));
+            foreach (var field in new[] { "disableOptimizeInitialization", "disableOptimizeAdLoading", "enableGradleBuildPreProcessor", "enableKotlinXCoroutinesPackagingOption" }) {
+                var name = field;
+                ProviderRegistry.Register<AdsBoolInput>(new ActionDescriptor { id = "ads.admob." + name + ".set", description = "Set AdMob " + name, kind = ActionKind.Mutation, undo = true }, _ => null, input => SetFlag(name, input.value));
+            }
+            AdsSetupIssues.Register(typeof(AdMobMediation), (_, _, _) => System.Array.Empty<IssueDescriptor>(), NativeSdkIssues);
             AdsEditorHooks.RegisterMediationDrawer(typeof(AdMobMediation), _ => {
                 ConsentAppIdField.Draw("App ID");
                 AdsSdkSettingsGui.Draw(Resources.Load<ScriptableObject>(SettingsResource), Draw);
@@ -30,10 +36,10 @@ namespace RiseOn.Ads.AdMob.Editor {
         private static void Draw(SerializedObject settings) {
             EditorGUILayout.LabelField("Android", EditorStyles.boldLabel);
             DrawSdk(settings);
-            AdsSdkSettingsGui.Toggle(settings.FindProperty("disableOptimizeInitialization"), new GUIContent("Background Init", "Initializes the SDK on a background thread. Off is Google's \"Disable initialization optimization\"."), inverted: true);
-            AdsSdkSettingsGui.Toggle(settings.FindProperty("disableOptimizeAdLoading"), new GUIContent("Background Loading", "Loads ads on a background thread. Off is Google's \"Disable ad loading optimization\"."), inverted: true);
-            AdsSdkSettingsGui.Toggle(settings.FindProperty("enableGradleBuildPreProcessor"), new GUIContent("Gradle Fixes", "Google's \"Enable Gradle build pre-processor\": edits the Gradle files under Plugins/Android to fix common build errors."));
-            AdsSdkSettingsGui.Toggle(settings.FindProperty("enableKotlinXCoroutinesPackagingOption"), new GUIContent("Coroutines Fix", "Google's \"Enable kotlinx.coroutines packaging option\": fixes the Android build error \"2 files found with path 'META-INF/kotlinx_coroutines_core.version'\"."));
+            AdsActionUi.Toggle(settings.FindProperty("disableOptimizeInitialization"), new GUIContent("Background Init", "Initializes the SDK on a background thread. Off is Google's \"Disable initialization optimization\"."), "ads.admob.disableOptimizeInitialization.set", inverted: true);
+            AdsActionUi.Toggle(settings.FindProperty("disableOptimizeAdLoading"), new GUIContent("Background Loading", "Loads ads on a background thread. Off is Google's \"Disable ad loading optimization\"."), "ads.admob.disableOptimizeAdLoading.set", inverted: true);
+            AdsActionUi.Toggle(settings.FindProperty("enableGradleBuildPreProcessor"), new GUIContent("Gradle Fixes", "Google's \"Enable Gradle build pre-processor\": edits the Gradle files under Plugins/Android to fix common build errors."), "ads.admob.enableGradleBuildPreProcessor.set");
+            AdsActionUi.Toggle(settings.FindProperty("enableKotlinXCoroutinesPackagingOption"), new GUIContent("Coroutines Fix", "Google's \"Enable kotlinx.coroutines packaging option\": fixes the Android build error \"2 files found with path 'META-INF/kotlinx_coroutines_core.version'\"."), "ads.admob.enableKotlinXCoroutinesPackagingOption.set");
 
             static void DrawSdk(SerializedObject settings) {
                 var overriding = settings.FindProperty("overrideDefaultGmaAndroidSdk");
@@ -44,23 +50,36 @@ namespace RiseOn.Ads.AdMob.Editor {
                 var nextGen = EditorGUILayout.Toggle(label, overriding.boolValue && selected.intValue is 1);
                 if (!EditorGUI.EndChangeCheck()) return;
 
-                overriding.boolValue = nextGen;
-                selected.intValue    = nextGen ? 1 : 0;
+                AdsActionUi.Apply("ads.admob.nextgen.set", JsonUtility.ToJson(new AdsBoolInput { value = nextGen }));
+                settings.Update();
             }
         }
 
-        internal static IEnumerable<SettingsIssue> NativeSdkIssues() {
+        internal static ActionResult SetNextGen(bool enabled) {
+            IssueService.RequireMutation();
+            var asset = Resources.Load<ScriptableObject>(SettingsResource);
+            if (asset == null) return new ActionResult { status = "notFound", errorCode = "notFound" };
+            var settings = new SerializedObject(asset);
+            var overriding = settings.FindProperty("overrideDefaultGmaAndroidSdk"); var selected = settings.FindProperty("selectedGmaAndroidSdk");
+            if (overriding == null || selected == null) return new ActionResult { status = "notFound", errorCode = "vendorSchemaChanged" };
+            if (overriding.boolValue == enabled && selected.intValue == (enabled ? 1 : 0)) return new ActionResult { status = "noOp" };
+            Undo.RecordObject(asset, "Set AdMob Android SDK"); overriding.boolValue = enabled; selected.intValue = enabled ? 1 : 0; settings.ApplyModifiedProperties(); AssetDatabase.SaveAssetIfDirty(asset);
+            return new ActionResult { status = "applied", changed = true, undo = true };
+        }
+        static ActionResult SetFlag(string field, bool enabled) {
+            IssueService.RequireMutation();
+            var asset = Resources.Load<ScriptableObject>(SettingsResource); if (asset == null) return new ActionResult { status = "notFound", errorCode = "notFound" };
+            var settings = new SerializedObject(asset); var property = settings.FindProperty(field);
+            if (property == null) return new ActionResult { status = "notFound", errorCode = "vendorSchemaChanged" };
+            if (property.boolValue == enabled) return new ActionResult { status = "noOp" };
+            Undo.RecordObject(asset, "Set AdMob option"); property.boolValue = enabled; settings.ApplyModifiedProperties(); AssetDatabase.SaveAssetIfDirty(asset); return new ActionResult { status = "applied", changed = true, undo = true };
+        }
+
+        internal static IEnumerable<IssueDescriptor> NativeSdkIssues() {
             var issue = NativeAdBuildSettings.Issue(BuildTarget.Android);
             if (issue == null) yield break;
             var asset = Resources.Load<ScriptableObject>(SettingsResource);
-            yield return new SettingsIssue(BuildTarget.Android, true, issue, "Use Standard", () => {
-                using var edit = new SerializedObject(asset);
-                edit.FindProperty("overrideDefaultGmaAndroidSdk").boolValue = false;
-                edit.FindProperty("selectedGmaAndroidSdk").intValue = 0;
-                edit.ApplyModifiedProperties();
-                EditorUtility.SetDirty(asset);
-                DeferredSave.Request(asset);
-            });
+            yield return AdsSetupIssues.Navigation("ads.admob.native-sdk", "android", BuildTarget.Android, issue, "ads.admob.use-standard");
         }
 
     }

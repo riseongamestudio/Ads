@@ -1,9 +1,9 @@
-{
+﻿{
     "name": "RiseOn.Ads.LevelPlay",
     "rootNamespace": "RiseOn.Ads.LevelPlay",
     "references": [
         "RiseOn.Ads",
-        "RiseOn.Utils",
+        "RiseOn.Core",
         "RiseOn.Consent",
         "Unity.LevelPlay",
         "UniTask"

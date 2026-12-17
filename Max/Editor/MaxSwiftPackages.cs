@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
+using RiseOn.Ads.Editor;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -22,15 +23,14 @@ namespace RiseOn.Ads.Max.Editor {
             EditorApplication.projectChanged += () => unreadable = null;
         }
 
-        internal static IEnumerable<SettingsIssue> Issues() {
+        internal static IEnumerable<IssueDescriptor> Issues() {
 #if ADS_MAX_SUPPORT_EDM_SPM
             if (!Google.IOSResolver.SwiftPackageManagerEnabled) yield break;
 
             unreadable ??= Unreadable();
             if (unreadable.Count == 0) yield break;
 
-            yield return new SettingsIssue(BuildTarget.iOS, true, $"External Dependency Manager resolves the iOS libraries through Swift Package Manager, which cannot read the Swift package versions of {Names(unreadable)}, so the export stops without them; resolve them through CocoaPods.",
-                                            "Use CocoaPods", () => Google.IOSResolver.SwiftPackageManagerEnabled = false);
+            yield return AdsSetupIssues.Navigation("ads.max.swift-packages", string.Join("/", unreadable), BuildTarget.iOS, $"External Dependency Manager resolves the iOS libraries through Swift Package Manager, which cannot read the Swift package versions of {Names(unreadable)}, so the export stops without them; resolve them through CocoaPods.");
 #endif
             yield break;
 
@@ -76,7 +76,7 @@ namespace RiseOn.Ads.Max.Editor {
 
         public void OnPreprocessBuild(BuildReport report) {
             if (report.summary.platform is not BuildTarget.iOS) return;
-            var blocking = MaxSwiftPackages.Issues().Where(issue => issue.Blocking && issue.Concerns(report.summary.platform)).Select(issue => issue.Message).ToList();
+            var blocking = MaxSwiftPackages.Issues().Where(issue => issue.blocking && issue.Concerns(report.summary.platform)).Select(issue => issue.message).ToList();
             if (blocking.Count > 0) throw new BuildFailedException("Ads MAX: fix these before building, Project Settings > RiseOn > Ads has a button for them:\n- " + string.Join("\n- ", blocking));
         }
     }

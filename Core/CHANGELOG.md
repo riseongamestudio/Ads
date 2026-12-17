@@ -1,6 +1,25 @@
 # Change log
 
-## [Unreleased]
+## [10.0.0] - 2026-12-18
+
+- **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
+
+### Changed
+
+- Migration for `com.riseon.ads@10.0.0`: the package ID remains `com.riseon.ads`. Use namespace `RiseOn.Ads` and `AdsSdk`. Update assembly references and singular RiseOn settings/resource paths together. No compatibility aliases are provided.
+
+
+### AI CLI P1 root rewrite
+
+- Route every AdMob single/batch network operation through the Ads-owned Google mediation policy and one terminal asynchronous package action.
+
+- Route priority and Remote Config edits through typed actions, strictly parse managed authoring references, redact MAX SDK input, and roll back failed mediation removal.
+
+- Route Ads authoring and vendor controls through shared typed actions; preserve atomic SDK pairs and Consent synchronization.
+
+### Added
+
+- Reserve top or bottom UI space with BannerInset and MRecInset independently of creative visibility.
 
 ## [8.0.3] - 2026-12-14
 

@@ -1,4 +1,4 @@
-﻿using RiseOn.Utils.Editor;
+﻿using RiseOn.Core.Editor;
 using Sirenix.OdinInspector.Editor;
 using UnityEngine;
 

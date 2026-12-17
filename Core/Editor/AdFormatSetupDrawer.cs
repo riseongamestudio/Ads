@@ -1,14 +1,24 @@
 ﻿using System;
-using RiseOn.Serializables;
+using RiseOn.Serialization;
 using System.Collections.Generic;
 using System.Linq;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using Sirenix.OdinInspector;
 using Sirenix.OdinInspector.Editor;
 using UnityEditor;
 using UnityEngine;
 
 namespace RiseOn.Ads.Editor {
+    internal static class AdFormatLayout {
+        // Pick one shape for the whole IMGUI pass, even when the window is being resized.
+        internal static bool StackFields(float width, float titleWidth) {
+            const float mediationWidth = 96;
+            const float scrollbarAndMargins = 48;
+            return width < titleWidth + Section.ButtonWidth + 2 * mediationWidth
+                + AdRemoteKeyDrawer.Width + 2 * AdRemoteKeyDrawer.Gap + scrollbarAndMargins;
+        }
+    }
+
     /// <summary>
     /// The page's Formats section: a section per format with the mediations that serve it, its Remote Config key with that pack installed, and how it shows.<br/>
     /// A map saved before the enum gained a format draws as every enum map does, with its button to take the new keys.
@@ -21,6 +31,8 @@ namespace RiseOn.Ads.Editor {
         private const string MediationsTip = "Which mediations serve the format, tried left to right; with none the format is off.";
 
         private static readonly GUIContent mediations = new("Mediations", MediationsTip);
+
+        private bool stacked;
 
         // Each format's settings, by the field of AdFormatSettings that holds them; the formats with nothing to set are not here.
         private static readonly Dictionary<AdFormat, string> settingsFields = new() {
@@ -56,28 +68,45 @@ namespace RiseOn.Ads.Editor {
             var looks = Property.Children[nameof(AdFormatSetup.settings)];
             // The bars' title column, the same on every bar so they line up: as wide as the longest format's name, its arrow included.
             var page   = EditorGUIUtility.labelWidth;
-            var titles = Section.Inset + formats.Max(format => Mathf.Ceil(EditorStyles.foldout.CalcSize(new GUIContent(ChoiceFieldUtils.NameOf(format))).x));
-            foreach (var format in formats) {
-                // The mediations on the format's bar; a format with nothing more to set is its bar alone.
-                var entry = entries[format];
-                var look  = settingsFields.TryGetValue(format, out var field) ? looks.Children[field] : null;
-                var name  = ChoiceFieldUtils.NameOf(format);
-                EditorGUIUtility.labelWidth = titles;
-                using var sub = look != null
-                    ? Section.Foldout(entry, name, MediationsTip, barValue: true)
-                    : new Section(name, MediationsTip, barValue: true, barOnly: true);
-                // The mediations' Remote Config key at the end of the line, locked without that pack.
-                AdPlatformValueRows.DrawOnBar(entry.Children[nameof(EnumMapEntry<AdFormat, AdPlatformValue<AdPriorityList>>.value)], (rect, row) => AdPriorityListDrawer.Draw(rect, settings, () => (AdPriorityList) row.ValueEntry.WeakSmartValue, format),
-                    settings ? rect => AdRemoteKeyDrawer.Draw(rect, settings, format) : null);
-                if (look == null || !sub.Open) continue;
+            var titles = Section.Inset + formats.Max(format => Mathf.Ceil(EditorStyles.foldout.CalcSize(new GUIContent(ChoiceFieldUtility.NameOf(format))).x));
+            if (Event.current.type == EventType.Layout) stacked = AdFormatLayout.StackFields(EditorGUIUtility.currentViewWidth, titles);
+            try {
+                foreach (var format in formats) {
+                    // The mediations on the format's bar; a format with nothing more to set is its bar alone.
+                    var entry = entries[format];
+                    var look  = settingsFields.TryGetValue(format, out var field) ? looks.Children[field] : null;
+                    var name  = ChoiceFieldUtility.NameOf(format);
+                    var selection = entry.Children[nameof(EnumMapEntry<AdFormat, AdPlatformValue<AdPriorityList>>.value)];
+                    if (stacked) {
+                        EditorGUIUtility.labelWidth = page;
+                        using var compact = Section.Foldout(entry, name, MediationsTip);
+                        if (!compact.Open) continue;
+                        EditorGUIUtility.labelWidth = page - Section.Inset;
+                        AdPlatformValueRows.Draw(selection, mediations);
+                        if (settings) AdButtonRow.Draw(() => {
+                            var line = EditorGUILayout.GetControlRect(true, EditorGUIUtility.singleLineHeight, GUILayout.MinWidth(0));
+                            AdRemoteKeyDrawer.Draw(EditorGUI.PrefixLabel(line, new GUIContent("Remote key", AdRemoteKeyDrawer.Tooltip)), settings, format);
+                        });
+                        if (look != null) foreach (var row in look.Children) AdButtonRow.Draw(() => row.Draw());
+                        continue;
+                    }
+                    EditorGUIUtility.labelWidth = titles;
+                    using var sub = look != null
+                        ? Section.Foldout(entry, name, MediationsTip, barValue: true)
+                        : new Section(name, MediationsTip, barValue: true, barOnly: true);
+                    // The mediations' Remote Config key at the end of the line, locked without that pack.
+                    AdPlatformValueRows.DrawOnBar(selection, (rect, row) => AdPriorityListDrawer.Draw(rect, settings, () => (AdPriorityList) row.ValueEntry.WeakSmartValue, format),
+                        settings ? rect => AdRemoteKeyDrawer.Draw(rect, settings, format) : null);
+                    if (look == null || !sub.Open) continue;
 
-                // The rows under the bar keep the page's label column, narrowed by the section's inset as the section narrows its own.
-                EditorGUIUtility.labelWidth = page - Section.Inset;
-                // One value for both platforms; the empty square keeps each row's end in line with the bar's.
-                foreach (var row in look.Children) AdButtonRow.Draw(() => row.Draw());
+                    // The rows under the bar keep the page's label column, narrowed by the section's inset as the section narrows its own.
+                    EditorGUIUtility.labelWidth = page - Section.Inset;
+                    // One value for both platforms; the empty square keeps each row's end in line with the bar's.
+                    foreach (var row in look.Children) AdButtonRow.Draw(() => row.Draw());
+                }
+            } finally {
+                EditorGUIUtility.labelWidth = page;
             }
-
-            EditorGUIUtility.labelWidth = page;
         }
     }
 }

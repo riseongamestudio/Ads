@@ -27,6 +27,13 @@ namespace RiseOn.Ads {
         [SerializeField]
         internal AdCollapsibleSettings nativeCollapsible = new();
 
+        // Providers create MRec once. Keep its edge identical for the native view, preview and inset.
+        internal AdFormatSettings ForSession() {
+            var copy = (AdFormatSettings) MemberwiseClone();
+            copy.mRec = mRec.Snapshot();
+            return copy;
+        }
+
         public AdBannerSettings Banner => banner;
         public AdMRecSettings MRec => mRec;
         public AdNativeFullScreenSettings NativeInterstitial => nativeInterstitial;

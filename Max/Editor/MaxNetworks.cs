@@ -1,10 +1,9 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using AppLovinMax.Scripts.IntegrationManager.Editor;
 using RiseOn.Ads.Editor;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 
 namespace RiseOn.Ads.Max.Editor {
@@ -38,7 +37,7 @@ namespace RiseOn.Ads.Max.Editor {
                 var row       = new PackageRow(
                     network.DisplayName, installed, Text(network.LatestVersions)
                   , () => context.Add(new[] { network }, $"{(installed == null ? "Installing" : "Updating")} {network.DisplayName}")
-                  , !AppLovinIntegrationManager.IsPluginInPackageManager || Listed(network).Length > 0 ? () => context.Remove(new[] { network }, $"Uninstalling {network.DisplayName}") : null
+                  , () => context.Remove(new[] { network }, $"Uninstalling {network.DisplayName}")
                   , tooltip
                   , network.CurrentToLatestVersionComparisonResult is MaxSdkUtils.VersionComparisonResult.Lesser);
                 context.sources[row] = network;
@@ -65,51 +64,14 @@ namespace RiseOn.Ads.Max.Editor {
             Remove(chosen.Select(row => sources[row]).ToArray(), what);
         }
 
-        private static IPackageManagerClient Client => AppLovinIntegrationManager.IsPluginInPackageManager ? new AppLovinUpmPackageManager() : new AppLovinAssetsPackageManager();
-
-        // As a package, the pack's own request for the same packages ends the job; in Assets, the import does.
         private void Add(Network[] networks, string what) {
-            PackageJobs.Begin(what);
-            AppLovinEditorCoroutine.StartCoroutine(Run(networks, what));
-
-            static IEnumerator Run(Network[] networks, string what) {
-                // The coroutine's first step comes an update later, after the spinner is drawn: AppLovin's resolve then holds the main thread
-                // until the packages change.
-                if (AppLovinIntegrationManager.IsPluginInPackageManager) {
-                    // That resolve reports nothing, not even a failure; adding the same packages again is a request that ends once they
-                    // resolve, and says why when they do not. Run whole in one step, so the spinner the resolve's registration ends is
-                    // started again before the next repaint.
-                    foreach (var network in networks) {
-                        var add = Client.AddNetwork(network, false);
-                        while (add.MoveNext()) { }
-                    }
-
-                    PackageJobs.Change(what, networks.SelectMany(network => network.Packages).Select(package => $"{package.Name}@{package.Version}").ToArray(), null);
-                    yield break;
-                }
-
-                foreach (var network in networks) yield return Client.AddNetwork(network, false);
-                AssetDatabase.Refresh();
-                PackageJobs.End();
-            }
-        }
-
-        // The network's packages the manifest names, which a removal takes out; one that came in as another package's dependency is not.
-        private static string[] Listed(Network network) {
-            return network.Packages.Select(package => package.Name).Where(name => UnityEditor.PackageManager.PackageInfo.FindForPackageName(name) is { isDirectDependency: true }).ToArray();
+            // AppLovin owns the network operation and its package metadata. Keep it an
+            // explicit non-headless vendor step so the CLI never mutates vendor assets.
+            AdsActionUi.External("ads.max.network-manager");
         }
 
         private void Remove(Network[] networks, string what) {
-            if (AppLovinIntegrationManager.IsPluginInPackageManager) {
-                // What AppLovin's removal takes out of the manifest, but as a request that reports when it is done, or why it failed.
-                PackageJobs.Change(what, null, networks.SelectMany(Listed).ToArray());
-                return;
-            }
-
-            PackageJobs.Begin(what);
-            foreach (var network in networks) Client.RemoveNetwork(network);
-            AssetDatabase.Refresh();
-            PackageJobs.End();
+            AdsActionUi.External("ads.max.network-manager");
         }
     }
 }

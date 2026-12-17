@@ -2,7 +2,7 @@
 
 AdMob's native ads display in three styles: full screen, half screen (collapsible) and game reservation box (list box, MRec). Runs on Android and iOS, with preview in Editor.
 
-Package `com.riseon.ads.admob.native` , namespace `RiseOn.Ads.AdMob.Native` . Pack depends on Ads Core 8.0.1 and Google Mobile Ads plugin as required in the table below. Developers can use the renderer API directly to manage placements themselves, or use the Ads AdMob adapter to coordinate ads. Developers use AdsSdk.Boot when initializing via adapter; Installing a separate renderer does not automatically run mediation. Developer compares [class order ](#class-order) when stacking preview with other UI.
+Package `com.riseon.ads.admob.native` , namespace `RiseOn.Ads.AdMob.Native` . Pack depends on Ads 10.0.0 and Google Mobile Ads plugin as required in the table below. Developers can use the renderer API directly to manage placements themselves, or use the Ads AdMob adapter to coordinate ads. Developers use AdsSdk.Boot when initializing via adapter; Installing a separate renderer does not automatically run mediation. Developer compares [class order ](#class-order) when stacking preview with other UI.
 
 ## Contents
 
@@ -38,11 +38,11 @@ The following dependencies are automatically installed by Package Manager accord
 
 | Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.3 | | Version being used for development |
+| Unity 6000.7.0f1 | | Version being used for development |
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | The pack does not use Odin, but all RiseOn packs need it, for the same installation |
 | `com.google.ads.mobile` 11.5.0 | Resolved automatically from `package.json` , from OpenUPM | Google Mobile Ads plugin for Unity. It includes the native SDKs (Android `play-services-ads`, iOS pod `Google-Mobile-Ads-SDK`) |
-| `com.riseon.ads` 8.0.1 | Resolved automatically from `package.json` , from the RiseOn registry | Shared preview renderer |
-| `com.unity.ugui` 2.0.0 | Resolved automatically from `package.json`  | Preview in Editor |
+| `com.riseon.ads` 10.0.0 | Resolved automatically from `package.json` , from the RiseOn registry | Shared preview renderer |
+| `com.unity.ugui` 2.7.0 | Resolved automatically from `package.json`  | Preview in Editor |
 
 "Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.AdMob.Native.Requirements` .
 
@@ -66,7 +66,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "5.1.3"
+    "com.riseon.ads.admob.native": "6.0.0"
   }
 }
 ```
@@ -88,7 +88,7 @@ https://github.com/riseongamestudio/Ads.git?path=/AdMob.Native
 | Half screen | `HalfScreenAd` | Collapsible on the bottom half of the screen; `HeightRatio` is the hidden part |
 | Rectangular box | `RectAd` | A game cell places and sizes: a cell in the list (in-feed), a block like MRec; Each cell has one instance |
 
-Ads are drawn using the operating system's native view, overlaying Unity. Assembly core holds the API and state machine; two Android/iOS assembly transports compiled together in the Editor; player only contains the target platform's transport. Dev uses preview UIDocument/UI Toolkit to interact, uGUI to draw in the Editor. Bootstrapper automatically plugs the correct platform into the core at startup. Pack only takes care of loading and displaying; The game's policies (ad removal pack, frequency, remote config) are on the game side, before calling pack.
+Ads are drawn using the operating system's native view, overlaying Unity. Assembly core holds the API and state machine; two Android/iOS assembly transports compiled together in the Editor; player only contains the target platform's transport. Dev uses preview UIDocument/UI Toolkit to interact, uGUI to draw in the Editor. Bootstrap automatically plugs the correct platform into the core at startup. Pack only takes care of loading and displaying; The game's policies (ad removal pack, frequency, remote config) are on the game side, before calling pack.
 
 ## The interface the player sees
 
@@ -249,7 +249,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in Bootstrapper 4.0.0 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+Dev configures Ads initialization schedule in Bootstrap 6.0.0 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
 ## License
 

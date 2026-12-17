@@ -31,11 +31,11 @@ The following dependencies are automatically installed by Package Manager accord
 
 | Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.3 | | Version being used for development |
+| Unity 6000.7.0f1 | | Version being used for development |
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | AdMob sections on the Ads page |
-| `com.riseon.ads` 8.0.1 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
-| `com.riseon.ads.admob.native` 5.1.3 | Resolved automatically from `package.json`  | Native formats |
-| `com.riseon.utils` 6.0.0 | Resolved automatically from `package.json`  | AdMob sections on the Ads page |
+| `com.riseon.ads` 10.0.0 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
+| `com.riseon.ads.admob.native` 6.0.0 | Resolved automatically from `package.json`  | Native formats |
+| `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | AdMob sections on the Ads page |
 | `com.google.ads.mobile` 11.5.0 | Resolved automatically from `package.json` , from OpenUPM | Google Mobile Ads SDK |
 
 "Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.AdMob.Requirements` .
@@ -60,13 +60,13 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob": "1.2.8"
+    "com.riseon.ads.admob": "3.0.0"
   }
 }
 ```
 <!-- /riseon:self-install -->
 
-**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM as in the example above; `com.riseon.utils` , `com.riseon.consent` , `com.riseon.serializables` , `com.riseon.ads` and `com.riseon.ads.admob.native` from the RiseOn registry, or install using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
+**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM as in the example above; `com.riseon.core` , `com.riseon.consent` , `com.riseon.serialization` , `com.riseon.ads` and `com.riseon.ads.admob.native` from the RiseOn registry, or install using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/AdMob
@@ -76,11 +76,15 @@ https://github.com/riseongamestudio/Ads.git?path=/AdMob
 
 ## Overview
 
-Integrating developers use this adapter via Ads Core: Core waits for consent, selects mediation according to the order of each format and runs the project manager. Dev maintains the adapter and fixes configuration transitions and SDK callbacks in Runtime.
+Integrating developers use this adapter via Ads Core: Core waits for consent, selects mediation according to the order of each format and starts the Ads manager. Dev maintains the adapter and fixes configuration transitions and SDK callbacks in Runtime.
 
 ## Quick start
 
-The integrated developer opens **RiseOn > Ads**, fills in the SDK key and advertising ID for Android/iOS in the newly installed mediation. In **Formats**, the developer chooses mediation for each format needed; Empty list turns off that formatting. Dev fixes errors at the top of the page before building, turns on Test when the SDK provides unit tests, then calls the project manager according to [Core instructions ](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) .
+Open **RiseOn > Ads** and configure AdMob's Android and iOS **App ID** fields, backed by the project's Consent settings, plus the ad unit IDs for the formats you use. AdMob does not use an SDK key in this adapter.
+
+In **Formats**, choose the mediation order for each required format; an empty list disables that format. Fix the configuration errors shown at the top of the Ads page before building. Use the Ads manager described in the [Ads Core guide](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) to request ads.
+
+For test ads, enable **Test** beside each platform's ad unit ID where the field provides it. This selects Google's test ad unit for that platform instead of the entered production unit ID; it does not run SDK unit tests or replace the App ID.
 
 ## Format
 
@@ -147,7 +151,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in Bootstrapper 4.0.0 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+Dev configures Ads initialization schedule in Bootstrap 6.0.0 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
 ## License
 

@@ -1,11 +1,11 @@
-{
+﻿{
     "name": "RiseOn.Ads.LevelPlay.Editor",
     "rootNamespace": "RiseOn.Ads.LevelPlay.Editor",
     "references": [
         "RiseOn.Ads",
         "RiseOn.Ads.Editor",
         "RiseOn.Consent.Editor",
-        "RiseOn.Utils.Editor",
+        "RiseOn.Core.Editor",
         "RiseOn.Ads.LevelPlay",
         "Unity.LevelPlay",
         "Unity.LevelPlay.Editor",

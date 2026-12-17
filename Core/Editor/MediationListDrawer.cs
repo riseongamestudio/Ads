@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using RiseOn.Serializables;
-using RiseOn.Utils.Editor;
+using RiseOn.Serialization;
+using RiseOn.Core.Editor;
 using Sirenix.OdinInspector;
 using Sirenix.OdinInspector.Editor;
 using UnityEditor;
@@ -68,21 +68,13 @@ namespace RiseOn.Ads.Editor {
                     var mediation = settings.EditableMediations[index].Value;
                     var name      = AdMediationNames.Of(mediation.GetType());
                     var uses      = settings.PriorityLists.Where(entry => entry.List.MediationIds.Contains(mediation.Id)).ToList();
-                    var formats   = string.Join("\n", uses.GroupBy(entry => entry.Platforms).Select(platform => $"{platform.Key}: {string.Join(", ", platform.Select(entry => ChoiceFieldUtils.NameOf(entry.Format)))}"));
+                    var formats   = string.Join("\n", uses.GroupBy(entry => entry.Platforms).Select(platform => $"{platform.Key}: {string.Join(", ", platform.Select(entry => ChoiceFieldUtility.NameOf(entry.Format)))}"));
                     var message   = $"Removes {name}'s package from the project. {name}'s ad unit ids and format settings on this page go with it; "
                                   + "the SDK's own settings files under Assets stay, and an SDK package goes too only when the manifest does not name it."
                                   + (uses.Count == 0 ? "" : $"\n\nThese formats use {name} and drop it too:\n{formats}");
                     if (!EditorUtility.DisplayDialog($"Uninstall {name}", message, "Uninstall", "Cancel")) return;
 
-                    Undo.RecordObject(settings, "Uninstall ad mediation");
-                    settings.EditableMediations.RemoveAt(index);
-                    foreach (var entry in uses) entry.List.EditableIds.Remove(mediation.Id);
-                    EditorUtility.SetDirty(settings);
-                    AssetDatabase.SaveAssetIfDirty(settings);
-                    PackageJobs.Change($"Uninstalling {name}", null, new[] { package }, worked => {
-                        // An undo would bring back a mediation whose class went with the package.
-                        if (worked) Undo.ClearUndo(settings);
-                    });
+                    _ = AdsActionUi.ApplyAsync("ads.mediations.uninstall", JsonUtility.ToJson(new AdsMediationUninstallInput { mediationId = mediation.Id, package = package }));
                 }
             }
 

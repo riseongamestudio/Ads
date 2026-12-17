@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using RiseOn.Utils;
+using RiseOn.Core;
 using UnityEngine;
 
 namespace RiseOn.Ads {

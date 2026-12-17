@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEngine;
 #if ADS_SUPPORT_REMOTECONFIG
@@ -28,10 +28,8 @@ namespace RiseOn.Ads.Editor {
         public static void Draw(Rect rect, AdsSettings settings, AdFormat format) {
 #if ADS_SUPPORT_REMOTECONFIG
             var current = settings.RemoteKeys[format].Id;
-            ChoiceFieldUtils.Value(rect, AdRemoteKeys.Choices(typeof(string), current), current, picked => {
-                Undo.RecordObject(settings, "Pick a remote key");
-                settings.RemoteKeys[format] = new AdRemoteKey { Id = picked };
-                EditorUtility.SetDirty(settings);
+            ChoiceFieldUtility.Value(rect, AdRemoteKeys.Choices(typeof(string), current), current, picked => {
+                AdsActionUi.Apply("ads.settings.remote-key.set", JsonUtility.ToJson(new AdsRemoteKeyInput { format = format.ToString(), value = picked }));
             });
             GUI.Label(rect, new GUIContent("", Tooltip));
             return;

@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using RiseOn.Utils.Editor;
-using RiseOn.Utils.Editor.SearchWindow;
+using RiseOn.Core.Editor;
+using RiseOn.Core.Editor.SearchWindow;
 using Sirenix.OdinInspector;
 using UnityEditor;
 using UnityEditorInternal;
@@ -58,7 +58,7 @@ namespace RiseOn.Ads.Editor {
 
         public void Draw() {
             // The title keeps to the label column, so the bar's actions have its value column.
-            using var section = Section.Foldout(Key, "Networks", Tooltip, open: false, buttons: 1, padded: false, barValue: true);
+            using var section = Section.Foldout(Key, "Networks", Tooltip, open: false, buttons: 1, padded: false, barValue: true, showArrow: networks == null || networks.Count > 0 || isLoading || problem != null);
             using (new EditorGUI.DisabledScope(isLoading)) {
                 if (section.Button(0, SdfIconType.ArrowClockwise, "Read the list again")) StartLoad();
             }
@@ -72,7 +72,7 @@ namespace RiseOn.Ads.Editor {
             if (networks == null && !isLoading && problem == null) StartLoad();
             if (!section.Open) return;
 
-            if (isLoading) DrawLine(SpinnerUtils.Content(LoadingText), EditorStyles.label);
+            if (isLoading) DrawLine(SpinnerUtility.Content(LoadingText), EditorStyles.label);
             else if (problem != null) DrawLine(new GUIContent(problem), EditorStyles.wordWrappedMiniLabel);
 
             var shown = networks ?? new List<PackageRow>();
@@ -180,11 +180,6 @@ namespace RiseOn.Ads.Editor {
             }
         }
 
-        /// <summary>Starts a package change shown in this section.</summary>
-        protected void Change(string what, string[] add, string[] remove) {
-            PackageJobs.Change(what, add, remove);
-        }
-
         private void StartLoad() {
             isLoading = true;
             problem   = null;
@@ -194,6 +189,11 @@ namespace RiseOn.Ads.Editor {
                 isLoading = false;
                 InternalEditorUtility.RepaintAllViews();
             });
+        }
+
+        /// <summary>Submits the entire selection as one terminal asynchronous action.</summary>
+        protected System.Threading.Tasks.Task<ActionResult> Change(string actionId, string[] add, string[] remove) {
+            return IssueService.RunFromEditorAsync(actionId, ActionInput.Serialize(new PackageChangeInput { add = add, remove = remove }));
         }
     }
 }

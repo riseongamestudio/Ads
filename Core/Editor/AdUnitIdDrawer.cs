@@ -1,10 +1,10 @@
-﻿using RiseOn.Utils.Editor;
+﻿using RiseOn.Core.Editor;
 using Sirenix.OdinInspector.Editor;
 using UnityEngine;
 
 namespace RiseOn.Ads.Editor {
     /// <summary>
-    /// An ad unit id as every Android and iOS pair of the settings pages draws: <see cref="PlatformFieldUtils"/>.<br/>
+    /// An ad unit id as every Android and iOS pair of the settings pages draws: <see cref="PlatformFieldUtility"/>.<br/>
     /// A field with an <see cref="AdUnitTestAttribute"/> has a Test toggle after each platform's id, and keeps the attribute's test units stored in the value.
     /// </summary>
     internal sealed class AdUnitIdDrawer : OdinValueDrawer<AdUnitId> {
@@ -13,8 +13,8 @@ namespace RiseOn.Ads.Editor {
         protected override void DrawPropertyLayout(GUIContent label) {
             var ids = new Ids(Property);
             var changed = ids.Test == null
-                ? PlatformFieldUtils.Draw(label, ref ids.Android, ref ids.IOS)
-                : PlatformFieldUtils.Draw(label, ref ids.Android, ref ids.IOS, test, ref ids.AndroidTest, ref ids.IOSTest);
+                ? PlatformFieldUtility.Draw(label, ref ids.Android, ref ids.IOS)
+                : PlatformFieldUtility.Draw(label, ref ids.Android, ref ids.IOS, test, ref ids.AndroidTest, ref ids.IOSTest);
             if (changed) ids.Write(Property);
         }
 
@@ -22,8 +22,8 @@ namespace RiseOn.Ads.Editor {
         internal static void Draw(Rect rect, InspectorProperty property) {
             var ids = new Ids(property);
             var changed = ids.Test == null
-                ? PlatformFieldUtils.Draw(rect, ref ids.Android, ref ids.IOS)
-                : PlatformFieldUtils.Draw(rect, ref ids.Android, ref ids.IOS, test, ref ids.AndroidTest, ref ids.IOSTest);
+                ? PlatformFieldUtility.Draw(rect, ref ids.Android, ref ids.IOS)
+                : PlatformFieldUtility.Draw(rect, ref ids.Android, ref ids.IOS, test, ref ids.AndroidTest, ref ids.IOSTest);
             if (changed) ids.Write(property);
         }
 

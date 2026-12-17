@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using RiseOn.Consent;
-using RiseOn.Utils;
+using RiseOn.Core;
 using Sirenix.OdinInspector;
 using UnityEngine;
 
@@ -15,9 +15,12 @@ namespace RiseOn.Ads.Max {
     [Serializable, TypeRegistryItem("MAX")]
     internal sealed class MaxMediation
         : IAdMediationBanner
+        , IMRecSlot
         , IAdMediationMRec
         , IAdMediationFullScreen
         , IAdMediationDebugger {
+        float IMRecSlot.MRecHeightPx => mRecId != null ? SlotHeight(AdMRecSettings.HeightInUnits, BannerViewport.PixelsPerUnit) : 0;
+
         public const string MediationId = "max";
 
         private const string LogTag = nameof(MaxMediation);
@@ -94,9 +97,7 @@ namespace RiseOn.Ads.Max {
                         if (!HasUnitId(format, context.banner)) return;
 
                         context.bannerId = context.banner.Value;
-                        var bannerSettings = context.context.Formats.Banner;
-                        MaxSdk.CreateBanner(context.bannerId, new MaxSdkBase.AdViewConfiguration(ToMax(bannerSettings.Position)) { IsAdaptive = bannerSettings.Adaptive });
-                        MaxSdk.HideBanner(context.bannerId);
+                        context.RefreshBanner();
                         break;
 
                     case AdFormat.MRec:
@@ -141,18 +142,7 @@ namespace RiseOn.Ads.Max {
                     context.Load(format);
                 }
 
-                static MaxSdkBase.AdViewPosition ToMax(AdScreenPosition position) {
-                    switch (position) {
-                        case AdScreenPosition.TopLeft:     return MaxSdkBase.AdViewPosition.TopLeft;
-                        case AdScreenPosition.Top:         return MaxSdkBase.AdViewPosition.TopCenter;
-                        case AdScreenPosition.TopRight:    return MaxSdkBase.AdViewPosition.TopRight;
-                        case AdScreenPosition.Center:      return MaxSdkBase.AdViewPosition.Centered;
-                        case AdScreenPosition.BottomLeft:  return MaxSdkBase.AdViewPosition.BottomLeft;
-                        case AdScreenPosition.Bottom:      return MaxSdkBase.AdViewPosition.BottomCenter;
-                        case AdScreenPosition.BottomRight: return MaxSdkBase.AdViewPosition.BottomRight;
-                        default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
-                    }
-                }
+
             }
 
             static void Subscribe(MaxMediation context) {
@@ -203,12 +193,14 @@ namespace RiseOn.Ads.Max {
             lifetime?.Cancel();
             lifetime?.Dispose();
             lifetime = null;
+            bannerShown = false;
 
             if (!IsInitialized) return;
 
             Unsubscribe(this);
             if (bannerId != null) MaxSdk.DestroyBanner(bannerId);
             if (mRecId != null) MaxSdk.DestroyMRec(mRecId);
+            bannerCreated   = false;
             bannerId        = null;
             mRecId          = null;
             fullScreenUnits = null;
@@ -255,11 +247,56 @@ namespace RiseOn.Ads.Max {
 
         // ---- Banner, MRec
 
+        private bool bannerShown;
+        private bool bannerCreated;
+
+        private static MaxSdkBase.AdViewPosition ToMax(AdScreenPosition position) {
+            switch (position) {
+                case AdScreenPosition.TopLeft:     return MaxSdkBase.AdViewPosition.TopLeft;
+                case AdScreenPosition.Top:         return MaxSdkBase.AdViewPosition.TopCenter;
+                case AdScreenPosition.TopRight:    return MaxSdkBase.AdViewPosition.TopRight;
+                case AdScreenPosition.Center:      return MaxSdkBase.AdViewPosition.Centered;
+                case AdScreenPosition.BottomLeft:  return MaxSdkBase.AdViewPosition.BottomLeft;
+                case AdScreenPosition.Bottom:      return MaxSdkBase.AdViewPosition.BottomCenter;
+                case AdScreenPosition.BottomRight: return MaxSdkBase.AdViewPosition.BottomRight;
+                default:                           throw new ArgumentOutOfRangeException(nameof(position), position, null);
+            }
+        }
+
+        private static float SlotHeight(float height, float scale) {
+            if (Application.platform is not RuntimePlatform.Android) return height * scale;
+            // AppLovin 13.6.4 dpToPx truncates the native view's pixel bounds.
+            var density = MaxSdkUtils.GetScreenDensity();
+            return Mathf.Floor(height * density) / density * scale;
+        }
+
+        public void RefreshBanner() {
+            context.ReportBannerHeight(null);
+            if (bannerId == null) return;
+
+            var settings = context.Formats.Banner;
+            var scale = BannerViewport.PixelsPerUnit;
+            var tablet = MaxSdkUtils.IsTablet();
+            var width = settings.Adaptive ? BannerViewport.SafeWidth(scale) : tablet ? 728 : 320;
+            var height = settings.Adaptive ? MaxSdkUtils.GetAdaptiveBannerHeight(width) : tablet ? 90 : 50;
+            if (height <= 0) throw new InvalidOperationException("MAX: the native banner slot has no height");
+
+            context.ReportBannerHeight(SlotHeight(height, scale));
+            if (bannerCreated) MaxSdk.DestroyBanner(bannerId);
+            MaxSdk.SetBannerWidth(bannerId, width);
+            MaxSdk.CreateBanner(bannerId, new MaxSdkBase.AdViewConfiguration(ToMax(settings.Position)) { IsAdaptive = settings.Adaptive });
+            bannerCreated = true;
+            if (bannerShown) MaxSdk.ShowBanner(bannerId);
+            else MaxSdk.HideBanner(bannerId);
+        }
+
         public void ShowBanner() {
+            bannerShown = true;
             if (bannerId != null) MaxSdk.ShowBanner(bannerId);
         }
 
         public void HideBanner() {
+            bannerShown = false;
             if (bannerId != null) MaxSdk.HideBanner(bannerId);
         }
 

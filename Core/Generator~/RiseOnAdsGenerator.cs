@@ -42,6 +42,10 @@ namespace RiseOn.Ads.Generator {
             "RISEONADS007", "Unsupported ads manager declaration", "{0} implements IAdsManager; use an ordinary, non-generic, non-nested partial class with a public parameterless constructor",
             "RiseOn.Ads", DiagnosticSeverity.Error, true);
 
+        private static readonly DiagnosticDescriptor memberCollision = new(
+            "RISEONADS008", "Ads manager generated member collision", "{0} conflicts with generated member '{1}'; rename the class or its declared member because Ads generates Ins and a non-generic parameterless RegisterWithRiseOnAds method",
+            "RiseOn.Ads", DiagnosticSeverity.Error, true);
+
         public void Initialize(GeneratorInitializationContext context) {
             context.RegisterForSyntaxNotifications(() => new Receiver());
         }
@@ -112,6 +116,18 @@ namespace RiseOn.Ads.Generator {
 
                 if (!type.InstanceConstructors.Any(ctor => ctor.Parameters.Length == 0 && ctor.DeclaredAccessibility is Accessibility.Public)) {
                     context.ReportDiagnostic(Diagnostic.Create(unsupported, declaration.Identifier.GetLocation(), type.ToDisplayString()));
+                    continue;
+                }
+
+                // Check the complete symbol, including other partial and generated declarations.
+                // A member cannot share its containing type's name either (CS0542).
+                var collisions = new[] { "Ins", "RegisterWithRiseOnAds" }
+                    .Where(name => type.Name == name || type.GetMembers(name).Any(member =>
+                        name == "Ins" || member is not IMethodSymbol method || (method.Arity == 0 && method.Parameters.Length == 0))).ToArray();
+                if (collisions.Length > 0) {
+                    foreach (var name in collisions) {
+                        context.ReportDiagnostic(Diagnostic.Create(memberCollision, declaration.Identifier.GetLocation(), type.ToDisplayString(), name));
+                    }
                     continue;
                 }
 

@@ -1,9 +1,9 @@
-{
+﻿{
     "name": "RiseOn.Ads.Max",
     "rootNamespace": "RiseOn.Ads.Max",
     "references": [
         "RiseOn.Ads",
-        "RiseOn.Utils",
+        "RiseOn.Core",
         "RiseOn.Consent",
         "MaxSdk.Scripts",
         "UniTask"

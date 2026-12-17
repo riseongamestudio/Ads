@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
-using RiseOn.Bootstrapper;
+using RiseOn.Bootstrap;
 using RiseOn.Consent;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -74,6 +74,46 @@ namespace RiseOn.Ads {
         #endregion
 
         #region Events
+
+        private static AdBannerInset bannerInset = new(AdScreenPosition.Bottom, 0);
+        private static Action<AdBannerInset> bannerInsetChanged;
+
+        /// <summary>Receives the current snapshot immediately on subscription, then each change, on Unity's thread. Subscribe on Unity's thread.</summary>
+        public static event Action<AdBannerInset> BannerInsetChanged {
+            add {
+                bannerInsetChanged += value;
+                Raise(value, handler => handler(bannerInset));
+            }
+            remove { bannerInsetChanged -= value; }
+        }
+
+        internal static void SetBannerInset(AdBannerInset value) {
+            if (bannerInset.Equals(value)) return;
+
+            bannerInset = value;
+            Raise(bannerInsetChanged, handler => handler(value));
+        }
+
+        private static AdMRecInset mRecInset = new(AdScreenPosition.Bottom, 0);
+        private static Action<AdMRecInset> mRecInsetChanged;
+
+        /// <summary>Receives the current snapshot immediately on subscription, then each change, on Unity's thread. Subscribe on Unity's thread.</summary>
+        public static event Action<AdMRecInset> MRecInsetChanged {
+            add {
+                mRecInsetChanged += value;
+                Raise(value, handler => handler(mRecInset));
+            }
+            remove { mRecInsetChanged -= value; }
+        }
+
+        internal static void SetMRecInset(AdMRecInset value) {
+            if (mRecInset.Equals(value)) return;
+
+            mRecInset = value;
+            Raise(mRecInsetChanged, handler => handler(value));
+        }
+
+
 
         /// <summary>Every impression's revenue, from every mediation and format. The analytics pack logs it from here when installed.</summary>
         public static event Action<AdImpression> Paid;
@@ -351,7 +391,7 @@ namespace RiseOn.Ads {
 
         // Static state outlives a play session when the Editor skips the domain reload.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() {
+        internal static void ResetStatics() {
             if (host != null) Application.quitting -= host.Dispose;
 
             host                 = null;
@@ -364,6 +404,10 @@ namespace RiseOn.Ads {
             Manager              = null;
             Launches             = 0;
             suppressed.Clear();
+            bannerInset = new AdBannerInset(AdScreenPosition.Bottom, 0);
+            mRecInset = new AdMRecInset(AdScreenPosition.Bottom, 0);
+            bannerInsetChanged = null;
+            mRecInsetChanged = null;
             Paid                 = null;
             Displayed            = null;
             CollapsibleDisplayed = null;
@@ -377,6 +421,8 @@ namespace RiseOn.Ads {
     // Unity sends application pauses to components only.
     internal sealed class AdsLifecycle : MonoBehaviour {
         public AdsHost Host;
+
+        private void Update() => Host?.UpdateBannerViewport();
 
         private void OnApplicationPause(bool paused) {
             Host?.OnApplicationPause(paused);

@@ -32,11 +32,11 @@ The following dependencies are automatically installed by Package Manager accord
 
 | Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.3 | | Version being used for development |
+| Unity 6000.7.0f1 | | Version being used for development |
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | MAX items on the Ads page |
-| `com.riseon.ads` 8.0.1 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
-| `com.riseon.consent` 6.0.0 | Resolved automatically from `package.json`  | The editor reads the Child Directed configuration to pre-check the build |
-| `com.riseon.utils` 6.0.0 | Resolved automatically from `package.json`  | MAX items on the Ads page |
+| `com.riseon.ads` 10.0.0 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
+| `com.riseon.consent` 7.0.0 | Resolved automatically from `package.json`  | The editor reads the Child Directed configuration to pre-check the build |
+| `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | MAX items on the Ads page |
 | `com.applovin.mediation.ads` 8.6.5 | Resolved automatically from `package.json` , from the AppLovin registry | AppLovin MAX SDK |
 
 "Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.Max.Requirements` .
@@ -66,13 +66,13 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.max": "1.3.7"
+    "com.riseon.ads.max": "3.0.0"
   }
 }
 ```
 <!-- /riseon:self-install -->
 
-**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM and the AppLovin registry as in the example above; `com.riseon.utils` , `com.riseon.consent` , `com.riseon.serializables` and `com.riseon.ads` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
+**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM and the AppLovin registry as in the example above; `com.riseon.core` , `com.riseon.consent` , `com.riseon.serialization` and `com.riseon.ads` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/Max
@@ -82,11 +82,15 @@ https://github.com/riseongamestudio/Ads.git?path=/Max
 
 ## Overview
 
-Integrating developers use this adapter via Ads Core: Core waits for consent, selects mediation according to the order of each format and runs the project manager. Dev maintains the adapter and fixes configuration transitions and SDK callbacks in Runtime.
+Integrating developers use this adapter via Ads Core: Core waits for consent, selects mediation according to the order of each format and starts the Ads manager. Dev maintains the adapter and fixes configuration transitions and SDK callbacks in Runtime.
 
 ## Quick start
 
-The integrated developer opens **RiseOn > Ads**, fills in the SDK key and advertising ID for Android/iOS in the newly installed mediation. In **Formats**, the developer chooses mediation for each format needed; Empty list turns off that formatting. Dev fixes errors at the top of the page before building, turns on Test when the SDK provides unit tests, then calls the project manager according to [Core instructions ](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) .
+Open **RiseOn > Ads** and configure the **SDK Key** in the embedded AppLovin settings, plus Android and iOS ad unit IDs for each required format. The SDK Key is stored in AppLovin's settings; the ad unit IDs are configured per platform.
+
+In **Formats**, choose the mediation order for each required format; an empty list disables that format. Fix the configuration errors shown at the top of the Ads page before building. Use the Ads manager described in the [Ads Core guide](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) to request ads.
+
+This adapter's ad unit fields do not expose the per-platform **Test** toggle used by fields with vendor test-unit IDs, such as AdMob's. Open MAX's **Mediation Debugger** through `AdsDebugger` to inspect the SDK integration; this is separate from selecting a test ad unit.
 
 ## Format
 
@@ -143,7 +147,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in Bootstrapper 4.0.0 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+Dev configures Ads initialization schedule in Bootstrap 6.0.0 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
 ## License
 
