@@ -40,7 +40,7 @@ The following dependencies are automatically installed by Package Manager accord
 |---|---|---|
 | Unity 6000.7.0f1 | | Version being used for development |
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | Settings page items |
-| `com.riseon.bootstrap` 10.0.2 | Resolved automatically from the RiseOn registry | Developers use AdsSdk.Boot to initialize ads |
+| `com.riseon.bootstrap` 10.0.3 | Resolved automatically from the RiseOn registry | Developers use AdsSdk.Boot to initialize ads |
 | `com.unity.modules.uielements` 1.0.0 | Resolved automatically from `package.json` | Developer opens debugger with UIDocument |
 | `com.riseon.consent` 7.0.2 | Resolved automatically from `package.json`  | The UMP and ATT streams that mediation waits for |
 | `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | Settings page items |
@@ -72,7 +72,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "10.0.2"
+    "com.riseon.ads": "10.0.3"
   }
 }
 ```
