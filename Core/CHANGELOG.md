@@ -1,5 +1,11 @@
 # Change log
 
+## [10.0.5] - 2026-12-18
+
+### Fixed
+
+- Publish the encoding-normalized editor sources after the immutable 10.0.4 release candidate failed metadata validation.
+
 ## [10.0.4] - 2026-12-18
 
 ### Fixed
