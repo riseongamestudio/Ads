@@ -1,4 +1,4 @@
-﻿using System;
+ï»¿using System;
 using System.Linq;
 using NUnit.Framework;
 using System.IO;
@@ -19,10 +19,10 @@ namespace RiseOn.Ads.Tests {
         [Test] public void NextGenPairCommitsAtomicallyAndRepeatedApplyIsNoOp() {
             var existing = Resources.Load<ScriptableObject>("GoogleMobileAdsSettings");
             var snapshot = existing == null ? null : EditorJsonUtility.ToJson(existing);
-            const string path = "Assets/Resources/GoogleMobileAdsSettings.asset";
+            const string AssetPath = "Assets/Resources/GoogleMobileAdsSettings.asset";
             var created = existing == null;
             try {
-                if (created) { Directory.CreateDirectory("Assets/Resources"); existing = ScriptableObject.CreateInstance<AdMobSettingsFixture>(); AssetDatabase.CreateAsset(existing, path); }
+                if (created) { Directory.CreateDirectory("Assets/Resources"); existing = ScriptableObject.CreateInstance<AdMobSettingsFixture>(); AssetDatabase.CreateAsset(existing, AssetPath); }
                 foreach (var enabled in new[] { true, false }) {
                     var json = JsonUtility.ToJson(new AdsBoolInput { value = enabled }); var plan = IssueService.Preview("ads.admob.nextgen.set", json);
                     var result = IssueService.ApplyPlan(plan, plan.revision); Assert.That(result.status, Is.EqualTo("applied").Or.EqualTo("noOp"));
@@ -30,7 +30,7 @@ namespace RiseOn.Ads.Tests {
                     plan = IssueService.Preview("ads.admob.nextgen.set", json); Assert.That(IssueService.ApplyPlan(plan, plan.revision).status, Is.EqualTo("noOp"));
                 }
             } finally {
-                if (created) AssetDatabase.DeleteAsset(path); else { EditorJsonUtility.FromJsonOverwrite(snapshot, existing); EditorUtility.SetDirty(existing); AssetDatabase.SaveAssetIfDirty(existing); }
+                if (created) AssetDatabase.DeleteAsset(AssetPath); else { EditorJsonUtility.FromJsonOverwrite(snapshot, existing); EditorUtility.SetDirty(existing); AssetDatabase.SaveAssetIfDirty(existing); }
             }
         }
         [Test] public void VendorBooleanInputCannotSilentlyBecomeFalse() {
@@ -39,13 +39,13 @@ namespace RiseOn.Ads.Tests {
             Assert.Throws<ArgumentException>(() => IssueService.Preview("ads.settings.sorting_order", "{}"));
         }
         [Test] public void EverySecretActionMasksPreviewAndApplyAndAuthoringIsStrict() {
-            const string secret = "audit-only-secret-never-a-real-key";
+            const string Secret = "audit-only-secret-never-a-real-key";
             var originals = AssetDatabase.FindAssets("t:AppLovinSettings").Select(AssetDatabase.GUIDToAssetPath).ToDictionary(path => path, path => EditorJsonUtility.ToJson(AssetDatabase.LoadMainAssetAtPath(path)));
             var seen = 0;
             try {
             foreach (var action in ProviderRegistry.Actions.OfType<ITypedCoreAction>().Where(action => ActionInput.HasSecretFields(action.InputType))) {
                 seen++;
-                var raw = "{\"value\":\"" + secret + "\"}";
+                var raw = "{\"value\":\"" + Secret + "\"}";
                 var plan = IssueService.Preview(action.Descriptor.id, raw);
                 var preview = JsonUtility.ToJson(plan);
                 Assert.That(preview, Does.Not.Contain(secret).And.Not.Contain(raw)); Assert.That(preview, Does.Contain("isSet"));
@@ -73,13 +73,13 @@ namespace RiseOn.Ads.Tests {
             UnityEngine.Object.DestroyImmediate(assetFixture);
         }
         [UnityEngine.TestTools.UnityTest] public System.Collections.IEnumerator MediationFailureRestoresTheCompleteSnapshot() {
-            const string path = "Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset";
-            using var guard = new RiseOn.Core.TestSupport.FileGuard(path);
+            const string SettingsPath = "Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset";
+            using var guard = new RiseOn.Core.TestSupport.FileGuard(SettingsPath);
             var create = IssueService.Preview("ads.settings.create", "{}"); IssueService.ApplyPlan(create, create.revision);
             var settings = AdsSettingsProvider.Find();
             var adopt = IssueService.Preview("ads.manager.adopt", "{}"); IssueService.ApplyPlan(adopt, adopt.revision);
             var mediation = settings.Mediations.First();
-            var before = EditorJsonUtility.ToJson(settings); var bytes = File.ReadAllBytes(path);
+            var before = EditorJsonUtility.ToJson(settings); var bytes = File.ReadAllBytes(SettingsPath);
             var jobPath = "Library/RiseOn/package-job.json";
             var previous = File.Exists(jobPath) ? File.ReadAllBytes(jobPath) : null;
             try {
@@ -90,7 +90,7 @@ namespace RiseOn.Ads.Tests {
                 var plan = IssueService.Preview("ads.mediations.uninstall", json); var pending = IssueService.ApplyPlanAsync(plan, plan.revision);
                 while (!pending.IsCompleted) yield return null;
                 Assert.That(pending.Result.status, Is.EqualTo("partialFailure")); Assert.That(pending.Result.rollback, Is.True);
-                Assert.That(EditorJsonUtility.ToJson(settings), Is.EqualTo(before)); CollectionAssert.AreEqual(bytes, File.ReadAllBytes(path));
+                Assert.That(EditorJsonUtility.ToJson(settings), Is.EqualTo(before)); CollectionAssert.AreEqual(bytes, File.ReadAllBytes(SettingsPath));
             } finally { if (Directory.Exists(jobPath)) Directory.Delete(jobPath); if (previous != null) File.WriteAllBytes(jobPath, previous); PackageJobs.End(); }
         }
     }

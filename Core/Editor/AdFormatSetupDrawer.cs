@@ -1,4 +1,4 @@
-﻿using System;
+ï»¿using System;
 using RiseOn.Serialization;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,10 +12,10 @@ namespace RiseOn.Ads.Editor {
     internal static class AdFormatLayout {
         // Pick one shape for the whole IMGUI pass, even when the window is being resized.
         internal static bool StackFields(float width, float titleWidth) {
-            const float mediationWidth = 96;
-            const float scrollbarAndMargins = 48;
-            return width < titleWidth + Section.ButtonWidth + 2 * mediationWidth
-                + AdRemoteKeyDrawer.Width + 2 * AdRemoteKeyDrawer.Gap + scrollbarAndMargins;
+            const float MediationWidth = 96;
+            const float ScrollbarAndMargins = 48;
+            return width < titleWidth + Section.ButtonWidth + 2 * MediationWidth
+                + AdRemoteKeyDrawer.Width + 2 * AdRemoteKeyDrawer.Gap + ScrollbarAndMargins;
         }
     }
 
