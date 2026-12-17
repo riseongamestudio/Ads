@@ -1,5 +1,11 @@
 # Change log
 
+## [10.0.4] - 2026-12-18
+
+### Fixed
+
+- Normalize the UTF-8 source encoding in the editor setup drawer and AI editor test so Unity 6000.7 can compile the published package.
+
 ## [10.0.3] - 2026-12-18
 
 - **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
