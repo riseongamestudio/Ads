@@ -2,7 +2,7 @@
 
 Any significant changes to `com.riseon.ads.admob.native` are noted here. Formatted according to [Keep a Changelog ](https://keepachangelog.com/en/1.1.0/) , numbered according to [Semantic Versioning ](https://semver.org/) .
 
-## [6.0.1] - 2026-12-18
+## [6.0.2] - 2026-12-18
 
 - **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
 

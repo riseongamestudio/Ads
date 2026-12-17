@@ -34,8 +34,8 @@ The following dependencies are automatically installed by Package Manager accord
 |---|---|---|
 | Unity 6000.7.0f1 | | Version being used for development |
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | MAX items on the Ads page |
-| `com.riseon.ads` 3.0.1 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
-| `com.riseon.consent` 7.0.0 | Resolved automatically from `package.json`  | The editor reads the Child Directed configuration to pre-check the build |
+| `com.riseon.ads` 3.0.2 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
+| `com.riseon.consent` 7.0.2 | Resolved automatically from `package.json`  | The editor reads the Child Directed configuration to pre-check the build |
 | `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | MAX items on the Ads page |
 | `com.applovin.mediation.ads` 8.6.5 | Resolved automatically from `package.json` , from the AppLovin registry | AppLovin MAX SDK |
 
@@ -66,7 +66,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.max": "3.0.1"
+    "com.riseon.ads.max": "3.0.2"
   }
 }
 ```
@@ -122,7 +122,7 @@ Under mediation on the **RiseOn > Ads** page show, read and write directly to th
 
 The **Networks** subsection of mediation (pre-folded) is the network list in AppLovin's Integration Manager. If the Ads page is open without a list, the pack will be read immediately from AppLovin's server, even if the item is still folded. Unity compile loses the list; pack reads again when the page opens or when the Networks bar appears on the page. ↻ button on the readback bar.
 
-- Each line: network name; The adapter version in the project depends on each platform, for example `Android 25.5.0.0, iOS 13.13.0.1` , or **Not installed**; When AppLovin reports a newer version, add an arrow to that version. The name has a tooltip when AppLovin reports that the adapter is not running with the MAX plugin in the project.
+- Each line: network name; The adapter version in the project depends on each platform, for example `Android 25.5.0.0, iOS 13.13.0.2` , or **Not installed**; When AppLovin reports a newer version, add an arrow to that version. The name has a tooltip when AppLovin reports that the adapter is not running with the MAX plugin in the project.
 - Button at the end of the line: **Install** when not installed, **Update** when a newer version is available, **Uninstall** when installed. **Update All** on the bar updates all old adapters one by one, like **Upgrade All** of Integration Manager; dimmed when there are no old adapters.
 - Select multiple lines: click on an empty line to select that line alone, click again to deselect; Ctrl (macOS: Cmd) adds or removes each line; Shift selects the entire range from the previous line, Ctrl+Shift adds that range to the currently selected lines. When the item is open and has two or more lines selected, the bar replaces **Update All** with buttons for them: **Install n** (line not installed), **Update n** (line with newer version), **Uninstall n** (line uninstalled), each button appears only when there is a matching line; tooltip lists names. Install and update to the latest version. Install and update run one after another as **Update All**; remove all lines in a request when the plugin is a package. After clicking, deselect.
 - Installing and updating calls the Integration Manager installation function. The MAX plugin is in `Assets` , then that function loads and imports the adapter into `Assets` . MAX plugin is a package, the function writes the adapter's packages into the manifest, then the package sends a Package Manager request with those packages, to know when it is completed and the reason for the error.
@@ -147,7 +147,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in Bootstrap 3.0.1 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+Dev configures Ads initialization schedule in Bootstrap 3.0.2 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
 ## License
 
