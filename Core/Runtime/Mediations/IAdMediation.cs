@@ -43,6 +43,8 @@ namespace RiseOn.Ads {
         /// <summary>How each format shows, which the mediation turns into its SDK's terms.</summary>
         AdFormatSettings Formats { get; }
 
+        /// <summary>Reports the banner slot in Unity screen pixels, excluding safe margins. Pass null when unavailable.</summary>
+        void ReportBannerHeight(float? heightPx);
         void ReportPaid(in AdImpression impression);
         void ReportLoaded(AdFormat format);
         void ReportLoadFailed(AdFormat format, in AdError error);

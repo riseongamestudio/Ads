@@ -5,7 +5,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using GoogleMobileAds.Api;
 using Sirenix.OdinInspector;
-using RiseOn.Utils;
+using RiseOn.Core;
 using UnityEngine;
 using GmaError = GoogleMobileAds.Api.AdError;
 

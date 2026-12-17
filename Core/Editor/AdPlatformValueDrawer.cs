@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using Sirenix.OdinInspector;
 using Sirenix.OdinInspector.Editor;
 using UnityEditor;
@@ -39,10 +39,8 @@ namespace RiseOn.Ads.Editor {
             AdButtonRow.Draw(() => EditorGUILayout.LabelField(label), rect => {
                 if (Section.IconButton(rect, SdfIconType.Link, "Link the platforms back to one value for both: Android's")) split.ValueEntry.WeakSmartValue = false;
             }, key);
-            using (new EditorGUI.IndentLevelScope()) {
-                AdButtonRow.Draw(() => shared.Draw(PlatformMarks.Android));
-                AdButtonRow.Draw(() => iosRow.Draw(PlatformMarks.IOS));
-            }
+            AdButtonRow.Draw(() => shared.Draw(PlatformMarks.Android));
+            AdButtonRow.Draw(() => iosRow.Draw(PlatformMarks.IOS));
         }
 
         private const float MarkGap = 2;

@@ -2,7 +2,15 @@
 
 Any significant changes to `com.riseon.ads.levelplay` are noted here. Formatted according to [Keep a Changelog ](https://keepachangelog.com/en/1.1.0/) , numbered according to [Semantic Versioning ](https://semver.org/) .
 
-## [Unreleased]
+## [3.0.0] - 2026-12-18
+
+- **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
+
+### Changed
+
+- Migration for `com.riseon.ads.levelplay@3.0.0`: the package ID remains `com.riseon.ads.levelplay`. Use namespace `RiseOn.Ads.LevelPlay`. Update assembly references and singular RiseOn settings/resource paths together. No compatibility aliases are provided.
+
+
 ## [1.2.7] - 2026-12-08
 
 ### Bug fix

@@ -1,11 +1,11 @@
-﻿using RiseOn.Utils.Editor;
+﻿using RiseOn.Core.Editor;
 using Sirenix.OdinInspector.Editor;
 using UnityEditor;
 using UnityEngine;
 
 namespace RiseOn.Ads.Editor {
     /// <summary>
-    /// The Editor Sorting Order section: the shared OS preview order on the bar, and each ad canvas using that value underneath.
+    /// The preview field and its layer table inside the shared Sorting Order section.
     /// </summary>
     internal sealed class AdsEditorLayersTableAttributeDrawer : OdinAttributeDrawer<AdsEditorLayersTableAttribute, int> {
         private static readonly GUIContent[] layers = {
@@ -17,25 +17,16 @@ namespace RiseOn.Ads.Editor {
           , new GUIContent("Full-Screen Ads", "Every full-screen ad, native ones and the placeholders included.")
         };
 
-        protected override void Initialize() {
-            Section.Restore(Property, false);
-        }
-
         protected override void DrawPropertyLayout(GUIContent label) {
-            label ??= Property.Label;
-            using var section = Section.Foldout(Property, label.text, label.tooltip, barValue: true);
-            var entry = ValueEntry;
-            EditorGUI.showMixedValue = entry.ValueState is PropertyValueState.PrimitiveValueConflict;
-            EditorGUI.BeginChangeCheck();
-            var value = EditorGUI.IntField(section.BarValue, entry.SmartValue);
-            EditorGUI.showMixedValue = false;
-            if (EditorGUI.EndChangeCheck()) entry.SmartValue = value;
-
-            if (!section.Open) return;
-
+            CallNextDrawer(label);
+            EditorGUILayout.LabelField("Preview Layers", EditorStyles.miniBoldLabel);
             foreach (var layer in layers) {
-                var order = entry.SmartValue;
-                EditorGUILayout.LabelField(new GUIContent(layer.text, $"{layer.tooltip} Its sorting order is the configured value for every ad canvas."), new GUIContent(order.ToString()));
+                var row = EditorGUILayout.GetControlRect();
+                var value = row;
+                value.xMin += EditorGUIUtility.labelWidth;
+                row.xMax = value.xMin - Section.LabelGap;
+                GUI.Label(row, AdSettingLabel.WithTooltip(layer), Section.CutLabel);
+                GUI.Label(value, ValueEntry.SmartValue.ToString(), EditorStyles.label);
             }
         }
     }

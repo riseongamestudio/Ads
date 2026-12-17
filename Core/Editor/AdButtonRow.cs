@@ -1,5 +1,5 @@
 ﻿using System;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEngine;
 

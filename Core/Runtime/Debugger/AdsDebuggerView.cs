@@ -74,7 +74,7 @@ namespace RiseOn.Ads {
                 if (tracking is TrackingStatus.Denied) AddButton(scroll, "Allow tracking in Settings", () => Application.OpenURL("app-settings:"));
             }
             var mediations = AdsSdk.RunningMediations;
-            if (mediations.Count is 0) AddText(scroll, "No mediation is running. Check Ads startup and consent in Bootstrapper.");
+            if (mediations.Count is 0) AddText(scroll, "No mediation is running. Check Ads startup and consent in Bootstrap.");
             foreach (var mediation in mediations) {
                 if (mediation is not IAdMediationDebugger debugger) { AddText(scroll, $"{mediation.Id}: no debugging tool"); continue; }
                 var note = AddText(scroll, "");
@@ -130,7 +130,7 @@ namespace RiseOn.Ads {
             var current = ReadDark();
             if (dark != current) {
                 dark = current;
-                RiseOn.Utils.UIToolkitTheme.Apply(root, current);
+                RiseOn.Core.UIToolkitTheme.Apply(root, current);
                 card.style.backgroundColor = current ? new Color(.13f, .13f, .15f) : new Color(.97f, .97f, .98f);
                 card.style.color = current ? Color.white : new Color(.1f, .1f, .12f);
                 foreach (var button in card.Query<Button>().ToList()) {

@@ -1,9 +1,9 @@
-{
+﻿{
     "name": "RiseOn.Ads.AdMob",
     "rootNamespace": "RiseOn.Ads.AdMob",
     "references": [
         "RiseOn.Ads",
-        "RiseOn.Utils",
+        "RiseOn.Core",
         "RiseOn.Consent",
         "RiseOn.Ads.AdMob.Native",
         "UniTask"

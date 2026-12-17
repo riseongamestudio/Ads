@@ -7,7 +7,7 @@ Two plain color layers drawn by the platform, over everything Unity draws: black
 ## Contents
 
 - [API](#api)
-- [Pause and terminal callbacks](#pause-and-terminal-callbacks)
+- [The law must pay for the pause](#the-law-must-pay-for-the-pause)
 - [Class order](#class-order)
 - [Android](#android)
 - [iOS](#ios)
@@ -19,7 +19,7 @@ Two plain color layers drawn by the platform, over everything Unity draws: black
 | Method | Behavior |
 |---|---|
 | `FullScreenCover.Show()` | Cover the whole screen, stop the game. When calling back while covering, keep pause, do not add a second layer |
-| `FullScreenCover.Hide()` | Remove the cover and let the game resume |
+| `FullScreenCover.Hide()` | Uninstall, game runs again |
 | `HalfScreenCover.Prepare(panelHeight)` | Add **hidden**, its right place in the class scale, color according to the theme when called. If it already exists, repaint it according to the theme and change the height on the spot |
 | `HalfScreenCover.Reveal()` / `Conceal()` | Only show/hide, never add again |
 | `HalfScreenCover.Remove()` | Remove completely |
@@ -28,15 +28,15 @@ Two plain color layers drawn by the platform, over everything Unity draws: black
 - The half curtain only covers the panel area; The strip above belongs to the game.
 - Full screen ads (for any SDK) always open **on** full screen.
 
-## Pause and terminal callbacks
+## The law must pay for the pause
 
 The game stops when **C# does not run on the player loop**, but `Hide()` is a C# call:
 
 > Full veil removal is **not** scheduled through Unity's player loop.
 
-The call can be made on any thread (JNI/DllImport post to main native, alive when Unity stops). The risk is **scheduling through the player loop**: `Update` , coroutine, `UniTask.Post` , SDK callback marshaled to the main Unity thread. The lifeline is the callback fired on the thread of the ad SDK itself (e.g. AppLovin MAX with `InvokeEventsOnUnityMainThread = false` ; on iOS it's a background `NSOperationQueue` — iOS is not exempt).
+The call can be made on any thread (JNI/DllImport post to main native, alive when Unity stops). The death is **scheduler**: `Update` , coroutine, `UniTask.Post` , SDK callback marshaled to the main Unity thread. The lifeline is the callback fired on the thread of the ad SDK itself (e.g. AppLovin MAX with `InvokeEventsOnUnityMainThread = false` ; on iOS it's a background `NSOperationQueue` — iOS is not exempt).
 
-- **Every terminal show callback must call `Hide()`, including display failures.**
+- **All lines that end a show must be removed, including failed displays.
 - Everything preceding `Hide` in that callback must not be thrown and must not touch the Unity API ( `PlayerPrefs` , `FindAnyObjectByType` , GameObject…). The condition to be checked must be calculated by the developer first on the Unity thread and then passed into bool form; previous exception `Hide` hold the curtain and pause.
 - Keep the screen full until the ad behind **goes completely**: remove it and the game will run again.
 
@@ -84,7 +84,7 @@ Dev checks in Editor and sets **Editor Sorting Order** on the Ads page in the ra
 
 - Dev checks fake full-screen ad via `FullScreenAd` and hidden screen via `FullScreenCover` ; Both use the same **Editor Sorting Order**. Dev does not use sorting order to infer the display order between canvas ads of the same number.
 - Hidden = `Canvas.enabled = false` (placeholder). Area is `Image` with `raycastTarget` even when transparent, like a window on a computer.
-- The curtain doesn't stop the game. Pause in the Editor belongs to the full-screen turn: the string that starts displaying the first ad is the pack called `IEditorPauseHandler.Pause()` of `com.riseon.utils` , the last ad that closes is `IEditorPauseHandler.Resume()` (see README of the pack, section "Manager class").
+- The Editor cover does not pause the game. The full-screen chain owns independent gameplay and audio `EditorPause()` handles from `com.riseon.core.pause`; completion releases them on Unity's thread. Nested game/menu handles retain their own ownership. Ads does not also call legacy `IEditorPauseHandler`.
 - Commands from other threads are posted to the Unity thread via `SynchronizationContext` captured at `BeforeSceneLoad` ( `EditorThread` ).
 - **Does not reproduce machine hazards**: Editor at time scale 0 still runs all `Update` ; a `Hide` that never arrived on the machine still arrived here.
 - asmdef `RiseOn.Ads.Platforms.Editor` is `defineConstraints: ["UNITY_EDITOR"]` with `includePlatforms: []` , **not** `includePlatforms: ["Editor"]` : Unity prohibits `AddComponent` from being an editor-only MonoBehaviour.

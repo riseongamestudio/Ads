@@ -1,8 +1,8 @@
 ﻿using System;
-using RiseOn.Serializables;
+using RiseOn.Serialization;
 using System.Collections.Generic;
 using System.Linq;
-using RiseOn.Utils.Editor.SearchWindow;
+using RiseOn.Core.Editor.SearchWindow;
 using Sirenix.OdinInspector.Editor;
 using UnityEditor;
 using UnityEditorInternal;
@@ -84,12 +84,12 @@ namespace RiseOn.Ads.Editor {
                 var serving = settings.Mediations.Where(mediation => format is not { } served || served.IsServedBy(mediation)).Select(mediation => mediation.Id);
                 // A mediation on the list the page no longer has still shows, to be turned off.
                 var choices = list().EditableIds.Union(serving).Select(id => new SearchChoice<string>(AdMediationNames.Of(settings, id), id));
-                ChoiceSearchWindow.OpenOrder(rect, string.Empty, choices, () => list().EditableIds, order => {
-                    Undo.RecordObject(settings, "Change a format's mediations");
-                    var ids = list().EditableIds;
-                    ids.Clear();
-                    ids.AddRange(order);
-                    EditorUtility.SetDirty(settings);
+                var valid = AdsSettingsProvider.CapturePriorityPick(settings);
+                if (format is not { } selected) return;
+                var platform = ReferenceEquals(list(), settings.formats.Priorities[selected].ios) ? "ios" : "android";
+                ChoiceSearchWindow.OpenOrder(rect, string.Empty, choices, () => valid() ? list().EditableIds : Array.Empty<string>(), order => {
+                    if (!valid() || !GUI.enabled) return;
+                    AdsActionUi.Apply("ads.settings.priority.set", JsonUtility.ToJson(new AdsPriorityInput { format = selected.ToString(), platform = platform, mediationIds = order.ToArray() }));
                     InternalEditorUtility.RepaintAllViews();
                 });
             }

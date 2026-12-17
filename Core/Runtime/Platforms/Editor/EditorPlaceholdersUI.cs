@@ -62,7 +62,7 @@ namespace RiseOn.Ads.Platforms.Editor {
         public void ShowFullScreen(Type mediation, AdFormat format, IAdShowListener listener) => EditorThread.Run(() => {
             colors = Theme();
             var ad   = new Content(mediation, format);
-            var root = Canvas("Ad Placeholder", AdsEditorLayers.FullScreenAd);
+            var root = Canvas("Ad Placeholder", AdsEditorLayers.FullScreenAd, true);
             // An app open ad dims the game rather than hiding it: the game is right there, and the card still reads on its own. An interstitial is the theme's
             // surface edge to edge; a rewarding format's page draws its own.
             var back = Box(root.transform, format switch {
@@ -378,6 +378,31 @@ namespace RiseOn.Ads.Platforms.Editor {
             }
         });
 
+        private const float MRecPoints = AdMRecSettings.HeightInUnits;
+        public float MRecHeight => MRecPoints * Points();
+
+        public float BannerHeight(AdBannerSettings settings) {
+            var scale = Points();
+            if (scale <= 0) return 0;
+            return (settings.Adaptive ? AnchoredAdaptiveHeight(Mathf.FloorToInt(Screen.safeArea.width / scale), Screen.height / scale) : 50) * scale;
+        }
+
+        // Google play-services-ads-api 25.5.0: AdSize -> internal.util.client.zzf.zzk (javap).
+        // https://developers.google.com/admob/unity/banner/anchored-adaptive
+        // MAX documents the same 50-point minimum and 15% cap; use Google's 90-point cap for both targets.
+        // https://support.applovin.com/en/max/unity/ad-formats/banner-and-mrec-ads
+        private static float AnchoredAdaptiveHeight(int width, float screenHeight) {
+            var height = width > 655 ? width / 728f * 90
+                       : width > 632 ? 81
+                       : width > 526 ? width / 468f * 60
+                       : width > 432 ? 68
+                       : width / 320f * 50;
+            // Java Math.round rounds halves up, unlike Mathf.RoundToInt.
+            var rounded = Mathf.FloorToInt(height + .5f);
+            var cap = Mathf.Min(90, Mathf.FloorToInt(Mathf.FloorToInt(screenHeight + .5f) * .15f + .5f));
+            return Mathf.Max(50, Mathf.Min(rounded, cap));
+        }
+
         // An adaptive banner follows the safe area's width and the network's anchored height.
         public void ShowBanner(Type mediation, AdBannerSettings settings) => EditorThread.Run(() => {
             if (banner) Object.Destroy(banner);
@@ -401,22 +426,6 @@ namespace RiseOn.Ads.Platforms.Editor {
                 AdChoices(inner, Vector2.one, Vector2.zero);
                 AppLines(inner, ad, 60, 112, 4, 14);
                 return box.root.gameObject;
-
-                // Google play-services-ads-api 25.5.0: AdSize -> internal.util.client.zzf.zzk (javap).
-                // https://developers.google.com/admob/unity/banner/anchored-adaptive
-                // MAX documents the same 50-point minimum and 15% cap; use Google's 90-point cap for both targets.
-                // https://support.applovin.com/en/max/unity/ad-formats/banner-and-mrec-ads
-                static float AnchoredAdaptiveHeight(int width, float screenHeight) {
-                    var height = width > 655 ? width / 728f * 90
-                               : width > 632 ? 81
-                               : width > 526 ? width / 468f * 60
-                               : width > 432 ? 68
-                               : width / 320f * 50;
-                    // Java Math.round rounds halves up, unlike Mathf.RoundToInt.
-                    var rounded = Mathf.FloorToInt(height + .5f);
-                    var cap = Mathf.Min(90, Mathf.FloorToInt(Mathf.FloorToInt(screenHeight + .5f) * .15f + .5f));
-                    return Mathf.Max(50, Mathf.Min(rounded, cap));
-                }
 
                 // The headline over the Ad tag, unless the ad carries it elsewhere, and the advertiser with its rating, left aligned, the given points from the
                 // parent's sides and its top; the headline as large as given.
@@ -449,7 +458,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             // The picture over the top part, the Ad tag and the AdChoices flush on its corners; under it the logo, the headline over the Ad tag and the advertiser,
             // and the Install pill across the foot, the logo, the text and the pill on the same 12 point edges.
             static GameObject MRec(Content ad, AdScreenPosition position) {
-                var box = Slot("MRec Placeholder", new Vector2(300, 250), false, position);
+                var box = Slot("MRec Placeholder", new Vector2(300, MRecPoints), false, position);
                 box.GetComponent<Image>().enabled = false;
                 box.GetChild(0).GetComponent<Image>().enabled = false;
                 var surface = EditorNativeSurface.Create(box, new NativeLayoutInput {
@@ -518,6 +527,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             rect.sizeDelta        = new Vector2(fullWidth ? 0 : points.x, points.y);
             rect.anchoredPosition = Vector2.zero;
             box.raycastTarget     = true;
+            root.GetComponent<EditorPlaceholderInput>().BlockingRect = rect;
             var inner = Box(rect, colors.Surface).rectTransform;
             Stretch(inner);
 
@@ -613,13 +623,15 @@ namespace RiseOn.Ads.Platforms.Editor {
             }
         }
 
-        private static GameObject Canvas(string name, int sortingOrder) {
-            var root   = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
+        private static GameObject Canvas(string name, int sortingOrder, bool fullScreen = false) {
+            var root   = new GameObject(name, typeof(RectTransform), typeof(Canvas));
             var canvas = root.GetComponent<Canvas>();
             canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = sortingOrder;
             // Laid out in device points: text, glyphs and sprites rasterize at the screen's own pixels.
             canvas.scaleFactor  = Points();
+            var input = root.AddComponent<EditorPlaceholderInput>();
+            if (fullScreen) input.BlockingRect = (RectTransform)root.transform;
             Object.DontDestroyOnLoad(root);
             return root;
         }

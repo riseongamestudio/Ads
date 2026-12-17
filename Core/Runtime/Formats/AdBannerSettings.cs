@@ -9,7 +9,7 @@ namespace RiseOn.Ads {
         private AdScreenPosition position = AdScreenPosition.Bottom;
 
         [SerializeField]
-        [Tooltip("As wide as the screen, as tall as the network's adaptive banner for that width; off, the standard 320×50.")]
+        [Tooltip("As wide as the screen, as tall as the network's adaptive banner for that width; off, the SDK's standard phone or tablet size.")]
         private bool adaptive = true;
 
         public AdScreenPosition Position => position;

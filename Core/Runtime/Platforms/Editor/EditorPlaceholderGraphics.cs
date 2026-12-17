@@ -475,6 +475,8 @@ namespace RiseOn.Ads.Platforms.Editor {
         public float minHeight      => Rect.rect.width * Ratio;
         public float preferredHeight => Rect.rect.width * Ratio;
         public float flexibleHeight => Flexible ? 1 : -1;
+        public float maxWidth => -1;
+        public float maxHeight => -1;
         public int   layoutPriority => 1;
 
         public void CalculateLayoutInputHorizontal() { }

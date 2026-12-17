@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
-using RiseOn.Serializables;
-using RiseOn.Bootstrapper;
-using RiseOn.Utils;
+using RiseOn.Serialization;
+using RiseOn.Bootstrap;
+using RiseOn.Core;
 using Sirenix.OdinInspector;
 using UnityEngine;
 
@@ -11,14 +11,15 @@ namespace RiseOn.Ads {
     /// </summary>
     internal sealed class AdsSettings : ScriptableObject {
         private static AdsSettings current;
-        [SerializeField, PropertyRange(20000, 29999), LabelText("Debugger Order")]
+        [SerializeField, SectionGroup("Sorting Order", Foldable = true, Closed = true, Tooltip = "Keep game UI below the debugger and Editor ad previews.")]
+        [PropertyRange(20000, 29999), LabelText("Debugger Order")]
         [Tooltip("The UI Toolkit debugger panel order, above game UI and below native previews (20000-29999).")]
         internal int debuggerSortingOrder = 25000;
 
         public const string ResourceName = "RiseOnAdsSettings";
 
-        [SerializeField, LabelText("Editor Sorting Order"), AdsEditorLayersTable]
-        [Tooltip("The sorting order of every Editor ad stub and its native preview (30000-32767). Keep game canvases below it. Unfold to see the ad canvases.")]
+        [SerializeField, SectionGroup("Sorting Order"), LabelText("Editor Previews"), AdsEditorLayersTable]
+        [Tooltip("The sorting order of every Editor ad stub and its native preview (30000-32767). Keep game canvases below it. The preview layers below share this value.")]
         [ValidateInput(nameof(HasValidEditorSortingOrder), "Editor Sorting Order must be between 30000 and 32767.")]
         internal int editorSortingOrder = 30000;
 

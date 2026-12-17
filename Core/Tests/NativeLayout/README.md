@@ -39,9 +39,9 @@ Maintainers provide Odin for both the runtime and the `RiseOn.Ads.Tests` EditMod
 assembly; the tests use NUnit and Newtonsoft JSON. Use the internal-engine access
 granted by `Runtime/NativeLayout/AssemblyInfo.cs` when writing tests.
 
-With the Core package in a Unity 6000.3.19f1 sandbox, enable package tests with
+With the Core package in a Unity 6000.7.0f1 sandbox, enable package tests with
 `"testables": ["com.riseon.ads"]` in the sandbox manifest, install
-`com.unity.test-framework` 1.6.0 and `com.unity.nuget.newtonsoft-json` 3.2.2,
+`com.unity.test-framework` 1.9.0 and `com.unity.nuget.newtonsoft-json` 3.2.2,
 and provide the normal Core dependencies and licensed Odin installation.
 
 Run each selected target (StandaloneWindows64, Android, iOS) with a finite

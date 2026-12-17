@@ -4,9 +4,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
-using RiseOn.Bootstrapper;
+using RiseOn.Bootstrap;
 using RiseOn.Consent;
-using RiseOn.Serializables;
+using RiseOn.Serialization;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -21,7 +21,7 @@ namespace RiseOn.Ads.Tests {
         }
         [Test] public void GeneratedCatalogUsesThePublicBootObjectsIdentity() {
             const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
-            var type = typeof(BootStep).Assembly.GetType("RiseOn.Bootstrapper.BootPlan");
+            var type = typeof(BootStep).Assembly.GetType("RiseOn.Bootstrap.BootPlan");
             var plan = type.GetMethod("Catalog", Flags).Invoke(null, new object[] { null });
             var nodes = (System.Collections.IEnumerable)type.GetField("nodes", Flags).GetValue(plan);
             BootStep ads = null;
@@ -59,17 +59,18 @@ namespace RiseOn.Ads.Tests {
         [Test] public async Task AllSdkFailuresKeepTheirOriginalExceptions() {
             var settings = Settings(new ProbeMediation("broken", true));
             using var host = new AdsHost(settings);
+            var savedIgnoreFailingMessages = LogAssert.ignoreFailingMessages;
             LogAssert.ignoreFailingMessages = true;
             try {
-                var error = Assert.ThrowsAsync<AggregateException>(async () => await host.InitializeAsync(default, CancellationToken.None));
+                var error = await ThrowsExactlyAsync<AggregateException>(async () => await host.InitializeAsync(default, CancellationToken.None));
                 Assert.That(error.InnerExceptions[0].Message, Is.EqualTo("vendor failure"));
                 Assert.That(host.IsInitialized, Is.False);
-            } finally { LogAssert.ignoreFailingMessages = false; UnityEngine.Object.DestroyImmediate(settings); }
-            await Task.CompletedTask;
+            } finally { LogAssert.ignoreFailingMessages = savedIgnoreFailingMessages; UnityEngine.Object.DestroyImmediate(settings); }
         }
         [Test] public async Task PartialSdkFailureIsDegradedWithAnIdentifiableSource() {
             var settings = Settings(new ProbeMediation("ok"), new ProbeMediation("broken", true));
             using var host = new AdsHost(settings);
+            var savedIgnoreFailingMessages = LogAssert.ignoreFailingMessages;
             LogAssert.ignoreFailingMessages = true;
             try {
                 var result = await host.InitializeAsync(default, CancellationToken.None);
@@ -77,7 +78,16 @@ namespace RiseOn.Ads.Tests {
                 Assert.That(result.Source, Does.Contain("broken"));
                 Assert.That(result.AllowsDependents, Is.True);
                 Assert.That(host.IsInitialized, Is.True);
-            } finally { LogAssert.ignoreFailingMessages = false; UnityEngine.Object.DestroyImmediate(settings); }
+            } finally { LogAssert.ignoreFailingMessages = savedIgnoreFailingMessages; UnityEngine.Object.DestroyImmediate(settings); }
+        }
+        private static async Task<T> ThrowsExactlyAsync<T>(Func<Task> action) where T : Exception {
+            try { await action(); }
+            catch (Exception error) {
+                Assert.That(error, Is.TypeOf<T>());
+                return (T)error;
+            }
+            Assert.Fail("Expected " + typeof(T).FullName);
+            return null;
         }
         private static AdsSettings Settings(params ProbeMediation[] mediations) {
             var settings = ScriptableObject.CreateInstance<AdsSettings>();

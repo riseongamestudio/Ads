@@ -1,15 +1,20 @@
 {
-    "name": "RiseOn.Ads.PlayMode.Tests",
-    "references": [
-        "RiseOn.Ads",
-        "UnityEngine.UI"
-    ],
-    "defineConstraints": [
-        "ODIN_INSPECTOR"
-    ],
-    "optionalUnityReferences": [
-        "TestAssemblies"
-    ],
-    "autoReferenced": false,
-    "rootNamespace": "RiseOn.Ads.PlayMode.Tests"
+  "name": "RiseOn.Ads.PlayMode.Tests",
+  "references": [
+    "RiseOn.Ads",
+    "RiseOn.Consent",
+    "RiseOn.Bootstrap",
+    "RiseOn.Serialization",
+    "UniTask",
+    "UnityEngine.UI",
+    "RiseOn.Core.Pause"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "rootNamespace": "RiseOn.Ads.PlayMode.Tests"
 }

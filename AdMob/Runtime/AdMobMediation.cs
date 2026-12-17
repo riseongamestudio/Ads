@@ -14,12 +14,15 @@ namespace RiseOn.Ads.AdMob {
     [Serializable, TypeRegistryItem("AdMob")]
     internal sealed partial class AdMobMediation
         : IAdMediationBanner
+        , IMRecSlot
         , IAdMediationMRec
         , IAdMediationFullScreen
         , IAdMediationNativeInFeed
         , IAdMediationNativeMRec
         , IAdMediationNativeCollapsible
         , IAdMediationDebugger {
+        float IMRecSlot.MRecHeightPx => mRecSlot != null ? BannerViewport.HeightInPixels(AdMRecSettings.HeightInUnits) : 0;
+
         public const string MediationId = "admob";
 
         private const string LogTag = nameof(AdMobMediation);
@@ -97,6 +100,7 @@ namespace RiseOn.Ads.AdMob {
             lifetime?.Cancel();
             lifetime?.Dispose();
             lifetime = null;
+            bannerShown = false;
 
             DisposeBanners();
             DisposeFullScreen();

@@ -1,4 +1,4 @@
-﻿using RiseOn.Utils.Editor;
+﻿using RiseOn.Core.Editor;
 using Sirenix.OdinInspector.Editor;
 using Sirenix.Utilities.Editor;
 using UnityEditor;
@@ -16,7 +16,7 @@ namespace RiseOn.Ads.Editor {
 
         protected override void DrawPropertyLayout(GUIContent label) {
             var rect   = EditorGUILayout.GetControlRect(label != null);
-            var field  = label == null ? rect : EditorGUI.PrefixLabel(rect, label);
+            var field  = label == null ? rect : EditorGUI.PrefixLabel(rect, AdSettingLabel.WithTooltip(label), Section.CutLabel);
             var indent = EditorGUI.indentLevel;
             EditorGUI.indentLevel = 0;
             var remote = false;
@@ -27,9 +27,8 @@ namespace RiseOn.Ads.Editor {
             remote     = current != 0;
             // The pick lands after this draw, from the drop-down's window, so the page repaints to show it.
             var window = GUIHelper.CurrentWindow;
-            ChoiceFieldUtils.Value(key, AdRemoteKeys.Choices(typeof(T), current), current, picked => {
-                id.RecordForUndo("Pick a remote key");
-                id.ValueEntry.WeakSmartValue = picked;
+            ChoiceFieldUtility.Value(key, AdRemoteKeys.Choices(typeof(T), current), current, picked => {
+                AdsActionUi.Apply("ads.settings.remote-setting-key.set", JsonUtility.ToJson(new AdsRemotePropertyInput { propertyPath = id.UnityPropertyPath, value = picked }));
                 if (window) window.Repaint();
             }, search: false);
             GUI.Label(key, new GUIContent("", keyTooltip));
@@ -61,8 +60,28 @@ namespace RiseOn.Ads.Editor {
                     bool on      => EditorGUI.Toggle(rect, on),
                     var other    => other
                 };
-                if (EditorGUI.EndChangeCheck()) entry.WeakSmartValue = next;
+                if (EditorGUI.EndChangeCheck()) {
+                    var propertyPath = entry.Property.UnityPropertyPath;
+                    if (next is bool boolean) AdsActionUi.Apply("ads.settings.value.set", JsonUtility.ToJson(new AdsRemoteValueInput { propertyPath = propertyPath, valueType = "bool", boolValue = boolean }));
+                    else if (next is float number) AdsActionUi.Apply("ads.settings.value.set", JsonUtility.ToJson(new AdsRemoteValueInput { propertyPath = propertyPath, valueType = "float", floatValue = number }));
+                    context.Property.Tree.UpdateTree();
+                }
             }
         }
     }
+
+    // A private row must preserve the full label when the shared ellipsis style clips it.
+    internal static class AdSettingLabel {
+        internal static GUIContent WithTooltip(GUIContent label) {
+            if (label == null) return null;
+            var copy = new GUIContent(label);
+            var name = copy.text;
+            if (string.IsNullOrEmpty(name)) return copy;
+            if (string.IsNullOrEmpty(copy.tooltip)) copy.tooltip = name;
+            else if (copy.tooltip != name && !copy.tooltip.StartsWith(name + "\n", System.StringComparison.Ordinal))
+                copy.tooltip = name + "\n" + copy.tooltip;
+            return copy;
+        }
+    }
+
 }

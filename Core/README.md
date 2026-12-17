@@ -1,6 +1,6 @@
 # RiseOn.Ads
 
-Developer configures ads at Project Settings > RiseOn > Ads and runs `AdsSdk.Boot` through Bootstrapper after `ConsentSdk.Boot` ; default step runs in the background. Developer keeps remove-ads, spacing and ads rules when returning to the game in a class `IAdsManager` ; Projects that do not have their own manager use `DefaultAdsManager` .
+Developer configures ads at Project Settings > RiseOn > Ads and runs `AdsSdk.Boot` through Bootstrap after `ConsentSdk.Boot` ; default step runs in the background. Developer keeps remove-ads, spacing and ads rules when returning to the game in a class `IAdsManager` ; Projects that do not have their own manager use `DefaultAdsManager` .
 
 Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 
@@ -38,17 +38,17 @@ The following dependencies are automatically installed by Package Manager accord
 
 | Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.3 | | Version being used for development |
+| Unity 6000.7.0f1 | | Version being used for development |
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | Settings page items |
-| `com.riseon.bootstrapper` 4.0.0 | Resolved automatically from the RiseOn registry | Developers use AdsSdk.Boot to initialize ads |
+| `com.riseon.bootstrap` 6.0.0 | Resolved automatically from the RiseOn registry | Developers use AdsSdk.Boot to initialize ads |
 | `com.unity.modules.uielements` 1.0.0 | Resolved automatically from `package.json` | Developer opens debugger with UIDocument |
-| `com.riseon.consent` 6.0.0 | Resolved automatically from `package.json`  | The UMP and ATT streams that mediation waits for |
-| `com.riseon.utils` 6.1.0 | Resolved automatically from `package.json`  | Settings page items |
-| `com.riseon.serializables` 3.0.1 | Resolved automatically from `package.json`  | Settings of each format, mediation list |
+| `com.riseon.consent` 7.0.0 | Resolved automatically from `package.json`  | The UMP and ATT streams that mediation waits for |
+| `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | Settings page items |
+| `com.riseon.serialization` 5.0.0 | Resolved automatically from `package.json`  | Settings of each format, mediation list |
 | `com.cysharp.unitask` 2.5.11 | Resolved automatically from `package.json` , from OpenUPM | Methods `async` |
-| `com.unity.ugui` 2.0.0 | Resolved automatically from `package.json`  | Curtains and ad samples in the Editor |
+| `com.unity.ugui` 2.7.0 | Resolved automatically from `package.json`  | Curtains and ad samples in the Editor |
 | At least one adapter |  `com.riseon.ads.admob` , `com.riseon.ads.max` or `com.riseon.ads.levelplay`  | Mediation runs ads |
-|  `com.riseon.remoteconfig` 3.0.0 (optional) | Install manually | Open the Remote Config key selection boxes: the box at the end of the **Mediations** line of each format in the Formats section, and the box at the end of the line of each field `AdRemoteSetting` of the manager class (spacing, end card... of `DefaultAdsManager` ). Without a pack, the boxes are dim and say **No Remote Config** |
+|  `com.riseon.remoteconfig` 4.0.0 (optional) | Install manually | Open the Remote Config key selection boxes: the box at the end of the **Mediations** line of each format in the Formats section, and the box at the end of the line of each field `AdRemoteSetting` of the manager class (spacing, end card... of `DefaultAdsManager` ). Without a pack, the boxes are dim and say **No Remote Config** |
 
 "Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.Requirements` .
 
@@ -72,7 +72,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "8.0.3"
+    "com.riseon.ads": "10.0.0"
   }
 }
 ```
@@ -80,7 +80,7 @@ The following dependencies are automatically installed by Package Manager accord
 
 Each adapter needs to add the registry of the SDK it uses, see the adapter's README.
 
-**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM as in the example above; `com.riseon.utils` , `com.riseon.consent` and `com.riseon.serializables` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
+**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM as in the example above; `com.riseon.core` , `com.riseon.consent` and `com.riseon.serialization` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/Core
@@ -90,10 +90,9 @@ https://github.com/riseongamestudio/Ads.git?path=/Core
 
 ## Overview
 
-
 - Developer uses `AdsSdk.Boot` to initialize the mediation SDK; step requires Consent, and requires RemoteConfig when installing optional packs. The step is completed when the SDK is initialized, without waiting for the ad to load; mediations initialize in parallel.
 - Developer checks `AdsSdk.Boot.WhenReady()` and `AdsSdk.IsInitialized` before calling the advertising API. Before startup, the ad manipulation API and `WaitUntilInitializedAsync()` throw `InvalidOperationException` ; The waiter in an attempt receives the results of that attempt.
-- Developers handle `Succeeded` when the SDKs have been initialized, `Degraded` has source when only part of the SDK fails, `Failed` holds the original exception when all SDKs fail, `Skipped` has a reason when consent does not allow advertising or has not configured the format, and `NotApplicable` on players other than Android/iOS. Developer uses Bootstrapper's Retry to rerun the step. Pack only updates the consent of the running SDK when privacy changes, does not initialize the SDK itself.
+- Developers handle `Succeeded` when the SDKs have been initialized, `Degraded` has source when only part of the SDK fails, `Failed` holds the original exception when all SDKs fail, `Skipped` has a reason when consent does not allow advertising or has not configured the format, and `NotApplicable` on players other than Android/iOS. Developer uses Bootstrap's Retry to rerun the step. Pack only updates the consent of the running SDK when privacy changes, does not initialize the SDK itself.
 - **Manager class**: each project has a maximum of one class `partial` that installs `IAdsManager` , the place for the game's advertising rules. The class's fields appear in the Manager section of the page; pack creates instance in `AdsSdk.Boot` and calls `Started` after mediation is ready. Without a separate class, the pack runs `DefaultAdsManager` , which rules most studio games run (see " `DefaultAdsManager` "); If the game needs another rule, then copy it into a separate class.
 - **Tools for game rules**: `AdPacing` (spacing a format, field of manager), `AdCollapsiblePlan` and `AdCollapsiblePlan.Pick` (how to run collapsible, loading by weight), `AdsSdk.SetSuppressed` (block format, like when a player buys remove-ads), `AdsSdk.Launches` (how many times a game is opened on the device), `AdsSdk.SecondsSinceDisplay` (number of seconds since last format), `AdRemoteSetting<T>` (value on page, can be replaced by Remote Config key).
 - **Mediation**: an advertising SDK, a pure C# class that implements the format interfaces it serves ( `IAdMediationBanner` , `IAdMediationFullScreen` , `IAdMediationNativeCollapsible` ...). Every mediation class in the project has an entry in the page's Mediations list.
@@ -102,18 +101,11 @@ https://github.com/riseongamestudio/Ads.git?path=/Core
 - **Formatting settings**: how the formatting appears (banner position and style, MRec position, native close button...) set once on the page, common to both platforms; Any mediation that serves that format will follow suit. The color of native ad depends on the device's light or dark theme, there is no setting.
 - **Key Remote Config**: any format that selects the Remote Config key at the end of the mediation row on its bar (see below) will read the list from that key, instead of the list on the page, before mediation starts.
 - **Consent**: pack [Consent](https://github.com/riseongamestudio/Consent) runs UMP + ATT via `ConsentSdk.Boot` . The pack gives `ConsentState` to each mediation before starting, and gives it back when the player changes their selection in the privacy form.
-- ** `AdChain` **: one or more full-screen ads connected together (interstitial then end card...). The black native full-screen cover is located under the ads of the chain: in areas the ad does not cover (such as display cutouts) and the space between the two ads is black, the game is not exposed, and the game stops until the last ad closes. Ads that the SDK reports closing via Unity's player loop (rewarded by AdMob on iOS) have no cover and no following steps. The chain has only one App Open ad with no curtain, the game is exposed around the ad; banner, MRec, and native tiles leave the screen during their display (see [Chain ](Runtime/Chain/README.md) ).
+- ** `AdChain` **: one or more full-screen ads connected together (interstitial then end card...). The black native full-screen cover is located under the ads of the chain: where the ad is not covered (rabbit ears...) and the space between the two ads is black, the game is not exposed, and the game stops until the last ad closes. Ads that the SDK reports closing via Unity's player loop (rewarded by AdMob on iOS) have no cover and no following steps. The chain has only one App Open ad with no curtain, the game is exposed around the ad; banner, MRec, and native tiles leave the screen during their display (see [Chain ](Runtime/Chain/README.md) ).
 - ** `AdCollapsibleChain` **: native collapsibles connected; The first ad slides in, the last ad slides out, there's no sliding between ads. Half-screen cover, panel background color according to the device's theme, only shown below the ad, not at the end. `AdsSdk.ShowCollapsibleAsync(plan)` builds a sequence according to the steps of a plan.
 - ** `NativeRectHandle` **: each place in the game that shows a native ad box calls once `AdsSdk.CreateNativeMRec(sizePx, roundCornerPx)` (a native MRec block, like an MRec place on a level) or `AdsSdk.CreateNativeInFeed(sizePx, roundCornerPx)` (a line in the list, a cell in the grid), gets a cell of that size; Each format has its own unit id and **Cache Size**. The game places cells with `SetPosition(positionPx)` (pixels, calculated from the upper left corner of the screen), turns on with `Show(onDisplayed)` , turns off with `Hide()` , removes cells with `Dispose()` . The game only turns on and off: the box that is on when there is no ad will appear as soon as there is an ad, the current box will automatically change to a new ad. `onDisplayed` until the first ad of that popup appears on the screen. The disabled cell does not keep any ads that have not appeared: that ad is returned to the inventory for another cell to use. The inventory stores the number of ads placed in the **Cache Size** box of the format on the page (common or separate inventory between formats depending on mediation, see its README), so any screen that displays multiple boxes at the same time will increase that number. Developer creates the cell after `AdsSdk.Boot` is ready.
 - ** `AdsDebugger` **: debug window for test build, game opens with `AdsDebugger.Show()` from cheat menu. The window displays the device's advertising ID with a copy button, to register the device as a test device on AdMob and LevelPlay (MAX enables test ads in Mediation Debugger), and a button to open the debug tool of each running mediation (Ad Inspector, Mediation Debugger, Test Suite).
 - **In Editor**: Play mode does not call the SDK for banner, MRec and full-screen ads; pack draws a fake ad stating the name of the mediation that will serve it (see below). Native still uses the mediation preview.
-
-## Android cover lifetime
-
-The native cover tracks a pending show before Android creates its Activity. Closing or failing the ad cancels that pending show; a late Activity closes immediately. Each launch carries an owner token so recreation and delayed destruction cannot steal a newer cover.
-
-Keep terminal mediation callbacks connected to the existing native hide path. This patch does not add a timeout or dismiss the vendor ad, and it does not require Unity's paused player loop to run before the cover can close.
-
 
 ## Components
 
@@ -124,6 +116,21 @@ Keep terminal mediation callbacks connected to the existing native hide path. Th
 | [Debugger](Runtime/Debugger/README.md) | Advertising ID and SDK testing tool | Dev checks ads on the device |
 | [Mediations](Runtime/Mediations/README.md) | Adapter and SDK callback contracts | Dev writes adapter mediation |
 
+
+### Reserving space for a banner or MRec
+
+Add [BannerInset](Runtime/BannerInset.cs) or [MRecInset](Runtime/MRecInset.cs) to a
+stretched content RectTransform under a screen-space Canvas. Keep the background
+outside it. If you use a safe-area container, make it the parent. Each component
+reserves its own slot height on the top or bottom edge, including corners.
+A centered placement has no edge to reserve. MRec uses the placement selected
+at session start. Neither component shows, hides or moves an ad.
+
+For a custom layout, subscribe on the Unity thread to `AdsSdk.BannerInsetChanged`
+or `AdsSdk.MRecInsetChanged`. The first callback immediately supplies `Position`
+and `HeightPx` in Unity screen pixels, excluding safe margins. A missing or
+suppressed slot reserves zero. Showing or hiding a creative does not change
+the slot size. Unsubscribe when the layout is disabled.
 
 ## `AdsSdk`
 
@@ -141,9 +148,9 @@ Keep terminal mediation callbacks connected to the existing native hide path. Th
 | `ShowBanner()`, `HideBanner()`, `ShowMRec()`, `HideMRec()` | Banner, MRec in the selection in the Formats section; is present, it stays there until `Hide…` is called. Developer calls after AdsSdk.Boot is ready; Calling too early gives clear error |
 | `CreateNativeMRec(sizePx, roundCornerPx)`, `CreateNativeInFeed(sizePx, roundCornerPx)` | For native, see `NativeRectHandle` above |
 | `SetSuppressed(format, on)`, `IsSuppressed(format)` | Block or drop a format. If the full-screen format is blocked, its step will be removed from all chains, and if the format has a reward, the player will be considered to have received the reward; banner, MRec, and native tiles leave the screen, and display what the game requested upon release; The running collapsible thread is cut off and does not reappear. No save: the game resets each time it is opened from its source (IAP ownership, save), as soon as possible; can be called before pack runs |
-| `Serves(format)` | The format's priority list has at least one mediation on this platform (the list on the page, then the list from the Remote Config key after Remote Config is complete); Whether mediation has started does not count. Use this for game options, such as hiding a format button when no mediation serves that format |
-| `Launches` | The launch count starts at 1 for the first launch on this device; the package maintains it |
-| `SecondsSinceDisplay(format)` | Seconds since the format was last displayed across all chains; for Native Collapsible, measured from the first ad in the most recent chain; `null` when it has not appeared once |
+| `Serves(format)` | The format's priority list has at least one mediation on this platform (the list on the page, then the list from the Remote Config key after Remote Config is complete); Whether mediation has started does not count. For game options, such as hiding format buttons, no media player supports them |
+| `Launches` | The first time I opened this game on my computer was 1; pack counts itself |
+| `SecondsSinceDisplay(format)` | Number of seconds since last format, from all strings; with Native Collapsible is the first ad word of the most recent string; `null` when it has not appeared once |
 | `IsShowingFullScreen` | There's an ad or a full-screen sequence, or it just finished in less than a second (the resume it causes is not the player's fault) |
 
 | Event | When |
@@ -158,7 +165,7 @@ Placement is a series of games set for the place where the ad appears (like `rev
 
 ## Project settings
 
-Developer clicks **Create Ads settings** when there is no asset; Opening the page does not automatically create the file. Developer click **Configure startup** to adjust Ads steps in Bootstrapper. Developer sets **Debugger Order** in the dev range 20000–29999. Developer opens `AdsDebugger.Show()` from the development menu; UIDocument receives interactions before the game has an EventSystem, and keeps the game as the EventSystem owner. Debugger follows Editor or Android/iOS light/dark and has scrolling in small screens.
+Developer clicks **Create Ads settings** when there is no asset; Opening the page does not automatically create the file. Developer click **Open Bootstrap** to adjust Ads steps in Bootstrap. Developer sets **Debugger Order** in the dev range 20000–29999. Developer opens `AdsDebugger.Show()` from the development menu; UIDocument receives interactions before the game has an EventSystem, and keeps the game as the EventSystem owner. Debugger follows Editor or Android/iOS light/dark and has scrolling in small screens.
 
 
 Dev opens with menu **RiseOn > Ads**, or Edit > Project Settings > RiseOn > Ads. This page is saved to `Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset` : toggle and select save now, save the crossword when finished typing; Ctrl+Z undo like everywhere else in Unity. The asset inspector only has a button that opens this page.
@@ -219,7 +226,7 @@ Compile reports an error when:
 |---|---|
 | `Started()` | Once, when the first scene has loaded: where the manager registers the event of `AdsSdk` and shows what the game shows from the beginning, like the banner |
 
-In the Editor there is no SDK to stop Unity under full-screen ad, so the pack calls `IEditorPauseHandler.Pause()` of `com.riseon.utils` when the string starts showing the first ad and `Resume()` when the last ad closes: default `Time.timeScale` to 0 and stops the sound. If you want to stop the game in another way, write the implementation class `IEditorPauseHandler` , see [EditorPauseHandler ](https://github.com/riseongamestudio/Utils/blob/com.riseon.utils/2.0.0/Core/Runtime/EditorPauseHandler/README.md) .
+In the Editor, each full-screen ad chain holds independent `IGameplayPauseHandler.EditorPause()` and `IAudioPauseHandler.EditorPause()` handles from `com.riseon.core.pause`. Handles last through every step and are disposed on Unity's main thread after close, SDK failure, or host disposal. Other owners' pause handles remain effective after the ad ends. Outside the Editor these two calls return inert handles; Android/iOS native covers keep their existing platform pause behavior. Games that previously customized `IEditorPauseHandler` should migrate gameplay/audio behavior to the respective `RiseOn.Core.Pause` handler seams; Ads no longer invokes the legacy handler. Do not implement a second audio handler when `com.riseon.audio` already supplies one.
 
 The class field appears in the Manager section of the page and is stored in the pack's assets. Fields of type `AdRemoteSetting<float>` or `AdRemoteSetting<bool>` , including within `AdPacing` and `AdCollapsiblePlan` , have a Remote Config key check box at the end of the line. If the project does not have `com.riseon.remoteconfig` , the box will be dimmed, it will say **No Remote Config**, and when run, `Value` will be the value on the page. If you have that package, **No Remote Key** means using the value on the page; Select a key of the same type (float for number, bool for on/off), then when running `Value` is the value of the key, the value box on the page is dimmed; before Remote Config is completed is the default value declared on the Remote Config page.
 
@@ -238,7 +245,7 @@ Dev automatically updates all callers of `DefaultAdsManager` to the new class, i
 
 Dev chooses a valid class name and root namespace. Pack reports the reason and does not create the file when the name is invalid, the save location belongs to an assembly that has been removed from the build (like the `Editor` folder), or the save assembly sees the same type as the class to create. Dev fixes the reference error reported by the compiler when:
 
-- The manager's assembly lacks references that the copied code uses: `RiseOn.Ads` , `RiseOn.Utils` , `RiseOn.Serializables` , `UniTask` , and Odin ( `Sirenix.OdinInspector.Attributes.dll` , handwritten with Override References enabled).
+- The manager's assembly lacks references that the copied code uses: `RiseOn.Ads` , `RiseOn.Core` , `RiseOn.Serialization` , `UniTask` , and Odin ( `Sirenix.OdinInspector.Attributes.dll` , handwritten with Override References enabled).
 - The caller's assembly cannot reference the assembly containing the manager. The dev has a caller in the asmdef so the manager should be saved in the asmdef so that the caller can reference it; asmdef cannot reference `Assembly-CSharp` of a script outside of asmdef.
 
 Rules for entering `DefaultAdsManager` according to one criterion: the majority of the studio's games have it, or the SDK developer recommends it. Where games only differ in numbers is a field on the page, not a branch of code. The rules that a game has (level ad counter, separate analytics event, temporary no-ads...) are in the game's code, listening to the events of `AdsSdk` and `DefaultAdsManager` .
@@ -391,10 +398,9 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures on/off, blocking/background, predecessor, weight, text, error action and slow threshold in **Project Settings > RiseOn > Bootstrapper**, per profile. Pack only declares `CreateDefaults()` and required dependencies; Business settings still belong to this pack.
+Dev configures on/off, blocking/background, predecessor, weight, text, error action and slow threshold in **Project Settings > RiseOn > Bootstrap**, per profile. Pack only declares `CreateDefaults()` and required dependencies; Business settings still belong to this pack.
 
-Auto starts boot once from the first scene (an unassigned scene uses Default). To start it explicitly, disable Auto and call `BootSdk.Start(BootProfiles.Gameplay)` after applying the profile keys; calling it again with the same profile returns the same `BootRun`. Await `BootSdk.Completed` for the blocking step, or call `WhenReady()` on the package's corresponding `BootStep` to read that step's result. Calling before activation or for a disabled step reports a clear error; other profiles are rejected after activation. Read `Snapshot`/`Report` to inspect background steps.
-
+Auto defaults to triggering a one-time boot from the first scene (unassigned scene uses Default). Dev wants to proactively turn off Auto and call `BootstrapSdk.Start(BootProfiles.Gameplay)` after Apply profile keys; The function returns the same `BootRun` when called back with the profile. Dev `await BootstrapSdk.Completed` to wait for the blocking step or call `WhenReady()` on the pack's corresponding BootStep to read the step results. Wait before activation or disabled step gives clear error; Other profiles after activation are rejected. Dev reads Snapshot/Report to see background steps.
 
 ## License
 

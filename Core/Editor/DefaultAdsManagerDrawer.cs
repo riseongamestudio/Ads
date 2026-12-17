@@ -1,5 +1,5 @@
-﻿using RiseOn.Utils;
-using RiseOn.Utils.Editor;
+﻿using RiseOn.Core;
+using RiseOn.Core.Editor;
 using Sirenix.OdinInspector;
 using Sirenix.OdinInspector.Editor;
 using UnityEngine;
@@ -21,7 +21,7 @@ namespace RiseOn.Ads.Editor {
             var bar    = section.BarValue;
             var width  = Mathf.Ceil(GUI.skin.button.CalcSize(create).x);
             var button = new Rect(bar.xMax - width, bar.y, width, bar.height);
-            ScriptUtils.Field(Rect.MinMaxRect(bar.x, bar.y, button.x - AdRemoteKeyDrawer.Gap, bar.yMax), GUIContent.none, typeof(DefaultAdsManager));
+            ScriptUtility.Field(Rect.MinMaxRect(bar.x, bar.y, button.x - AdRemoteKeyDrawer.Gap, bar.yMax), GUIContent.none, typeof(DefaultAdsManager));
             if (GUI.Button(button, create)) {
                 AdsSettingsProvider.CreateOwnManager();
                 GUIUtility.ExitGUI();

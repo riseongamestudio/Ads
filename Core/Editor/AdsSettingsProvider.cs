@@ -4,8 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
-using RiseOn.Serializables;
-using RiseOn.Utils.Editor;
+using RiseOn.Serialization;
+using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -21,8 +21,18 @@ namespace RiseOn.Ads.Editor {
         internal const string PagePath = "Project/RiseOn/Ads";
 
         private static readonly SettingsTree tree = new();
+        private static AdsSettings draft;
+        private static string draftSource;
+        private static AdsSettings sourceAsset;
+        private static int sourceDirtyCount;
+        private static bool synchronizeDraft = true;
+        private static bool pageActive;
+        private static long pageLifetime;
+        private static bool drawingTree;
+        private static bool disposeAfterDraw;
+        private static readonly AdsSettingsPageSnapshot<AdsSettings, IssueDescriptor> pageSnapshot = new(Find, settings => Issues(settings).ToArray());
 
-        [MenuItem("RiseOn/Ads")]
+        [MenuItem("RiseOn/Ads", priority = 1000)]
         internal static void Open() {
             SettingsService.OpenProjectSettings(PagePath);
         }
@@ -32,77 +42,193 @@ namespace RiseOn.Ads.Editor {
             return new(PagePath, SettingsScope.Project) {
                 guiHandler = _ => {
                     using var page = SettingsPage.Begin();
-                    var settings = Find();
+                    BeginPageLifetime();
+                    var settings = pageSnapshot.Settings;
                     if (settings == null) {
                         EditorGUILayout.HelpBox("Create the Ads settings asset to configure advertising and startup.", MessageType.Info);
-                        if (GUILayout.Button("Create Ads settings")) LoadOrCreate();
+                        if (GUILayout.Button("Create Ads settings")) AdsActionUi.Apply("ads.settings.create");
                         return;
                     }
-                    if (GUILayout.Button("Configure startup")) SettingsService.OpenProjectSettings("Project/RiseOn/Bootstrapper");
                     Draw(settings);
                 }
               , activateHandler   = (_, _) => {
+                    BeginPageLifetime();
+                    InvalidatePage();
                     AdNetworkCatalog.LoadAll();
                     MediationListDrawer.LoadVersions();
                 }
-              , deactivateHandler = tree.Dispose
+              , deactivateHandler = EndPageLifetime
               , keywords = new[] { "ads", "admob", "max", "levelplay", "banner", "interstitial", "rewarded", "app open" }
             };
         }
 
         /// <summary>The whole page for one settings asset.</summary>
         internal static void Draw(AdsSettings settings) {
-            Adopt(settings);
-            SettingsIssue.Draw(Issues(settings));
+            BeginPageLifetime();
+            var lifetime = pageLifetime;
+            if (sourceAsset != settings || settings != null && EditorUtility.GetDirtyCount(settings) != sourceDirtyCount) InvalidatePageDiagnostics();
+            DrawPageIssues(pageSnapshot.Issues(settings));
+            if (!pageActive || lifetime != pageLifetime) return; // An issue can navigate away synchronously.
             var created = SessionState.GetString("RiseOn.Ads.CreatedManager", "");
-            if (created.Length > 0) SettingsIssue.Draw(new[] { SettingsIssue.Info($"Created {created}. Update callers named by RISEONADS006 compiler errors to this manager; Create Own changes no caller or string.\n" + SessionState.GetString("RiseOn.Ads.ManagerCallers", ""), "Dismiss", () => SessionState.EraseString("RiseOn.Ads.CreatedManager")) });
+            if (created.Length > 0) IssueDescriptor.Draw(new[] { new IssueDescriptor("ads/manager/created", "ads.manager.created", IssueSeverity.Info, false, "all", $"Created {created}. Update callers named by RISEONADS006 compiler errors to this manager; Create Own changes no caller or string.\n" + SessionState.GetString("RiseOn.Ads.ManagerCallers", ""), fixes: new[] { new IssueFix("ads.issue.dismiss-created", IssueFixKind.ExternalStep) }) });
 
-            tree.Draw(settings);
+            if (!pageActive || lifetime != pageLifetime) return;
+            using (var related = new Section("Related settings")) {
+                if (GUILayout.Button("Open Bootstrap")) { SettingsService.OpenProjectSettings("Project/RiseOn/Bootstrap"); GUIUtility.ExitGUI(); }
+            }
+            if (settings != null && EditorUtility.GetDirtyCount(settings) != sourceDirtyCount) InvalidatePageDiagnostics();
+            if (draft == null || sourceAsset != settings) {
+                tree.Dispose();
+                if (draft != null) UnityEngine.Object.DestroyImmediate(draft);
+                draft = UnityEngine.Object.Instantiate(settings);
+                draft.hideFlags = HideFlags.HideAndDontSave;
+                synchronizeDraft = true;
+            }
+            if (synchronizeDraft) {
+                var source = ActionInput.Serialize(AdsAuthoringInput.From(settings));
+                // An unrelated asset/tool change must not discard an uncommitted draft.
+                if (sourceAsset != settings || source != draftSource) JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(settings), draft);
+                draftSource = source;
+                sourceAsset = settings;
+                sourceDirtyCount = EditorUtility.GetDirtyCount(settings);
+                synchronizeDraft = false;
+            }
+            var beforeDraw = EditorUtility.GetDirtyCount(draft);
+            var completed = false;
+            EditorGUI.BeginChangeCheck();
+            drawingTree = true;
+            try { tree.Draw(draft); completed = true; }
+            finally {
+                var changed = EditorGUI.EndChangeCheck();
+                drawingTree = false;
+                // A failed draw or navigation cannot submit a half-edited draft.
+                try {
+                    if (completed && pageActive && lifetime == pageLifetime && (changed || EditorUtility.GetDirtyCount(draft) != beforeDraw)) CommitDraft(settings);
+                } finally {
+                    if (disposeAfterDraw) DisposeDraft();
+                }
+            }
+            if (!pageActive || lifetime != pageLifetime) return;
         }
 
+        private static void CommitDraft(AdsSettings settings) {
+            var edited = ActionInput.Serialize(AdsAuthoringInput.From(draft));
+            if (edited == draftSource) return;
+            var result = AdsActionUi.Apply("ads.settings.set", edited);
+            // Failed actions retain their draft; idle Layout/Repaint never retries the mutation.
+            if (result.status is "applied" or "noOp") InvalidatePageDiagnostics();
+        }
+
+        private static void DrawPageIssues(IssueDescriptor[] issues) {
+            foreach (var issue in issues) {
+                if (issue.ruleId != "ads.test-units.enabled") { issue.Draw(); continue; }
+                EditorGUILayout.HelpBox("Test ad units are enabled and earn no revenue. Turn Test off before a store build.", MessageType.Info);
+                using var details = Section.Foldout("RiseOn.Ads.TestUnits.Details", "Test unit details", open: false);
+                if (details.Open) issue.Draw(); // Keep the complete platforms/placements, severity and actions.
+            }
+        }
+
+        internal static Func<bool> CapturePriorityPick(AdsSettings settings) {
+            var lifetime = pageLifetime;
+            var source = sourceAsset;
+            return () => pageActive && lifetime == pageLifetime && settings && settings == draft
+                && source && source == sourceAsset && source == Find();
+        }
+
+        private static void BeginPageLifetime() {
+            if (pageActive) return;
+            pageActive = true;
+            pageLifetime++;
+            pageSnapshot.Clear();
+            synchronizeDraft = true;
+            EditorApplication.projectChanged += InvalidatePage;
+            Undo.undoRedoPerformed += UndoPage;
+            ObjectChangeEvents.changesPublished += ObjectsChanged;
+            CompilationPipeline.compilationStarted += CompilationChanged;
+            CompilationPipeline.compilationFinished += CompilationChanged;
+            UnityEditor.PackageManager.Events.registeredPackages += PackagesChanged;
+            AssemblyReloadEvents.beforeAssemblyReload += EndPageLifetime;
+        }
+
+        private static void EndPageLifetime() {
+            if (pageActive) {
+                EditorApplication.projectChanged -= InvalidatePage;
+                Undo.undoRedoPerformed -= UndoPage;
+                ObjectChangeEvents.changesPublished -= ObjectsChanged;
+                CompilationPipeline.compilationStarted -= CompilationChanged;
+                CompilationPipeline.compilationFinished -= CompilationChanged;
+                UnityEditor.PackageManager.Events.registeredPackages -= PackagesChanged;
+                AssemblyReloadEvents.beforeAssemblyReload -= EndPageLifetime;
+            }
+            pageActive = false;
+            pageLifetime++;
+            pageSnapshot.Clear();
+            playerAssemblies = null;
+            // A drawer can change pages; let Odin finish its current Begin/EndDraw before disposal.
+            if (drawingTree) disposeAfterDraw = true;
+            else DisposeDraft();
+        }
+
+        private static void DisposeDraft() {
+            disposeAfterDraw = false;
+            tree.Dispose();
+            if (draft != null) UnityEngine.Object.DestroyImmediate(draft);
+            draft = null;
+            sourceAsset = null;
+            draftSource = null;
+            synchronizeDraft = true;
+        }
+
+        private static void InvalidatePage() {
+            pageSnapshot.InvalidateSettings();
+            InvalidatePageDiagnostics();
+        }
+        private static void InvalidatePageDiagnostics() {
+            pageSnapshot.InvalidateIssues();
+            synchronizeDraft = true;
+        }
+        private static void UndoPage() {
+            // The persistent asset is authoritative after Undo/Redo, including undo of a rejected draft.
+            draftSource = null;
+            InvalidatePageDiagnostics();
+        }
+        private static void ObjectsChanged(ref ObjectChangeEventStream changes) => InvalidatePage();
+        internal static void TargetChanged() { playerAssemblies = null; InvalidatePage(); }
+        private static void CompilationChanged(object context) { playerAssemblies = null; InvalidatePage(); }
+        private static void PackagesChanged(UnityEditor.PackageManager.PackageRegistrationEventArgs args) { playerAssemblies = null; InvalidatePage(); }
+
         /// <summary>Everything that would leave the game without ads, for the page and the build.</summary>
-        internal static IEnumerable<SettingsIssue> Issues(AdsSettings settings) {
-            if (SettingsAssetUtils.OutsideResources<AdsSettings>(AdsSettings.ResourceName) is { } path) {
-                yield return new SettingsIssue(BuildTarget.NoTarget, true, $"{path} is outside a Resources folder, so the game cannot load it and shows no ad.", "Move to Ads Resources", () => {
-                    const string Destination = "Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset";
-                    Directory.CreateDirectory(Path.GetDirectoryName(Destination));
-                    AssetDatabase.Refresh();
-                    var error = AssetDatabase.MoveAsset(path, Destination);
-                    if (!string.IsNullOrEmpty(error)) Debug.LogError(error);
-                });
+        internal static IEnumerable<IssueDescriptor> Issues(AdsSettings settings) {
+            // Only the page caches this enumeration. CLI/build callers always collect against fresh compiler state.
+            playerAssemblies = null;
+            if (SettingsAssetUtility.OutsideResources<AdsSettings>(AdsSettings.ResourceName) is { } path) {
+                yield return new IssueDescriptor(IssueDescriptor.StableId("ads", "settings.resources", path), "ads.settings.resources", IssueSeverity.Error, true, "all", $"{path} is outside a Resources folder, so the game cannot load it and shows no ad.", fixes: new[] { new IssueFix("ads.settings.move-resources", IssueFixKind.Mutation, JsonUtility.ToJson(new AdsMoveResourcesInput { source = path, destination = SettingsAssetUtility.DefaultPath(AdsSettings.ResourceName) })) });
             }
 
+            if (settings == null) yield break;
+
             if (!settings.HasValidEditorSortingOrder) {
-                var field = nameof(AdsSettings.editorSortingOrder);
-                yield return new SettingsIssue(BuildTarget.NoTarget, true, "Editor Sorting Order must be between 30000 and 32767. Choose an OS preview order on the Ads page.", "Edit sorting order", () => {
-                    Open();
-                    SettingsFocus.Request(settings, field);
-                }, settings, field);
+                yield return new IssueDescriptor("ads/settings/sorting-order", "ads.settings.sorting-order", IssueSeverity.Error, true, "all", "Editor Sorting Order must be between 30000 and 32767. Choose an OS preview order on the Ads page.", new IssueEditLocator(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(settings)), nameof(AdsSettings.editorSortingOrder), PagePath), new[] { new IssueFix("ads.settings.sorting_order", IssueFixKind.EditRequired) });
             }
 
             foreach (var issue in AdsSetupIssues.Collect(settings)) yield return issue;
 
             var candidates = Candidates();
             if (candidates.Count > 1) {
-                yield return new SettingsIssue(BuildTarget.NoTarget, true, $"{string.Join(", ", candidates.Select(type => type.FullName))} all implement IAdsManager, so none runs; keep one.");
+                yield return new IssueDescriptor("ads/manager/duplicate", "ads.manager.duplicate", IssueSeverity.Error, true, "all", $"{string.Join(", ", candidates.Select(type => type.FullName))} all implement IAdsManager, so none runs; keep one.");
             } else if (candidates.Count == 0) {
-                yield return SettingsIssue.Info("The project has no ads manager of its own, so the pack's DefaultAdsManager runs, with the Manager section's values. "
-                                              + "Create Own, on the Manager bar, copies it into the game, with those values, for rules the game changes.");
+                yield return new IssueDescriptor("ads/manager/default", "ads.manager.default", IssueSeverity.Info, false, "all", "The project has no ads manager of its own, so the pack's DefaultAdsManager runs, with the Manager section's values. Create Own, on the Manager bar, copies it into the game, with those values, for rules the game changes.");
             } else if (Problem(candidates[0]) is { } problem) {
-                yield return new SettingsIssue(BuildTarget.NoTarget, true, problem + ".");
+                yield return new IssueDescriptor(IssueDescriptor.StableId("ads", "manager.invalid", candidates[0].FullName), "ads.manager.invalid", IssueSeverity.Error, true, "all", problem + ".");
             } else if (settings.Manager?.GetType() != candidates[0]) {
                 // Adopt waits while scripts fail to compile.
-                yield return new SettingsIssue(BuildTarget.NoTarget, true, $"The settings hold no {candidates[0].Name} yet, so its fields cannot be edited.", "Take it", () => Adopt(settings));
+                yield return new IssueDescriptor("ads/manager/adopt", "ads.manager.adopt", IssueSeverity.Error, true, "all", $"The settings hold no {candidates[0].Name} yet, so its fields cannot be edited.", fixes: new[] { new IssueFix("ads.manager.adopt", IssueFixKind.Mutation) });
             }
 
             // Both would start the same SDK, and every list naming the id would take both.
             var twice = settings.Mediations.GroupBy(mediation => mediation.Id).Where(group => group.Count() > 1).Select(group => group.Key).ToList();
             if (twice.Count > 0) {
-                yield return new SettingsIssue(BuildTarget.NoTarget, true, $"The mediations list {string.Join(", ", twice)} more than once; each SDK runs once.", "Remove extras", () => {
-                    Undo.RecordObject(settings, "Remove extra ad mediations");
-                    settings.RemoveExtraMediations();
-                    EditorUtility.SetDirty(settings);
-                });
+                yield return new IssueDescriptor("ads/mediations/duplicates", "ads.mediations.duplicates", IssueSeverity.Error, true, "all", $"The mediations list {string.Join(", ", twice)} more than once; each SDK runs once.", fixes: new[] { new IssueFix("ads.mediations.remove_duplicates", IssueFixKind.Mutation) });
             }
 
 #if ADS_SUPPORT_REMOTECONFIG
@@ -112,20 +238,20 @@ namespace RiseOn.Ads.Editor {
                 if (key.Id != 0 && !AdRemoteKeys.Is(key.Id, typeof(string))) lost.Add(format);
             }
 
-            if (lost.Count > 0) yield return new SettingsIssue(BuildTarget.NoTarget, true, $"Formats: the Remote Config keys of {string.Join(", ", lost)} are no longer string keys of Remote Config, which removed them or changed their type; pick others.");
+            if (lost.Count > 0) yield return new IssueDescriptor("ads/remote-keys/lost", "ads.remote-keys.lost", IssueSeverity.Error, true, "all", $"Formats: the Remote Config keys of {string.Join(", ", lost)} are no longer string keys of Remote Config, which removed them or changed their type, pick others.");
 
             var lostSettings = RemoteKeyUses(settings).Where(use => use.KeyId != 0 && !AdRemoteKeys.Is(use.KeyId, use.Type)).Select(use => use.Setting).ToList();
             if (lostSettings.Count > 0) {
-                yield return new SettingsIssue(BuildTarget.NoTarget, true, $"The Remote Config keys of {string.Join(", ", lostSettings)} are no longer keys of the setting's type in Remote Config, which removed them or changed their type; pick others.");
+                yield return new IssueDescriptor("ads/remote-settings/lost", "ads.remote-settings.lost", IssueSeverity.Error, true, "all", $"The Remote Config keys of {string.Join(", ", lostSettings)} are no longer keys of the setting's type in Remote Config, which removed them or changed their type, pick others.");
             }
 #endif
 
             // Not blocking: a test build serves test ads on purpose.
             var tests = TestUnits(settings);
-            if (tests.Count > 0) yield return new SettingsIssue(BuildTarget.NoTarget, false, $"Test is on for {string.Join(", ", tests)}: a build serves the network's test ads there and earns nothing; turn it off before a store build.");
+            if (tests.Count > 0) yield return new IssueDescriptor("ads/test-units/enabled", "ads.test-units.enabled", IssueSeverity.Info, false, "all", $"Test is on for {string.Join(", ", tests)}: a build serves the network's test ads there and earns nothing; turn it off before a store build.");
 
             if (SerializationUtility.HasManagedReferencesWithMissingTypes(settings)) {
-                yield return new SettingsIssue(BuildTarget.NoTarget, true, "A class the settings hold (a mediation, or a manager since replaced) was renamed or deleted.", "Clear it", () => SerializationUtility.ClearAllManagedReferencesWithMissingTypes(settings));
+                yield return new IssueDescriptor("ads/settings/missing-types", "ads.settings.missing-types", IssueSeverity.Error, true, "all", "A class the settings hold (a mediation, or a manager since replaced) was renamed or deleted.", fixes: new[] { new IssueFix("ads.settings.clear-missing-types", IssueFixKind.Mutation) });
             }
 
             // Each ad unit id whose Test is on, as "admob Banner (Android)".
@@ -206,7 +332,9 @@ namespace RiseOn.Ads.Editor {
         /// Leaves them alone while scripts fail to compile, when a class could be missing only for now; a class gone is the page's to report.
         /// </summary>
         internal static void Adopt(AdsSettings settings) {
+            IssueService.RequireMutation();
             if (EditorUtility.scriptCompilationFailed) return;
+            playerAssemblies = null;
 
             var held    = settings.EditableMediations.Where(entry => entry.Value != null).Select(entry => entry.Value.GetType()).ToHashSet();
             var missing = TypeCache.GetTypesDerivedFrom<IAdMediation>().Where(type => !type.IsAbstract && !type.IsGenericType && !held.Contains(type) && type.GetConstructor(Type.EmptyTypes) != null && InBuilds(type) && !Leaving(type)).ToList();
@@ -232,9 +360,10 @@ namespace RiseOn.Ads.Editor {
             }
         }
 
-        internal static AdsSettings Find() => SettingsAssetUtils.Find<AdsSettings>(AdsSettings.ResourceName);
+        internal static AdsSettings Find() => SettingsAssetUtility.Find<AdsSettings>(AdsSettings.ResourceName);
 
         internal static AdsSettings LoadOrCreate() {
+            IssueService.RequireMutation();
             var existing = Find();
             if (existing != null) return existing;
             const string Path = "Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset";
@@ -248,41 +377,41 @@ namespace RiseOn.Ads.Editor {
         // DefaultAdsManager.cs as the game's own class: its name, in the project's root namespace or none, a header saying whose it is.
         // The developer updates callers; the settings' values follow in Adopt once it compiles.
         // Writes nothing when the pack's file is not as expected, or when the copy would miss the build or clash with a type of its name: see Unreachable.
-        internal static void CreateOwnManager() {
+        internal static bool CreateOwnManager() {
             var path = EditorUtility.SaveFilePanelInProject("Own ads manager", "AdsManager", "cs", "A copy of the pack's DefaultAdsManager, the class taking the file's name; the Manager section's values go with it. Update callers separately.");
-            if (!string.IsNullOrEmpty(path)) CreateOwnManager(path);
+            return !string.IsNullOrEmpty(path) && AdsActionUi.Apply("ads.manager.create_own", JsonUtility.ToJson(new AdsCreateOwnInput { path = path })).status == "applied";
         }
 
-        internal static void CreateOwnManager(string path) {
+        internal static bool CreateOwnManager(string path) {
             var name = Path.GetFileNameWithoutExtension(path);
             if (!IsIdentifier(name)) {
                 Debug.LogError($"{nameof(AdsSettingsProvider)}: {name} cannot be a class name");
-                return;
+                return false;
             }
 
             var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(DefaultAdsManager).Assembly);
             var source  = package == null ? null : Path.Combine(package.resolvedPath, "Runtime", nameof(DefaultAdsManager) + ".cs");
             if (source == null || !File.Exists(source)) {
                 Debug.LogError($"{nameof(AdsSettingsProvider)}: the pack's {nameof(DefaultAdsManager)}.cs is not where the pack keeps it, so there is nothing to copy");
-                return;
+                return false;
             }
 
             var space = EditorSettings.projectGenerationRootNamespace;
             if (!string.IsNullOrEmpty(space) && space.Split('.').Any(part => !IsIdentifier(part))) {
                 Debug.LogError($"{nameof(AdsSettingsProvider)}: {space} cannot be a namespace");
-                return;
+                return false;
             }
 
             var own   = OwnManagerSource(File.ReadAllText(source), name, space);
             if (own == null) {
                 Debug.LogError($"{nameof(AdsSettingsProvider)}: the pack's {nameof(DefaultAdsManager)}.cs is not in the shape Create Own copies, so it wrote nothing");
-                return;
+                return false;
             }
 
             // The copy retains the manager's members and serialized field keys.
             if (Unreachable(path, name) is { } reason) {
                 Debug.LogError($"Ads: Create Own wrote nothing: {reason}");
-                return;
+                return false;
             }
 
             File.WriteAllBytes(path, new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(own.TrimEnd('\r', '\n'))).ToArray());
@@ -290,6 +419,7 @@ namespace RiseOn.Ads.Editor {
             SessionState.EraseString("RiseOn.Ads.ManagerCallers");
             AssetDatabase.Refresh();
             Debug.Log($"Ads: created {path}. Update references to DefaultAdsManager in the project's scripts to {name}; Create Own changes no caller.");
+            return true;
 
             // Why the copy at path would miss the build, or clash with a type of its name; null when nothing stands in the way.
             // The compiler reports a missing reference in the copy's assembly.
@@ -365,7 +495,7 @@ namespace RiseOn.Ads.Editor {
             CompilationPipeline.assemblyCompilationFinished += RecordCallers;
             EditorApplication.delayCall += () => {
                 var settings = Find();
-                if (settings) Adopt(settings);
+                if (settings) AdsActionUi.Apply("ads.manager.adopt");
             };
 
             static void RecordCallers(string assembly, CompilerMessage[] messages) {
@@ -375,6 +505,11 @@ namespace RiseOn.Ads.Editor {
                 SessionState.SetString("RiseOn.Ads.ManagerCallers", string.Join("\n", previous.Union(current)));
             }
         }
+    }
+
+    internal sealed class AdsSettingsPageTargetChanged : IActiveBuildTargetChanged {
+        public int callbackOrder => 0;
+        public void OnActiveBuildTargetChanged(BuildTarget previousTarget, BuildTarget newTarget) => AdsSettingsProvider.TargetChanged();
     }
 
     [CustomEditor(typeof(AdsSettings))]
@@ -392,12 +527,12 @@ namespace RiseOn.Ads.Editor {
 
         internal static void Check(AdsSettings settings, BuildTarget target) {
             if (target is not BuildTarget.Android and not BuildTarget.iOS) return;
-            if (settings) AdsSettingsProvider.Adopt(settings);
+            if (settings) { var plan = IssueService.Preview("ads.manager.adopt", "{}"); var result = IssueService.ApplyPlan(plan, plan.revision); if (result.status is not ("applied" or "noOp")) throw new BuildFailedException(result.message ?? result.status); }
             var issues   = (settings ? AdsSettingsProvider.Issues(settings) : AdsSetupIssues.Collect(null)).Where(issue => issue.Concerns(target)).ToList();
-            var blocking = issues.Where(issue => issue.Blocking).Select(issue => issue.Message).ToList();
+            var blocking = issues.Where(issue => issue.blocking).Select(issue => issue.message).ToList();
             if (blocking.Count > 0) throw new BuildFailedException("Ads: fix these before building, Project Settings > RiseOn > Ads has a button for some:\n- " + string.Join("\n- ", blocking));
 
-            foreach (var issue in issues.Where(issue => !issue.IsInfo)) Debug.LogWarning("Ads: " + issue.Message);
+            foreach (var issue in issues.Where(issue => issue.severity != IssueSeverity.Info)) Debug.LogWarning("Ads: " + issue.message);
         }
     }
 }

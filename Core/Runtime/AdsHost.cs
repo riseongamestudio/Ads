@@ -4,8 +4,8 @@ using System.Diagnostics;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using RiseOn.Consent;
-using RiseOn.Bootstrapper;
-using RiseOn.Utils;
+using RiseOn.Bootstrap;
+using RiseOn.Core;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 #if ADS_SUPPORT_REMOTECONFIG
@@ -25,14 +25,109 @@ namespace RiseOn.Ads {
         private readonly List<IAdMediation>              started    = new();
         private readonly CancellationTokenSource        lifetime   = new();
 
+        private bool refreshingBanner;
+        private readonly Dictionary<IAdMediation, MediationContext> mediationContexts = new();
+        private Vector2Int bannerViewport;
+        private Rect bannerSafeArea;
+        private AdScreenPosition bannerPosition;
+        private bool bannerAdaptive;
+
+        internal MediationContext BeginMediation(IAdMediation mediation) {
+            var context = new MediationContext(this, mediation, sessionFormats);
+            mediationContexts[mediation] = context;
+            return context;
+        }
+
+        internal void FinishMediation(IAdMediation mediation, bool success) {
+            if (success) started.Add(mediation);
+            else {
+                mediationContexts.Remove(mediation);
+                started.Remove(mediation);
+                standIns.Remove(mediation);
+            }
+            PublishBannerInset();
+            PublishMRecInset();
+        }
+
+        internal void PublishBannerInset() {
+            if (refreshingBanner) return;
+
+            float height = 0;
+            if (!disposed && !AdsSdk.IsSuppressed(AdFormat.Banner) && priorities.TryGetValue(AdFormat.Banner, out var order)) {
+                foreach (var id in order) {
+                    var found = false;
+                    foreach (var mediation in started) {
+                        if (mediation.Id != id || mediation is not IAdMediationBanner) continue;
+                        if (!standIns.ContainsKey(mediation) && !mediation.IsInitialized) continue;
+
+                        if (mediationContexts.TryGetValue(mediation, out var context)) height = context.height ?? 0;
+                        found = true;
+                        break;
+                    }
+                    if (found) break;
+                }
+            }
+
+            AdsSdk.SetBannerInset(new AdBannerInset(settings.Formats.Banner.Position, height));
+        }
+
+        private readonly AdFormatSettings sessionFormats;
+        private void PublishMRecInset() {
+            var height = 0f;
+            if (!disposed && !AdsSdk.IsSuppressed(AdFormat.MRec) && First<IAdMediationMRec>(AdFormat.MRec) is { } provider) {
+                if (provider is EditorStandIn)
+                    height = EditorPlaceholders.Installed?.MRecHeight ?? 0;
+                else if (provider is IMRecSlot slot)
+                    try {
+                        var pixels = slot.MRecHeightPx;
+                        if (pixels > 0 && !float.IsInfinity(pixels)) height = pixels;
+                    } catch (Exception error) {
+                        Debug.LogException(error);
+                    }
+            }
+            AdsSdk.SetMRecInset(new AdMRecInset(sessionFormats.MRec.Position, height));
+        }
+
+        internal void UpdateBannerViewport() {
+            if (disposed) return;
+            var size = new Vector2Int(UnityEngine.Device.Screen.width, UnityEngine.Device.Screen.height);
+            var safe = UnityEngine.Device.Screen.safeArea;
+            var banner = settings.Formats.Banner;
+            var viewportChanged = size != bannerViewport || safe != bannerSafeArea;
+            if (viewportChanged) PublishMRecInset();
+            if (!viewportChanged && banner.Position == bannerPosition && banner.Adaptive == bannerAdaptive) return;
+
+            bannerViewport = size;
+            bannerSafeArea = safe;
+            bannerPosition = banner.Position;
+            bannerAdaptive = banner.Adaptive;
+            foreach (var context in mediationContexts.Values) {
+                Interlocked.Increment(ref context.revision);
+                context.height = null;
+            }
+            refreshingBanner = true;
+            try {
+                foreach (var mediation in started) {
+                    if (mediation is not IAdMediationBanner bannerMediation
+                        || !priorities.TryGetValue(AdFormat.Banner, out var order) || Array.IndexOf(order, mediation.Id) < 0) continue;
+                    try {
+                        if (standIns.TryGetValue(mediation, out var standIn)) standIn.RefreshBanner();
+                        else bannerMediation.RefreshBanner();
+                    } catch (Exception exception) {
+                        Debug.LogException(exception);
+                    }
+                }
+            } finally {
+                refreshingBanner = false;
+                PublishBannerInset();
+            }
+        }
+
         private readonly List<string> failures = new();
         private readonly List<Exception> startErrors = new();
 
         // The Editor's stand-in of each started mediation, which serves its formats that are not native with the pack's placeholders.
         private readonly Dictionary<IAdMediation, EditorStandIn> standIns = new();
-
-        // Unity's thread.
-        private bool isPausedInEditor;
 
         private readonly object fullScreenLock = new();
         private Action stopFullScreen;
@@ -63,6 +158,11 @@ namespace RiseOn.Ads {
 
         public AdsHost(AdsSettings settings) {
             this.settings    = settings;
+            bannerViewport = new Vector2Int(UnityEngine.Device.Screen.width, UnityEngine.Device.Screen.height);
+            bannerSafeArea = UnityEngine.Device.Screen.safeArea;
+            bannerPosition = settings.Formats.Banner.Position;
+            sessionFormats = settings.Formats.ForSession();
+            bannerAdaptive = settings.Formats.Banner.Adaptive;
 
             // The page's lists from the start, for Serves before the first scene; Remote Config's replace them before any mediation starts.
             foreach (var (format, list) in settings.Priorities) priorities[format] = list == null ? Array.Empty<string>() : ToArray(list.MediationIds);
@@ -105,6 +205,9 @@ namespace RiseOn.Ads {
             started.Clear();
             handles.Clear();
             unbound.Clear();
+            mediationContexts.Clear();
+            PublishBannerInset();
+            PublishMRecInset();
         }
 
         public void OnApplicationPause(bool paused) {
@@ -153,7 +256,7 @@ namespace RiseOn.Ads {
 #if ADS_SUPPORT_REMOTECONFIG
                 if (!context.settings.HasRemoteKeys) return;
 
-                await RemoteConfigInit.WaitUntilCompleteAsync();
+                await RemoteConfigSdk.WaitUntilCompleteAsync();
                 foreach (var (format, key) in context.settings.RemoteKeys) {
                     if (key.Id == 0) continue;
 
@@ -219,7 +322,7 @@ namespace RiseOn.Ads {
 
             static async UniTask StartAsync(AdsHost context, IAdMediation mediation, HashSet<AdFormat> formats, ConsentState consent, CancellationToken cancellationToken) {
                 context.running.Add(mediation);
-                var       mediationContext = new MediationContext(mediation.Id, context.settings.Formats);
+                var       mediationContext = context.BeginMediation(mediation);
                 Exception failure = null;
                 try {
                     mediation.ApplyConsent(consent);
@@ -244,6 +347,7 @@ namespace RiseOn.Ads {
                 await UniTask.SwitchToMainThread(cancellationToken);
                 if (failure != null) {
                     context.running.Remove(mediation);
+                    context.FinishMediation(mediation, false);
                     context.failures.Add(mediation.Id);
                     context.startErrors.Add(failure);
                     mediation.Dispose();
@@ -252,14 +356,15 @@ namespace RiseOn.Ads {
                     return;
                 }
 
-                context.started.Add(mediation);
                 if (Application.isEditor) {
-                    context.standIns[mediation] = new EditorStandIn(mediation, context.settings.Formats);
+                    context.standIns[mediation] = new EditorStandIn(mediation, mediationContext);
                     foreach (var format in formats) {
                         if (!format.IsNative() && format.IsServedBy(mediation)) mediationContext.ReportLoaded(format);
                     }
                 }
 
+                if (Application.isEditor && formats.Contains(AdFormat.Banner)) context.standIns[mediation].RefreshBanner();
+                context.FinishMediation(mediation, true);
                 ShowWanted(context);
 
                 // What the game wants on screen, on the best mediation now: one asked for before any mediation started, or
@@ -352,15 +457,11 @@ namespace RiseOn.Ads {
                 stopFullScreen = stop;
             }
 
-            if (!Application.isEditor || isPausedInEditor) return true;
-
-            isPausedInEditor = true;
-            PauseInEditor(true);
             return true;
         }
 
-        // Any thread: on a device the last step's close may come while Unity sleeps. The Editor's loop runs on, so its pause ends
-        // through it, unless another chain began in between.
+        // Any thread: release host ownership while Unity may sleep under a native ad.
+        // The chain releases its independent Editor pause handles on Unity's thread.
         void IAdChainHost.EndFullScreen() {
             Volatile.Write(ref fullScreenEndTimestamp, Stopwatch.GetTimestamp());
             lock (fullScreenLock) {
@@ -368,24 +469,6 @@ namespace RiseOn.Ads {
                 stopFullScreen = null;
             }
 
-            if (!Application.isEditor) return;
-
-            UniTask.Post(() => {
-                if (Volatile.Read(ref fullScreenCount) != 0 || !isPausedInEditor) return;
-
-                isPausedInEditor = false;
-                PauseInEditor(false);
-            });
-        }
-
-        // The game's pause, where a device would stop Unity under the ad; one failing in the game leaves the chain running.
-        private static void PauseInEditor(bool paused) {
-            try {
-                if (paused) IEditorPauseHandler.Pause();
-                else IEditorPauseHandler.Resume();
-            } catch (System.Exception exception) {
-                Debug.LogException(exception);
-            }
         }
 
         void IAdChainHost.HideRectAds() {
@@ -532,6 +615,8 @@ namespace RiseOn.Ads {
         // A format suppressed or let through again: off screen now, or back as the game wants it.
         public void ApplySuppressed(AdFormat format) {
             var on = AdsSdk.IsSuppressed(format);
+            if (format == AdFormat.Banner) PublishBannerInset();
+            if (format == AdFormat.MRec) PublishMRecInset();
             switch (format) {
                 case AdFormat.Banner when on: TakeDownBanner(); break;
                 case AdFormat.Banner when bannerWanted: ShowBanner(); break;
@@ -575,12 +660,35 @@ namespace RiseOn.Ads {
         #endregion
 
         // Mediations report from their SDK's threads; the game hears on Unity's.
-        private sealed class MediationContext : IAdMediationContext {
-            private readonly string mediationId;
+        internal sealed class MediationContext : IAdMediationContext {
+            private readonly AdsHost owner;
+            private readonly IAdMediation mediation;
+            private string MediationId => mediation.Id;
+            internal int revision;
+            internal float? height;
 
-            public MediationContext(string mediationId, AdFormatSettings formats) {
-                this.mediationId = mediationId;
-                Formats          = formats;
+            internal MediationContext(AdsHost owner, IAdMediation mediation, AdFormatSettings formats) {
+                this.owner = owner;
+                this.mediation = mediation;
+                Formats = formats;
+            }
+
+            public void ReportBannerHeight(float? heightPx) {
+                var revision = Volatile.Read(ref this.revision);
+                if (PlayerLoopHelper.IsMainThread) Apply(this, revision, heightPx);
+                else UniTask.Post(() => Apply(this, revision, heightPx));
+
+                static void Apply(MediationContext context, int revision, float? height) {
+                    if (context.owner.disposed || revision != context.revision
+                        || !context.owner.mediationContexts.TryGetValue(context.mediation, out var current) || current != context) return;
+
+                    if (height.HasValue && (float.IsNaN(height.Value) || float.IsInfinity(height.Value) || height.Value < 0)) {
+                        Debug.LogError($"Ads: {context.MediationId} reported an invalid banner height: {height}");
+                        height = null;
+                    }
+                    context.height = height;
+                    context.owner.PublishBannerInset();
+                }
             }
 
             public AdFormatSettings Formats { get; }
@@ -591,12 +699,12 @@ namespace RiseOn.Ads {
             }
 
             public void ReportLoaded(AdFormat format) {
-                UniTask.Post(() => AdsSdk.RaiseLoaded(format, mediationId));
+                UniTask.Post(() => AdsSdk.RaiseLoaded(format, MediationId));
             }
 
             public void ReportLoadFailed(AdFormat format, in AdError error) {
                 var copy = error;
-                UniTask.Post(() => AdsSdk.RaiseLoadFailed(format, mediationId, copy));
+                UniTask.Post(() => AdsSdk.RaiseLoadFailed(format, MediationId, copy));
             }
         }
     }

@@ -48,4 +48,4 @@ Each native step has its own `AdCloseSettings` (countdown, close button, redirec
 
 ## Collapsible
 
- `AdCollapsibleChain` takes the first mediation in the priority list that has an available ad and displays the entire string on that mediation. Ad head slides in; `onDisplayed` of the incoming step after sliding is complete. The last ad slides out when the player closes it. Closing with a redirect doesn't slide. The half-screen cover appears beneath each non-final ad so the next ad can replace it without exposing the game. `Run()` returns the displayed ad number. `AdsSdk.HideCollapsible()` cuts the running thread.
+ `AdCollapsibleChain` takes the first mediation in the priority list that has an available ad and displays the entire string on that mediation. Ad head slides in; `onDisplayed` of the incoming step after sliding is complete. The last ad slides out when the player closes it. Closing with a redirect doesn't slide. The half-screen cover only appears under the last ad, allowing the next ad to take its place without the game being exposed. `Run()` returns the displayed ad number. `AdsSdk.HideCollapsible()` cuts the running thread.

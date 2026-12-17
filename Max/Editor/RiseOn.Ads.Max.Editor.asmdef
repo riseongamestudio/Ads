@@ -1,10 +1,10 @@
-{
+﻿{
     "name": "RiseOn.Ads.Max.Editor",
     "rootNamespace": "RiseOn.Ads.Max.Editor",
     "references": [
         "RiseOn.Ads",
         "RiseOn.Ads.Editor",
-        "RiseOn.Utils.Editor",
+        "RiseOn.Core.Editor",
         "RiseOn.Consent.Editor",
         "RiseOn.Ads.Max",
         "MaxSdk.Scripts",

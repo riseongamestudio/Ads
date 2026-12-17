@@ -7,3 +7,6 @@
 [assembly: InternalsVisibleTo("RiseOn.Ads.Editor")]
 [assembly: InternalsVisibleTo("RiseOn.Ads.Tests")]
 [assembly: InternalsVisibleTo("RiseOn.Ads.PlayMode.Tests")]
+[assembly: InternalsVisibleTo("RiseOn.Ads.AdMob")]
+[assembly: InternalsVisibleTo("RiseOn.Ads.Max")]
+[assembly: InternalsVisibleTo("RiseOn.Ads.LevelPlay")]
