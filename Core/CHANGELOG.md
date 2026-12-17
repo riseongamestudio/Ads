@@ -1,6 +1,6 @@
 # Change log
 
-## [10.0.0] - 2026-12-18
+## [10.0.1] - 2026-12-18
 
 - **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
 
