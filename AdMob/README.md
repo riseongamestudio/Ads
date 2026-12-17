@@ -33,8 +33,8 @@ The following dependencies are automatically installed by Package Manager accord
 |---|---|---|
 | Unity 6000.7.0f1 | | Version being used for development |
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | AdMob sections on the Ads page |
-| `com.riseon.ads` 3.0.6 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
-| `com.riseon.ads.admob.native` 3.0.6 | Resolved automatically from `package.json`  | Native formats |
+| `com.riseon.ads` 3.0.7 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
+| `com.riseon.ads.admob.native` 3.0.7 | Resolved automatically from `package.json`  | Native formats |
 | `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | AdMob sections on the Ads page |
 | `com.google.ads.mobile` 11.5.0 | Resolved automatically from `package.json` , from OpenUPM | Google Mobile Ads SDK |
 
@@ -60,7 +60,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob": "3.0.6"
+    "com.riseon.ads.admob": "3.0.7"
   }
 }
 ```
@@ -151,7 +151,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in Bootstrap 3.0.6 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+Dev configures Ads initialization schedule in Bootstrap 3.0.7 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
 ## License
 

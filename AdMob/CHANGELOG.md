@@ -1,5 +1,9 @@
 # Change log
 
+## [3.0.7] - 2026-12-18
+
+- Release against served Ads 10.0.3 and Native 6.0.4.
+
 Any significant changes to `com.riseon.ads.admob` are noted here. Formatted according to [Keep a Changelog ](https://keepachangelog.com/en/1.1.0/) , numbered according to [Semantic Versioning ](https://semver.org/) .
 
 ## [3.0.4] - 2026-12-18
