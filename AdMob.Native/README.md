@@ -2,7 +2,7 @@
 
 AdMob's native ads display in three styles: full screen, half screen (collapsible) and game reservation box (list box, MRec). Runs on Android and iOS, with preview in Editor.
 
-Package `com.riseon.ads.admob.native` , namespace `RiseOn.Ads.AdMob.Native` . Pack depends on Ads 6.0.6 and Google Mobile Ads plugin as required in the table below. Developers can use the renderer API directly to manage placements themselves, or use the Ads AdMob adapter to coordinate ads. Developers use AdsSdk.Boot when initializing via adapter; Installing a separate renderer does not automatically run mediation. Developer compares [class order ](#class-order) when stacking preview with other UI.
+Package `com.riseon.ads.admob.native` , namespace `RiseOn.Ads.AdMob.Native` . Pack depends on Ads 6.0.7 and Google Mobile Ads plugin as required in the table below. Developers can use the renderer API directly to manage placements themselves, or use the Ads AdMob adapter to coordinate ads. Developers use AdsSdk.Boot when initializing via adapter; Installing a separate renderer does not automatically run mediation. Developer compares [class order ](#class-order) when stacking preview with other UI.
 
 ## Contents
 
@@ -66,7 +66,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "6.0.6"
+    "com.riseon.ads.admob.native": "6.0.7"
   }
 }
 ```

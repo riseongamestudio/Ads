@@ -35,7 +35,7 @@ The following dependencies are automatically installed by Package Manager accord
 | Unity 6000.7.0f1 | | Version being used for development |
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | LevelPlay sections on the Ads page |
 | `com.riseon.ads` 3.0.6 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
-| `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | LevelPlay sections on the Ads page |
+| `com.riseon.core` 8.0.19 | Resolved automatically from `package.json`  | LevelPlay sections on the Ads page |
 | `com.unity.services.levelplay` 9.5.1 | Resolved automatically from `package.json` , from the Unity Registry (display name "Ads Mediation") | LevelPlay SDK |
 
 "Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.LevelPlay.Requirements` .
@@ -60,7 +60,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.levelplay": "3.0.6"
+    "com.riseon.ads.levelplay": "3.0.7"
   }
 }
 ```

@@ -36,7 +36,7 @@ The following dependencies are automatically installed by Package Manager accord
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | MAX items on the Ads page |
 | `com.riseon.ads` 3.0.6 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
 | `com.riseon.consent` 7.0.2 | Resolved automatically from `package.json`  | The editor reads the Child Directed configuration to pre-check the build |
-| `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | MAX items on the Ads page |
+| `com.riseon.core` 8.0.19 | Resolved automatically from `package.json`  | MAX items on the Ads page |
 | `com.applovin.mediation.ads` 8.6.5 | Resolved automatically from `package.json` , from the AppLovin registry | AppLovin MAX SDK |
 
 "Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.Max.Requirements` .
@@ -66,7 +66,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.max": "3.0.6"
+    "com.riseon.ads.max": "3.0.7"
   }
 }
 ```

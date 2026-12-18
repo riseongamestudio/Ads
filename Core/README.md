@@ -43,7 +43,7 @@ The following dependencies are automatically installed by Package Manager accord
 | `com.riseon.bootstrap` 10.0.5 | Resolved automatically from the RiseOn registry | Developers use AdsSdk.Boot to initialize ads |
 | `com.unity.modules.uielements` 1.0.0 | Resolved automatically from `package.json` | Developer opens debugger with UIDocument |
 | `com.riseon.consent` 7.0.2 | Resolved automatically from `package.json`  | The UMP and ATT streams that mediation waits for |
-| `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | Settings page items |
+| `com.riseon.core` 8.0.19 | Resolved automatically from `package.json`  | Settings page items |
 | `com.riseon.serialization` 5.0.0 | Resolved automatically from `package.json`  | Settings of each format, mediation list |
 | `com.cysharp.unitask` 2.5.11 | Resolved automatically from `package.json` , from OpenUPM | Methods `async` |
 | `com.unity.ugui` 2.7.0 | Resolved automatically from `package.json`  | Curtains and ad samples in the Editor |
@@ -72,7 +72,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "10.0.5"
+    "com.riseon.ads": "10.0.9"
   }
 }
 ```

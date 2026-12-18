@@ -35,7 +35,7 @@ The following dependencies are automatically installed by Package Manager accord
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | AdMob sections on the Ads page |
 | `com.riseon.ads` 3.0.9 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
 | `com.riseon.ads.admob.native` 3.0.9 | Resolved automatically from `package.json`  | Native formats |
-| `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | AdMob sections on the Ads page |
+| `com.riseon.core` 8.0.19 | Resolved automatically from `package.json`  | AdMob sections on the Ads page |
 | `com.google.ads.mobile` 11.5.0 | Resolved automatically from `package.json` , from OpenUPM | Google Mobile Ads SDK |
 
 "Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.AdMob.Requirements` .
@@ -60,7 +60,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob": "3.0.9"
+    "com.riseon.ads.admob": "3.0.10"
   }
 }
 ```
