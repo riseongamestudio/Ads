@@ -1,16 +1,16 @@
 {
   "name": "com.riseon.ads.max",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "displayName": "RiseOn Ads MAX",
   "description": "AppLovin MAX provider for com.riseon.ads: banner, MRec, interstitial, rewarded and app open.",
   "unity": "6000.7",
   "unityRelease": "0f1",
-  "documentationUrl": "https://github.com/riseongamestudio/Ads/blob/com.riseon.ads.max/3.0.4/Max/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/Ads/blob/com.riseon.ads.max/3.0.5/Max/README.md",
   "author": {
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.ads": "10.0.3",
+    "com.riseon.ads": "10.0.4",
     "com.riseon.core": "8.0.0",
     "com.applovin.mediation.ads": "8.6.5",
     "com.riseon.consent": "7.0.2",

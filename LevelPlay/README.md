@@ -34,7 +34,7 @@ The following dependencies are automatically installed by Package Manager accord
 |---|---|---|
 | Unity 6000.7.0f1 | | Version being used for development |
 | [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | LevelPlay sections on the Ads page |
-| `com.riseon.ads` 3.0.4 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
+| `com.riseon.ads` 3.0.5 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
 | `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | LevelPlay sections on the Ads page |
 | `com.unity.services.levelplay` 9.5.1 | Resolved automatically from `package.json` , from the Unity Registry (display name "Ads Mediation") | LevelPlay SDK |
 
@@ -60,7 +60,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.levelplay": "3.0.4"
+    "com.riseon.ads.levelplay": "3.0.5"
   }
 }
 ```
@@ -132,7 +132,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in Bootstrap 3.0.4 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+Dev configures Ads initialization schedule in Bootstrap 3.0.5 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
 ## License
 
