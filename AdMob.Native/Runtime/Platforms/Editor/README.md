@@ -6,7 +6,7 @@ Dev uses preview in Play mode to see form, text, theme and location in the game.
 
 ## Assembly and threads
 
-The maintainer holds the preview as the runtime assembly with the constraints `UNITY_EDITOR` and `ODIN_INSPECTOR_4` , `includePlatforms` empty. Unity needs assembly runtime to attach MonoBehaviour uGUI using AddComponent; constraint removes preview from player. Bootstrapper only installs when running the Editor. Callback runs directly on the Editor thread.
+The maintainer holds the preview as the runtime assembly with the constraints `UNITY_EDITOR` and `ODIN_INSPECTOR_4_1` , `includePlatforms` empty. Unity needs assembly runtime to attach MonoBehaviour uGUI using AddComponent; constraint removes preview from player. Bootstrapper only installs when running the Editor. Callback runs directly on the Editor thread.
 
 ## Layering
 

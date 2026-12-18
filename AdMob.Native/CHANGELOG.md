@@ -215,7 +215,7 @@ Large version: ad colors follow the light and dark theme of the device, color se
 
 ### Change
 
-- Need Odin Inspector like every RiseOn package: every assembly only compiles when `ODIN_INSPECTOR_4` is present, without Odin the project reports an error from `RiseOn.Ads.AdMob.Native.Requirements` . Pack does not use Odin; The general rule is that all packages install the same.
+- Need Odin Inspector like every RiseOn package: every assembly only compiles when `ODIN_INSPECTOR_4_1` is present, without Odin the project reports an error from `RiseOn.Ads.AdMob.Native.Requirements` . Pack does not use Odin; The general rule is that all packages install the same.
 
 ## [1.0.0] - 2026-11-20
 
