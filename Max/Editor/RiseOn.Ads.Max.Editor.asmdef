@@ -1,33 +1,33 @@
-﻿{
-    "name": "RiseOn.Ads.Max.Editor",
-    "rootNamespace": "RiseOn.Ads.Max.Editor",
-    "references": [
-        "RiseOn.Ads",
-        "RiseOn.Ads.Editor",
-        "RiseOn.Core.Editor",
-        "RiseOn.Consent.Editor",
-        "RiseOn.Ads.Max",
-        "MaxSdk.Scripts",
-        "MaxSdk.Scripts.IntegrationManager.Editor",
-        "RiseOn.Consent"
-    ],
-    "includePlatforms": [
-        "Editor"
-    ],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": false,
-    "defineConstraints": [
-        "ODIN_INSPECTOR"
-    ],
-    "versionDefines": [
-        {
-            "name": "com.google.external-dependency-manager",
-            "expression": "1.2.187",
-            "define": "ADS_MAX_SUPPORT_EDM_SPM"
-        }
-    ],
-    "noEngineReferences": false
+{
+  "name": "RiseOn.Ads.Max.Editor",
+  "rootNamespace": "RiseOn.Ads.Max.Editor",
+  "references": [
+    "RiseOn.Ads",
+    "RiseOn.Ads.Editor",
+    "RiseOn.Core.Editor",
+    "RiseOn.Consent.Editor",
+    "RiseOn.Ads.Max",
+    "MaxSdk.Scripts",
+    "MaxSdk.Scripts.IntegrationManager.Editor",
+    "RiseOn.Consent"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.google.external-dependency-manager",
+      "expression": "1.2.187",
+      "define": "ADS_MAX_SUPPORT_EDM_SPM"
+    }
+  ],
+  "noEngineReferences": false
 }
