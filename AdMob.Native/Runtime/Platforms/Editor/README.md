@@ -16,7 +16,7 @@ vẫn là các hiện thực độc lập, không lấy pixels của preview là
 ## Assembly và thread
 
 Người bảo trì giữ preview là assembly runtime với constraint `UNITY_EDITOR` và
-`ODIN_INSPECTOR_4`, `includePlatforms` rỗng. Unity cần assembly runtime để gắn
+`ODIN_INSPECTOR_4_1`, `includePlatforms` rỗng. Unity cần assembly runtime để gắn
 MonoBehaviour uGUI bằng AddComponent; constraint loại preview khỏi player.
 Bootstrap chỉ cài khi chạy Editor. Callback chạy trực tiếp trên thread Editor.
 
