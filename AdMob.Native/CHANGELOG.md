@@ -227,7 +227,7 @@ Bản lớn: màu của ad theo theme sáng tối của máy, các setting màu 
 ### Đổi
 
 - Cần Odin Inspector như mọi pack RiseOn: mọi assembly chỉ compile khi có
-  `ODIN_INSPECTOR`, thiếu Odin thì project báo một lỗi từ
+  `ODIN_INSPECTOR_4`, thiếu Odin thì project báo một lỗi từ
   `RiseOn.Ads.AdMob.Native.Requirements`. Pack không dùng Odin; luật chung để
   mọi pack cài đặt như nhau.
 
