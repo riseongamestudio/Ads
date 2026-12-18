@@ -1,20 +1,20 @@
 {
-    "name": "RiseOn.Ads.Platforms.Editor",
-    "rootNamespace": "RiseOn.Ads.Platforms.Editor",
-    "references": [
-        "RiseOn.Ads",
-        "UnityEngine.UI"
-    ],
-    "includePlatforms": [],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": false,
-    "defineConstraints": [
-        "UNITY_EDITOR",
-        "ODIN_INSPECTOR"
-    ],
-    "versionDefines": [],
-    "noEngineReferences": false
+  "name": "RiseOn.Ads.Platforms.Editor",
+  "rootNamespace": "RiseOn.Ads.Platforms.Editor",
+  "references": [
+    "RiseOn.Ads",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_EDITOR",
+    "ODIN_INSPECTOR_4"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
 }

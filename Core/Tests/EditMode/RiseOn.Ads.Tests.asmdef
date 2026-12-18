@@ -1,26 +1,30 @@
 {
-    "name": "RiseOn.Ads.Tests",
-    "references": [
-        "RiseOn.Ads",
-        "RiseOn.Bootstrapper",
-        "RiseOn.Consent",
-        "RiseOn.Serializables",
-        "UniTask"
-    ],
-    "includePlatforms": [
-        "Editor"
-    ],
-    "defineConstraints": [
-        "ODIN_INSPECTOR"
-    ],
-    "optionalUnityReferences": [
-        "TestAssemblies"
-    ],
-    "autoReferenced": false,
-    "overrideReferences": true,
-    "precompiledReferences": [
-        "nunit.framework.dll",
-        "Newtonsoft.Json.dll"
-    ],
-    "rootNamespace": "RiseOn.Ads.Tests"
+  "name": "RiseOn.Ads.Tests",
+  "references": [
+    "RiseOn.Ads",
+    "UnityEngine.UI",
+    "RiseOn.Bootstrap",
+    "RiseOn.Consent",
+    "RiseOn.Serialization",
+    "UniTask",
+    "RiseOn.Ads.Editor",
+    "RiseOn.Core.Editor",
+    "RiseOn.Core.TestSupport"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Newtonsoft.Json.dll"
+  ],
+  "rootNamespace": "RiseOn.Ads.Tests"
 }
