@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using RiseOn.Bootstrap;
 using RiseOn.Consent;
 #if ADS_SUPPORT_REMOTECONFIG
-using RiseOn.RemoteConfig;
+using RiseOn.Firebase.RemoteConfig;
 #endif
 
 namespace RiseOn.Ads {
@@ -17,7 +17,7 @@ namespace RiseOn.Ads {
         public override void Declare(BootDeclaration declaration) {
             declaration.Requires(ConsentSdk.Boot);
 #if ADS_SUPPORT_REMOTECONFIG
-            declaration.Requires(RemoteConfigSdk.Boot);
+            declaration.Requires(FirebaseRemoteConfigSdk.Boot);
 #endif
             declaration.Stages<AdsBootStage>();
         }

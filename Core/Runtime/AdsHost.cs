@@ -9,7 +9,7 @@ using RiseOn.Core;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 #if ADS_SUPPORT_REMOTECONFIG
-using RiseOn.RemoteConfig;
+using RiseOn.Firebase.RemoteConfig;
 #endif
 
 namespace RiseOn.Ads {
@@ -256,7 +256,7 @@ namespace RiseOn.Ads {
 #if ADS_SUPPORT_REMOTECONFIG
                 if (!context.settings.HasRemoteKeys) return;
 
-                await RemoteConfigSdk.WaitUntilCompleteAsync();
+                await FirebaseRemoteConfigSdk.WaitUntilCompleteAsync();
                 foreach (var (format, key) in context.settings.RemoteKeys) {
                     if (key.Id == 0) continue;
 

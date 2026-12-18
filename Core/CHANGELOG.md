@@ -1,5 +1,11 @@
 # Change log
 
+## [10.0.6] - 2026-12-18
+
+### Fixed
+
+- Use the canonical Firebase Remote Config namespace and bootstrap API for optional Remote Config integration.
+
 ## [10.0.5] - 2026-12-18
 
 ### Fixed
@@ -104,8 +110,8 @@ Any significant changes to `com.riseon.ads` are noted here. Formatted according 
 ### Change
 
 - The placeholder maintainer sees video creation helpers, banner labels, and reward buttons right at the end of the usage function; Shared helpers remain at the class level, retaining the same behavior and callbacks.
-- Dev integrates Remote Config and installs `com.riseon.remoteconfig` from 1.0.1; picker and runtime use assembly `RiseOn.RemoteConfig` , preserving the numeric ID of the key and asset data.
-- The dev upgraded from the old integration, removed `com.riseon.firebase.remoteconfig` , installed `com.riseon.remoteconfig` , then changed `using RiseOn.Firebase.RemoteConfig` in the game code to `using RiseOn.RemoteConfig` . Dev does not install two IDs at the same time because their assets have the same GUID. Core does not keep bridges for old packages; Proposed release of major 6.0.0.
+- Dev integrates Remote Config and installs `com.riseon.firebase.remoteconfig` from 1.0.1; picker and runtime use assembly `RiseOn.Firebase.RemoteConfig` , preserving the numeric ID of the key and asset data.
+- The dev upgraded from the old integration, removed `com.riseon.firebase.remoteconfig` , installed `com.riseon.firebase.remoteconfig` , then changed `using RiseOn.Firebase.RemoteConfig` in the game code to `using RiseOn.Firebase.RemoteConfig` . Dev does not install two IDs at the same time because their assets have the same GUID. Core does not keep bridges for old packages; Proposed release of major 6.0.0.
 - Dev build desktop/WebGL keeps Ads packages and does not need mobile ID; Core ends initialization after a platform error, not running mediation/SDK. Minimum Consent dependency is 4.0.1.
 - Dev uses Utils installed from 5.0.0 according to the current API; helper generator, advertising ID and placeholder are at the end of the function used as static local; The six odd-standing methods use block bodies, keeping the behavior the same.
 

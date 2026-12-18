@@ -6,7 +6,7 @@
     "RiseOn.Serialization",
     "RiseOn.Core",
     "RiseOn.Core.Editor",
-    "RiseOn.RemoteConfig"
+    "RiseOn.Firebase.RemoteConfig"
   ],
   "includePlatforms": [
     "Editor"
@@ -21,7 +21,7 @@
   ],
   "versionDefines": [
     {
-      "name": "com.riseon.remoteconfig",
+      "name": "com.riseon.firebase.remoteconfig",
       "expression": "4.0.0",
       "define": "ADS_SUPPORT_REMOTECONFIG"
     }

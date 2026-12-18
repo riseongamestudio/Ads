@@ -6,7 +6,7 @@
     "RiseOn.Core",
     "RiseOn.Serialization",
     "UniTask",
-    "RiseOn.RemoteConfig",
+    "RiseOn.Firebase.RemoteConfig",
     "UnityEngine.UI",
     "RiseOn.Bootstrap",
     "RiseOn.Core.Pause"
@@ -22,7 +22,7 @@
   ],
   "versionDefines": [
     {
-      "name": "com.riseon.remoteconfig",
+      "name": "com.riseon.firebase.remoteconfig",
       "expression": "4.0.0",
       "define": "ADS_SUPPORT_REMOTECONFIG"
     }
