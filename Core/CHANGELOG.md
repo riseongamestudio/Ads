@@ -1,12 +1,12 @@
 # Change log
 
-## [10.0.7] - 2026-12-18
+## [10.0.8] - 2026-12-18
 
 ### Fixed
 
 - Use the canonical Firebase Remote Config namespace and bootstrap API for optional Remote Config integration.
 
-## [10.0.5] - 2026-12-18
+## [10.0.8] - 2026-12-18
 
 ### Fixed
 
