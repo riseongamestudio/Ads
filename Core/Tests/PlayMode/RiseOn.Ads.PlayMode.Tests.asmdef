@@ -10,7 +10,7 @@
     "RiseOn.Core.Pause"
   ],
   "defineConstraints": [
-    "ODIN_INSPECTOR_4_1_4_1"
+    "ODIN_INSPECTOR_4_1"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"
