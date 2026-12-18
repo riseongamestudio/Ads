@@ -1,6 +1,10 @@
 # Change log
 
 
+## [3.0.10] - 2026-12-19
+
+- Correct package metadata and source formatting for the Unity 6.7 release.
+
 ## [3.0.9] - 2026-12-19
 
 - Update the Unity 6.7 dependency closure and use `ODIN_INSPECTOR_4_1`.
