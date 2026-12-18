@@ -7,7 +7,7 @@ on:
 
 jobs:
   release:
-    uses: riseongamestudio/upm/.github/workflows/pack-release.yml@8e3df5b
+    uses: $18e3df5b
     # The organization's UPM_INDEX_TOKEN, which lets it index the release at once.
     with:
       $18e3df5b
