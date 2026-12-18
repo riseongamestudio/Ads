@@ -60,7 +60,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob": "3.0.13"
+    "com.riseon.ads.admob": "3.0.14"
   }
 }
 ```

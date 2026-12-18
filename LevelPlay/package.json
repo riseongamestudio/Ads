@@ -1,16 +1,16 @@
 {
   "name": "com.riseon.ads.levelplay",
-  "version": "3.0.10",
+  "version": "3.0.11",
   "displayName": "RiseOn Ads LevelPlay",
   "description": "Unity LevelPlay provider for com.riseon.ads: banner, MRec, interstitial and rewarded.",
   "unity": "6000.7",
   "unityRelease": "0f1",
-  "documentationUrl": "https://github.com/riseongamestudio/Ads/blob/com.riseon.ads.levelplay/3.0.10/LevelPlay/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/Ads/blob/com.riseon.ads.levelplay/3.0.11/LevelPlay/README.md",
   "author": {
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.ads": "10.0.12",
+    "com.riseon.ads": "10.0.13",
     "com.riseon.core": "8.0.19",
     "com.unity.services.levelplay": "9.5.1",
     "com.riseon.consent": "7.0.2",

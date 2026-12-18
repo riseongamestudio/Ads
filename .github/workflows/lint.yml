@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@2b004f776245e3efb0ca7628f8d97dadb0a71fee # v4
-      - uses: actions/setup-dotnet@2b004f776245e3efb0ca7628f8d97dadb0a71fee # v4
+      - uses: actions/checkout@v4 # v4
+      - uses: actions/setup-dotnet@v4 # v4
         with:
           dotnet-version: '8.0.408'
       - run: dotnet run --project tools/SourcePolicy -- --self-test

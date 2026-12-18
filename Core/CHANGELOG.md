@@ -1,17 +1,13 @@
 # Change log
 
+Any significant changes to the package follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [10.0.12] - 2026-12-19
+## [Unreleased]
 
-- Correct package metadata and source formatting for the Unity 6.7 release.
+## [10.0.13] - 2026-12-19
 
-## [10.0.11] - 2026-12-19
+- Correct package metadata, source formatting, and the Odin Inspector 4.1 gate for Unity 6.7.
 
-- Update the Unity 6.7 dependency closure and use `ODIN_INSPECTOR_4_1`.
-
-## [10.0.9] - 2026-12-19
-
-- Update the Unity 6.7 dependency closure and use `ODIN_INSPECTOR_4_1`.
 ## [10.0.5] - 2026-12-18
 
 - Release with the Odin Inspector 4 gate and Unity 6000.7 source baseline.
