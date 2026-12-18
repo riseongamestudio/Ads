@@ -1,5 +1,10 @@
 # Change log
 
+## [3.0.8] - 2026-12-19
+
+- Publish the Odin Inspector 4.1 symbol gate with the Unity 6000.7 dependency closure.
+
+
 ## [3.0.7] - 2026-12-19
 
 - Publish the Odin Inspector 4.1 symbol gate with the Unity 6000.7 dependency closure.

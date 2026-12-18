@@ -1,11 +1,11 @@
 {
   "name": "com.riseon.ads",
-  "version": "10.0.9",
+  "version": "10.0.10",
   "displayName": "RiseOn Ads",
   "description": "Ad manager for Unity: providers behind priority lists, started after the consent flow, full-screen chains under a native cover, collapsible chains.",
   "unity": "6000.7",
   "unityRelease": "0f1",
-  "documentationUrl": "https://github.com/riseongamestudio/Ads/blob/com.riseon.ads/10.0.9/Core/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/Ads/blob/com.riseon.ads/10.0.10/Core/README.md",
   "author": {
     "name": "RiseOn"
   },
