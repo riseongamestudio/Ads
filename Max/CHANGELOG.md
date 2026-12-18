@@ -1,6 +1,6 @@
 # Change log
 
-## [3.0.5] - 2026-12-18
+## [3.0.6] - 2026-12-18
 
 - Release with the Odin Inspector 4 gate and Unity 6000.7 source baseline.
 
