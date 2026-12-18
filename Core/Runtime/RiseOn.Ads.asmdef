@@ -1,29 +1,29 @@
 {
-    "name": "RiseOn.Ads",
-    "rootNamespace": "RiseOn.Ads",
-    "references": [
-        "RiseOn.Consent",
-        "RiseOn.Utils",
-        "RiseOn.Utils.Pause",
-        "RiseOn.Serializables",
-        "UniTask",
-        "RiseOn.RemoteConfig"
-    ],
-    "includePlatforms": [],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": true,
-    "defineConstraints": [
-        "ODIN_INSPECTOR"
-    ],
-    "versionDefines": [
-        {
-            "name": "com.riseon.remoteconfig",
-            "expression": "1.0.0",
-            "define": "ADS_SUPPORT_REMOTECONFIG"
-        }
-    ],
-    "noEngineReferences": false
+  "name": "RiseOn.Ads",
+  "rootNamespace": "RiseOn.Ads",
+  "references": [
+    "RiseOn.Consent",
+    "RiseOn.Utils",
+    "RiseOn.Utils.Pause",
+    "RiseOn.Serializables",
+    "UniTask",
+    "RiseOn.RemoteConfig"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.riseon.remoteconfig",
+      "expression": "1.0.0",
+      "define": "ADS_SUPPORT_REMOTECONFIG"
+    }
+  ],
+  "noEngineReferences": false
 }

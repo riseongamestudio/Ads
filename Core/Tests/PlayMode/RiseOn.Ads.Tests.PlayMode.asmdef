@@ -14,6 +14,8 @@
     ],
     "defineConstraints": [
         "ODIN_INSPECTOR",
+        "ODIN_INSPECTOR_4",
+        "ODIN_INSPECTOR_4_0"
         "UNITY_INCLUDE_TESTS"
     ],
     "rootNamespace": "RiseOn.Ads.Tests.PlayMode"

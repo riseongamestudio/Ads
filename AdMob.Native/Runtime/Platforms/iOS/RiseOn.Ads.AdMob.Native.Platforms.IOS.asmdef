@@ -1,21 +1,21 @@
 {
-    "name": "RiseOn.Ads.AdMob.Native.Platforms.IOS",
-    "rootNamespace": "RiseOn.Ads.AdMob.Native.Platforms.IOS",
-    "references": [
-        "RiseOn.Ads.AdMob.Native"
-    ],
-    "includePlatforms": [
-        "iOS",
-        "Editor"
-    ],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": false,
-    "defineConstraints": [
-        "ODIN_INSPECTOR"
-    ],
-    "versionDefines": [],
-    "noEngineReferences": false
+  "name": "RiseOn.Ads.AdMob.Native.Platforms.IOS",
+  "rootNamespace": "RiseOn.Ads.AdMob.Native.Platforms.IOS",
+  "references": [
+    "RiseOn.Ads.AdMob.Native"
+  ],
+  "includePlatforms": [
+    "iOS",
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
 }
