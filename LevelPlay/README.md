@@ -60,7 +60,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.levelplay": "3.0.6"
+    "com.riseon.ads.levelplay": "3.0.10"
   }
 }
 ```
