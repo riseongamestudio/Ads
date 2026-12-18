@@ -12,9 +12,9 @@
   "precompiledReferences": [],
   "autoReferenced": false,
   "defineConstraints": [
-    "UNITY_EDITOR",
-    "ODIN_INSPECTOR_4"
-  ],
+  "UNITY_EDITOR",
+  "ODIN_INSPECTOR_4_1"
+],
   "versionDefines": [],
   "noEngineReferences": false
 }
