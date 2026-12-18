@@ -1,5 +1,9 @@
 # Change log
 
+## [3.0.8] - 2026-12-18
+
+- Release with the Odin Inspector 4 gate and Unity 6000.7 source baseline.
+
 ## [3.0.7] - 2026-12-18
 
 - Release against served Ads 10.0.3 and Native 6.0.4.

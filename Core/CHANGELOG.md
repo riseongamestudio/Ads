@@ -1,5 +1,9 @@
 # Change log
 
+## [10.0.4] - 2026-12-18
+
+- Release with the Odin Inspector 4 gate and Unity 6000.7 source baseline.
+
 ## [10.0.3] - 2026-12-18
 
 - **Breaking:** Unity 6000.7.0f1 is now the minimum supported Editor version.
