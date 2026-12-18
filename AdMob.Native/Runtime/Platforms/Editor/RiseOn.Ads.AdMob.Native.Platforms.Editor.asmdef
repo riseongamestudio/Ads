@@ -1,22 +1,22 @@
-﻿{
-    "name": "RiseOn.Ads.AdMob.Native.Platforms.Editor",
-    "rootNamespace": "RiseOn.Ads.AdMob.Native.Platforms.Editor",
-    "references": [
-        "RiseOn.Ads.AdMob.Native",
-        "RiseOn.Ads",
-        "RiseOn.Ads.Platforms.Editor",
-        "UnityEngine.UI"
-    ],
-    "includePlatforms": [],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": false,
-    "defineConstraints": [
-        "ODIN_INSPECTOR",
-        "UNITY_EDITOR"
-    ],
-    "versionDefines": [],
-    "noEngineReferences": false
+{
+  "name": "RiseOn.Ads.AdMob.Native.Platforms.Editor",
+  "rootNamespace": "RiseOn.Ads.AdMob.Native.Platforms.Editor",
+  "references": [
+    "RiseOn.Ads.AdMob.Native",
+    "RiseOn.Ads",
+    "RiseOn.Ads.Platforms.Editor",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4",
+    "UNITY_EDITOR"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
 }
