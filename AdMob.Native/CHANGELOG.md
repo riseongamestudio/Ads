@@ -1,31 +1,32 @@
-# Lịch sử thay đổi
+# Change log
 
-Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi ở đây. Định dạng theo
-[Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo
-[Semantic Versioning](https://semver.org/lang/vi/).
+Any significant changes to `com.riseon.ads.admob.native` are noted here. Formatted according to [Keep a Changelog ](https://keepachangelog.com/en/1.1.0/) , numbered according to [Semantic Versioning ](https://semver.org/) .
 
 ## [Unreleased]
 
+### Changed
+
+- Migration for `com.riseon.ads.admob.native@6.0.0`: the package ID remains `com.riseon.ads.admob.native`. Use namespace `RiseOn.Ads.AdMob.Native`. Update assembly references and singular RiseOn settings/resource paths together. No compatibility aliases are provided.
 ## [5.1.3] - 2026-12-08
 
-### Sửa lỗi
+### Bug fix
 
-- Developer cài vào project sạch nhận Ads Core 8.0.1 với đủ Unity module; khai báo các phụ thuộc Runtime/Editor dùng trực tiếp.
+- Developer installs into a clean project and receives Ads Core 8.0.1 with full Unity module; Declare Runtime/Editor dependencies for direct use.
 
 
 ## [5.1.2] - 2026-12-08
 
 
-### Thay đổi
+### Change
 
-- Nâng dependency Ads Core lên 8.0.0 và các dependency RiseOn đúng version đã compile cùng; dev cấu hình lịch Ads ở profile Bootstrapper 4.0.0. Adapter không thêm BootStep hay đổi API công khai.
+- Upgrade Ads Core dependency to 8.0.0 and compile RiseOn dependencies to the correct version; dev configures Ads schedule in Bootstrapper 4.0.0 profile. The adapter does not add BootStep or change the public API.
 
 ## [5.1.1] - 2026-12-06
 
-### Thay đổi
+### Change
 
-- Developer đọc dependency Ads Core 7.0.0 trong phần giới thiệu; dùng API renderer riêng hoặc điều phối qua adapter AdMob.
-- Developer dùng renderer native cùng Ads 7.0.0; dependency tối thiểu khớp bản đã kiểm cùng đợt.
+- Developer reads Ads Core 7.0.0 dependency in the introduction; Use your own renderer API or coordinate through the AdMob adapter.
+- Developer uses native renderer with Ads 7.0.0; Minimum dependency matches the version tested in the same batch.
 
 ## [5.1.0] - 2026-12-06
 
@@ -45,13 +46,13 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 
 ## [5.0.0] - 2026-12-05
 
-### Thay đổi
+### Change
 
-- Dev dùng Native AdMob cài Ads Core từ 6.0.0 theo renderer preview dùng chung hiện hành.
+- Dev uses Native AdMob to install Ads Core from 6.0.0 according to the current shared preview renderer.
 
-- Dev build desktop/WebGL giữ package mà không cấu hình ID mobile; Native AdMob ghi một lỗi khi khởi tạo, không tạo native client và không lặp lỗi ở từng API. Lệnh hiện overlay báo lỗi không hỗ trợ qua callback, readiness giữ false.
-- Dev build Android vẫn phải chọn Standard trong Google Mobile Ads Settings; Next-Gen vẫn dừng build với lỗi cấu hình.
-- Người bảo trì tìm helper tạo input preview ngay cuối `Show` với context tường minh; helper xóa action không còn caller được bỏ sau khi owner thay layout chung.
+- Dev build desktop/WebGL keeps package without configuring mobile ID; Native AdMob logs an error when initializing, does not create a native client, and does not repeat errors in each API. The overlay command shows an error that does not support callbacks, readiness remains false.
+- Android build developers still have to select Standard in Google Mobile Ads Settings; Next-Gen still stops building with configuration errors.
+- The maintainer finds a helper that creates an input preview right at the end of `Show` with an explicit context; The helper deletes the action and the caller is no longer removed after the owner changes the general layout.
 
 
 ### Changed
@@ -59,233 +60,163 @@ Mọi thay đổi đáng kể của `com.riseon.ads.admob.native` được ghi �
 - Android, iOS and Editor native forms use the shared reference layout for interstitials, end cards, app open, collapsible panels and in-feed cells. Media uses a blurred backdrop and a complete fitted creative; icon stand-ins keep the identity icon, and compact controls use the returned tab.
 - Production text measurement shares the renderer's fonts and whole-line settings. Java and Objective-C ports have 612 golden cases each; retired per-form layout searches and fallbacks are removed.
 - Editor previews now require `com.riseon.ads` 6.0.0 for the shared solver and renderer. In-feed corner radius follows the 12 dp/pt recipe; `roundCornerPx` no longer changes AdMob Native cells. Existing slot sizes and positions remain in pixels.
-- Người bảo trì phát hành Native AdMob major 5.0.0 khi gộp layout hiện hành: `RectAd.SetSize(..., roundCornerPx)` giữ tham số nhưng không còn đổi bán kính; dev dùng recipe 12 dp/pt. Version package giữ nguyên tới bước phát hành.
+- The maintainer released Native AdMob major 5.0.0 when merging the current layout: `RectAd.SetSize(..., roundCornerPx)` keeps the parameter but no longer changes the radius; dev uses recipe 12 dp/pt. Version package remains unchanged until release.
 
 ## [4.0.3] - 2026-12-05
 
-### Phát hành
+### Release
 
-- Người bảo trì dùng tooling và workflow ghim cùng revision b403a171, áp dụng ignore chuẩn cho meta của công cụ; dev tiếp tục dùng API và hành vi preview của 4.0.2.
+- Maintainers use tooling and pinning workflow with revision b403a171, applying standard ignore to tool meta; dev continues to use the API and preview behavior of 4.0.2.
 
 ## [4.0.2] - 2026-12-05
 
-### Sửa
+### Fix
 
-- Dev đổi hướng preview full-screen vẫn tương tác được với card mới; timer và resize không truy cập asset đã hủy.
-- Dev thấy phần panel còn hiện giữ chạm khi trượt, khóa action quảng cáo trong chuyển tiếp và trả input cho game khi panel ẩn.
+- Dev changes the full-screen preview direction to still interact with the new card; timer and resize do not access destroyed assets.
+- Dev sees that the panel is still visible when touching when sliding, locks advertising actions in transitions and returns input to the game when the panel is hidden.
 
 
 ## [4.0.1] - 2026-12-05
 
-### Sửa
+### Fix
 
-- Dev tương tác preview qua UIDocument/UI Toolkit trong scene không có EventSystem; phần vẽ uGUI giữ form, callback, sorting order và chuyển động panel. Nền/khoảng trống không nhận click, asset và control nhận click đúng phần đang hiện.
-- Người chơi thấy icon thay media aspect-fit theo slot, safe area và góc bo trên Android/iOS/Editor, không bị chặn bởi độ phân giải bitmap.
-- Dev thấy nút đóng/timer tránh creative, chữ, CTA và dấu; preview chỉ dành strip khi vị trí trên blur giao asset. Control theo cùng palette theme ở mọi form, scrim phủ dim đều toàn panel.
-- Dev thấy cột timer ẩn được trả lại và nội dung xếp lại ngay trong frame timer chuyển sang nút đóng; cấu hình cạnh của control không hiện không chiếm chỗ.
-- Người chơi thấy Android/iOS dùng theme surface phủ rail, creative blur liền mép, scrim đồng nhất và CTA theo cùng hình học.
-- Người bảo trì preview đọc comment phân biệt mặc định standalone 30000, cấu hình NativeAdEditorLayers trước khi tạo preview và mapping dùng chung sorting order qua adapter AdMob.
-- Dev dùng Native riêng nhận mặc định 30000 cho cả ba canvas preview trong dải OS, dưới Consent 31000 và fake store IAP 32000. Adapter AdMob tiếp tục gán sorting order stub tương ứng từ Ads Core.
-- Dev từng đặt canvas game theo các số mặc định gần 32767 cần đặt chúng dưới 30000, hoặc chủ động đặt lại NativeAdEditorLayers trước khi tạo preview; Native giữ API ba field và không phụ thuộc Ads Core.
+- Dev interactively previews via UIDocument/UI Toolkit in scene without EventSystem; uGUI drawing part holds form, callback, sorting order and panel movement. Background/space does not receive clicks, assets and controls receive clicks on the correct part that is currently displayed.
+- Players see icons change media aspect-fit according to slots, safe areas and rounded corners on Android/iOS/Editor, not blocked by bitmap resolution.
+- Dev sees the close/timer button avoiding creative, text, CTAs and accents; preview only strips when the position on the blur intersects the asset. Control follows the same theme palette in all forms, the scrim covers the entire panel.
+- Dev sees the hidden timer column is returned and the content is rearranged right in the timer frame moving to the close button; The control's edge configuration is not currently occupied.
+- Players see Android/iOS using a rail-covered surface theme, creative blur at the edges, uniform scrims, and CTAs following the same geometry.
+- The preview maintainer reads comments to distinguish the default standalone 30000, configures NativeAdEditorLayers before creating the preview, and the mapping shares the same sorting order via the AdMob adapter.
+- Devs using native native receive default 30000 for all three canvas previews in the OS range, under Consent 31000 and fake store IAP 32000. The AdMob adapter continues to assign the corresponding sorting order stub from Ads Core.
+- Devs who set game canvases to default numbers near 32767 need to set them below 30000, or proactively reset NativeAdEditorLayers before creating previews; Native keeps the three-field API and is independent of Ads Core.
 
 ## [4.0.0] - 2026-12-04
 
-### Cập nhật triển khai
+### Implementation update
 
-- Dev build Android bật Minify Release nhận consumer rules cho bridge JNI và listener từ androidlib.
-- Người bảo trì wrapper dùng static local tại OnShowCompleted, giữ lock, generation và thứ tự hoàn tất show; local const trong EditorAd dùng PascalCase.
-- Người bảo trì preview dùng PascalCase cho năm local const trong EditorAd.Card và dùng Gray thống nhất cho Palette, initializer, caller và comment; giá trị màu và hình học giữ nguyên.
-- Người bảo trì dùng tooling và workflow ghim cùng revision đã duyệt, kiểm năm package trước phát hành; manifest có repository đúng thư mục và README có block cài đặt được đánh dấu.
+- Android dev builds enable Minify Release to receive consumer rules for JNI bridges and listeners from androidlib.
+- The wrapper maintainer uses a static local at OnShowCompleted, keeping the lock, generation, and show completion order; local const in EditorAd uses PascalCase.
+- The preview maintainer uses PascalCase for the five local consts in EditorAd.Card and uses consistent Gray for the Palette, initializer, caller, and comments; Color values ​​and geometry remain the same.
+- Maintainers use tooling and workflow to pin and approve revisions, checking the package year before release; manifest has the repository in the correct directory and README has the installation block marked.
 
-### Đổi
+### Change
 
-- Người bảo trì preview dùng helper static local tại hàm sở hữu và member nội bộ đúng phạm vi; các form, thao tác nút và nội dung preview giữ nguyên.
+- The preview maintainer uses the static local helper at the owner function and the internal member in the correct scope; Forms, button operations, and preview content remain the same.
 
-- Người chơi thấy layout thống nhất trên Android, iOS và Editor: interstitial/end card/app open dùng creative cùng nhóm chữ–CTA; màn dọc căn giữa cả khối khi creative đã đạt bề rộng tối đa, màn ngang dành chỗ cho chữ cạnh ảnh.
-- Panel nửa màn hình dùng ảnh trên chữ, scrim hoặc hàng identity theo chiều cao; ô hình chữ nhật chọn ảnh/video cạnh hoặc trên rail để dùng diện tích hợp lý. Form thiếu cả ảnh và icon căn giữa chữ.
-- Người chơi thấy blur của chính creative phủ kín phần trống, giữ độ sáng; video dùng poster SDK, icon đứng thay ảnh aspect-fit theo slot và giới hạn hình học.
-- Safe area chứa creative, chữ, CTA, dấu và control; chỉ nền/blur phủ dưới notch. Headline, nhà quảng cáo/sao rồi body dùng hết các dòng trọn trước khi rút gọn; một dòng chỉ cuộn khi không còn chỗ xuống dòng.
-- CTA chuẩn là viên 48dp/pt, chữ 16sp/pt, rộng tối đa 360dp/pt; hàng chật dùng 32–44dp/pt và giữ bề rộng cho cột chữ. Nền/chữ/nút theo theme sáng/tối.
-- Người chơi thấy một badge Ad và AdChoices theo góc creative hoặc slot thay ảnh; form identity dùng Ad cạnh nhà quảng cáo. Android dùng dấu vuông, iOS bo góc; dấu tránh góc bo và safe area.
-- Đồng hồ/nút đóng giữ chỗ theo vị trí đang hiện, cách dấu 4dp/pt; hết giờ trả lại chỗ và xếp lại nội dung. App open không redirect dùng thanh chờ rồi “Continue to app”.
-- Dev dùng preview có tương tác UI Toolkit và phần vẽ uGUI, blur từ creative tổng hợp, CTA và bố cục co giãn theo form; dấu theo build target Android/iOS, màu theo theme Editor.
+- Players see a unified layout on Android, iOS and Editor: interstitial/end card/app open uses creative with the same text group – CTA; The vertical screen centers the entire block when the creative has reached its maximum width, the horizontal screen reserves space for text next to the image.
+- Half-screen panels use images on text, scripts or identity rows according to height; Rectangular box selects photos/videos next to or on the rail to use a reasonable area. The form lacks both an image and an icon centered on the text.
+- The player sees the creative's own blur covering the empty area, keeping the brightness; The video uses SDK posters and vertical icons to replace aspect-fit images according to slots and geometric limits.
+- Safe area contains creative, text, CTA, stamps and controls; just the background/blur overlaid below the notch. Headline, advertiser/copy then body use all complete lines before shortening; A line only scrolls when there is no line break left.
+- Standard CTA is 48dp/pt, 16sp/pt letter, maximum width 360dp/pt; For tight rows, use 32–44dp/pt and keep the width for the text columns. Background/text/buttons follow light/dark theme.
+- Players see an Ad and AdChoices badge in the creative corner or image change slot; form identity is used in Ads by the advertiser. Android uses square marks, iOS has rounded corners; Avoid rounded corners and safe areas.
+- The clock/close button holds the place according to the current position, 4dp/pt away from the mark; When the time is up, return the place and rearrange the content. App opens without redirecting using the waiting bar and then "Continue to app".
+- Dev uses UI Toolkit interactive preview and uGUI drawing, blur from synthetic creative, CTA and form-based elastic layout; mark according to build target Android/iOS, color according to Editor theme.
 
-### Sửa
+### Fix
 
-- Người chơi không còn thấy viền sáng trong panel scrim, khe hở giữa creative và nền hoặc chữ/CTA bị đẩy khỏi panel thấp.
-- Preview giữ icon identity trong ô vuông/bo góc và hàng thấp, giữ các dòng body trọn khi còn chỗ; control không giữ cột trống sau khi biến mất.
+- Players can no longer see the light border in the scrim panel, the gap between the creative and the background, or the text/CTA being pushed off the lower panel.
+- Preview keeps the identity icon in square/rounded boxes and lower rows, keeping body lines complete when there is room; control does not keep empty columns after disappearing.
 
-### Sửa bridge và build
+### Fix bridge and build
 
-- Dev nhận `OnAdLoadFailed` khi SDK iOS trả lỗi mã 0; chi tiết giữ domain, mã vendor và description, không phát sự kiện nạp thành công.
-- Dev dùng `RectAd.Show(onDisplayed)` theo generation xuyên C#/Android/iOS/Editor. Hide, resize và dispose hủy callback đang chờ; callback/lỗi trình bày cũ không lấy callback của lượt mới.
-- Pool Android/iOS giữ toàn bộ tập cỡ không vừa theo identity ad qua các lần lấy/trả, để ad không quay lại cỡ đã bị từ chối.
-- Dev build AdMob.Native dùng độc lập được kiểm target Android/iOS và Standard Android SDK; adapter AdMob dùng cùng checker Next-Gen. Hai transport cùng compile trong Editor và chỉ bootstrap trên platform đúng.
-- Dev nhận lỗi rõ ngay tại constructor khi bootstrap chưa cài. Tài liệu callback mô tả thread native được giữ nguyên.
+- Dev gets `OnAdLoadFailed` when iOS SDK returns error code 0; details keep domain, vendor code and description, do not emit successful load event.
+- Dev uses `RectAd.Show(onDisplayed)` according to generation through C#/Android/iOS/Editor. Hide, resize and dispose cancel pending callbacks; The old callback/presentation error doesn't get the new callback.
+- The Android/iOS pool keeps the entire set of sizes that don't fit according to the ad identity across pickup/return attempts, so that the ad doesn't return to a rejected size.
+- AdMob.Native dev build for standalone use is tested to target Android/iOS and Standard Android SDK; AdMob adapter used with Next-Gen checker. The two transports compile together in the Editor and only bootstrap on the correct platform.
+- Dev receives a clear error right in the constructor when bootstrap is not installed. The callback documentation describing the native thread is preserved.
 
-### Nâng cấp lên 4.0.0
+### Upgrade to 4.0.0
 
-- Dev lấy `AdInfo` từ `OnAdPaid`; constructor đổi thành internal. Dev bỏ lời gọi `new AdInfo(...)` ngoài package và dùng dữ liệu của game cho impression do game tự tạo.
-- Dev bỏ AdMob.Native khỏi manifest khi build player ngoài Android/iOS; Editor preview vẫn dùng được.
-- Người bảo trì cập nhật cả C# và native cùng phiên bản vì chữ ký configure/show/hide và callback rect mang generation. Không trộn bridge biên dịch từ phiên bản cũ.
+- Dev gets `AdInfo` from `OnAdPaid` ; constructor changed to internal. The dev removed the call `new AdInfo(...)` from outside the package and used the game's data for the impression created by the game itself.
+- Dev removes AdMob.Native from manifest when building players outside of Android/iOS; Editor preview is still usable.
+- The maintainer updates both C# and native to the same version because the configure/show/hide and callback rect signatures carry generation. Do not mix bridges compiled from old versions.
 
 ## [3.1.0] - 2026-11-29
 
-### Thêm
+### Added
 
-- `AdError.PoolStalled` (-3): pool native ngừng nạp sau 5 ad liên tiếp không vừa chỗ
-  nào đang xin ad trên máy, ghi log lỗi kèm các cỡ đã thử, rồi báo qua `OnAdLoadFailed` với mã này. Pool nạp lại khi có chỗ xin một cỡ chưa thử.
+-  `AdError.PoolStalled` (-3): native pool stops loading after 5 consecutive ads that don't fit anywhere and are asking for ads on the machine, record the error log with the sizes tried, then report to `OnAdLoadFailed` with this code. Pool refills when there is room to ask for a size that has not been tried.
 
-### Đổi
+### Change
 
-- Ảnh chỉ hiện trong MediaView từ 120dp. Ad không có ảnh, hoặc ảnh không vừa chỗ nào từ
-  120dp, hiện icon ở chỗ của ảnh, cùng layout như khi có ảnh: icon lấp ô theo tỉ lệ của
-  nó, không bo, trên bản mờ của chính icon. Áp cho mọi format. Ad toàn màn hình và panel nửa màn hình giữ cả ô icon cạnh tên; ô hình chữ nhật thì không, để icon chỉ hiện một lần.
-- Icon đứng thay ảnh được định cỡ theo tỉ lệ của chính nó, không theo dải 1.91: ô rộng
-  mà thấp đặt icon bên trái cao gần hết ô thay vì dải trên với icon nhỏ, và chữ hiện
-  đủ trước khi icon to thêm. Panel nửa màn hình không đặt icon cạnh chữ.
-- Body của ô hình chữ nhật dưới ảnh và cạnh ảnh không còn trần 2–3 dòng: ô còn chỗ thì
-  body hiện đủ thay vì cuộn, ảnh chỉ lớn vào phần chữ để lại. Icon đứng cạnh chữ thu nhỏ
-  lại (không dưới sàn) để chữ hiện đủ, thay vì để chữ cuộn hay bỏ body.
-- Ảnh và icon lớn tới sát cung bo và nút điều khiển. Icon xa góc bo thì chạm mép thẻ;
-  ảnh hẹp hơn khe giữa nút đóng và đồng hồ thì lên tới đỉnh, rộng hơn thì dừng đúng
-  chỗ góc gặp đĩa nút. Ảnh trên thẻ app open dọc rộng hết thẻ, bắt đầu thấp xuống một
-  bán kính bo; ảnh hẹp hơn thì lên cao tới chỗ góc gặp cung bo.
-- Icon không bao giờ làm nền scrim: panel không đủ cho icon trên chữ thì bỏ ô media,
-  chữ đứng một mình trên nền theme.
-- Video không vừa chỗ nào từ 120dp thì trả về pool cho chỗ khác và log lỗi khuyên đặt
-  Media type của ad unit là Image. Video không bao giờ hiện nhỏ hơn 120dp hay sau chữ.
-- Ô hình chữ nhật không còn template hàng gọn và cột gọn: ô nhỏ dùng icon thay ảnh.
-- Panel nửa màn hình: không còn layout icon lớn và ticker. Panel không đủ cho ảnh trên
-  chữ thì dùng scrim (ảnh phủ cả panel sau lớp tối, chữ và nút đè lên). Panel thấp hơn
-  120dp thì là một hàng trên nền theme: icon, tên một dòng (dài thì chạy chữ), nút; nút
-  đóng và đồng hồ ngang hàng hai bên. Panel 48dp vẫn hiện được.
-- Trên scrim, badge "Ad" và AdChoices ở hai góc trên của panel, nút đóng và đồng hồ
-  đứng cạnh chúng, không đè lên nhau.
-- Badge "Ad": Android vuông cả 4 góc, iOS bo cả 4 góc 4pt, ở mọi chỗ đặt. Bản xem trước
-  trong Editor theo build target đang chọn.
-- Badge "Ad" và AdChoices ở hai góc trên của media đang hiện: góc video ở ô hình chữ
-  nhật có video, góc icon khi icon đứng thay ảnh.
-- Ảnh trong khung bo góc đứng trên bản mờ của chính nó (interstitial, end card, thẻ app
-  open, panel nửa màn hình, ô hình chữ nhật), để góc bo cắt bản mờ chứ không cắt
-  creative. Ô có ảnh bên cạnh và nút ở hàng riêng bên dưới: bản mờ dừng ở chân hàng
-  ảnh, không chạy dưới nút. iOS: app open đặt trên ảnh chụp game tối đi thay vì nền
-  đen; thẻ ngang chừa đủ góc bo.
-- Bản mờ của creative không còn bị làm tối, giữ màu của creative. Nút đóng và đồng hồ
-  đứng trên nó có đĩa tối trong mờ và dấu trắng, đọc được trên mọi màu.
-- Bản mờ đồng tâm với creative: tâm bản sao trùng tâm ảnh, bản sao to bằng ảnh hoặc hơn
-  cho đủ phủ phần nền, thay vì cắt giữa theo phần nền (lệch khỏi ảnh khi phần nền chạy
-  về một phía, như banner của end card). Preview trong Editor cũng vậy.
+- Images are only visible in MediaView from 120dp. The ad does not have an image, or the image does not fit anywhere from 120dp, showing the icon in the image's place, with the same layout as when there is an image: the icon fills the box according to its proportions, without borders, on the blurred version of the icon itself. Applies to all formats. Full-screen ads and half-screen panels keep the icon box next to the name; Rectangular boxes do not, so the icon only appears once.
+- The vertical icon that replaces the image is sized according to its own ratio, not according to the 1.91 range: the wide but low box puts the icon on the left almost at the top of the box instead of the upper band with small icons, and the text is fully visible before the icon gets bigger. Half-screen panels do not place icons next to text.
+- The body of the rectangular box below the image and the edge of the image are no longer bare with 2-3 lines: if the box has space, the body will be fully visible instead of scrolling, the image will only grow into the remaining text. The icon standing next to the text is shrunk (not below the floor) so that the text is fully visible, instead of leaving the text scrolling or removing the body.
+- Large images and icons come close to the board and control buttons. If the icon is far from the corner, it touches the edge of the card; If the image is narrower than the gap between the close button and the clock, it will reach the top. If it is wider, it will stop at the right corner where the button plate meets the button. The image on the app card opens vertically to the full width of the card, starting down to a radius of a radius; The narrower image rises higher to where the corner meets the arc.
+- Icons should never be used as a script background: if the panel is not enough for icons on text, then leave the media box and the text stands alone on the theme background.
+- If the video does not fit anywhere from 120dp, it returns the pool to another place and the error log advises setting the Media type of the ad unit to Image. Videos never appear smaller than 120dp or after text.
+- Rectangular cells no longer have neat row and column templates: small cells use icons instead of images.
+- Half screen panel: no more large icon layout and ticker. The panel is not enough for the image on the text, then use a scrim (the image covers the panel behind the dark layer, the text and buttons overlap). Panels lower than 120dp are one row on the theme background: icon, one line name (long, use text), button; Close button and clock are on both sides. The 48dp panel is still visible.
+- On the script, the "Ad" and AdChoices badges are in the upper two corners of the panel, the close button and clock stand next to them, not overlapping each other.
+- Badge "Ad": Android squares all 4 corners, iOS covers all 4 corners 4pt, everywhere. Preview in Editor according to the currently selected build target.
+- "Ad" and AdChoices badges in the two upper corners of the media are displayed: the video corner in the rectangular box with the video, the icon corner when the icon stands in place of the image.
+- The image in the rounded frame stands on its own matte copy (interstitial, end card, app open card, half screen panel, rectangular box), so that the rounded corners cut the matte version, not the creative. The cell has the image next to it and the button is in a separate row below: the watermark stops at the foot of the image row, not below the button. iOS: open app placed on dark game photo instead of black background; Horizontal cards leave enough rounded corners.
+- The matte copy of the creative is no longer darkened, preserving the color of the creative. The closing button and watch stand on it have a translucent dark disc and white markings, readable on any color.
+- The matte copy is concentric with the creative: the center of the copy coincides with the center of the image, the copy is as big as the image or larger enough to cover the background, instead of cutting in the middle according to the background (deviating from the image when the background runs to one side, like the banner of an end card). Preview in Editor is the same.
 
-### Sửa
+### Fix
 
-- iOS: chữ và ảnh đứng cạnh nhau hẹp hơn so với Android; giờ rộng bằng Android.
-- Ô hình chữ nhật có chữ phải co nhẹ mới hiện đủ giờ dựng chữ đúng cỡ đã co. Trước đó
-  layout thật dựng chữ ở cỡ gốc nên chữ bị cắt, layout bị loại, ô rơi về layout kém
-  hơn hoặc không hiện.
-- Android: nút trong cột chữ hẹp không còn phình mãi. Chữ nút xuống dòng làm nút cao
-  lên, nút cao lên lại làm chữ to thêm, nên layout cạnh ảnh bị loại oan.
+- iOS: text and image side by side are narrower than Android; now as wide as Android.
+- The rectangular box containing the text must be slightly shrunk to show enough time to display the text at the correct size. Previously, the real layout built the text at its original size, so the text was cut off, the layout was eliminated, and the cells fell to a poorer layout or did not appear.
+- Android: buttons in narrow text columns no longer bulge forever. The text of the newline button makes the button taller, and the higher button makes the text larger, so the layout next to the image is unfairly eliminated.
 
 ## [3.0.0] - 2026-11-27
 
-Bản lớn: màu của ad theo theme sáng tối của máy, các setting màu không còn.
+Large version: ad colors follow the light and dark theme of the device, color settings are no longer available.
 
-### Đổi
+### Change
 
-- `Interstitial` phủ cả màn hình, như ad full-screen của các mạng. Nút đóng và đồng hồ
-  ở hai góc trên. Ảnh to nhất có thể ở giữa: dưới hàng control với cả bề rộng, hoặc
-  vươn lên đỉnh màn hình giữa hai cột control, cách nào cho ảnh to hơn (màn ngang: ảnh
-  bên trái). Dải app ở chân đọc từ trái: icon cạnh tên, mô tả, nút bấm. Chữ và nút rộng
-  tối đa 560dp trên tablet. `AppOpen` vẫn là thẻ giữa màn hình, game tối đi phía sau.
-- `EndCard` là trang store của app: creative làm banner trên cùng (tối đa 40% chiều cao),
-  đặt trên bản mờ tối của chính nó trải từ mép trên màn hình tới chân ảnh; dưới đó icon
-  cạnh tên và nhà quảng cáo, hàng số liệu sao | giá | store (chỉ những thứ ad có), mô
-  tả, nút bấm ở đáy. Màn ngang: banner bên trái, trang store bên phải. Android dưới 12
-  không làm mờ được (`RenderEffect` có từ API 31): bản nền chỉ tối đi.
-- `FullScreenAd.Settings.BackgroundColor`, `HalfScreenAd.Settings.BackgroundColor`,
-  `RectAd.Settings.BackgroundColor` và `AdColor` không còn. Ad toàn màn hình, panel
-  nửa màn hình, ô hình chữ nhật và thanh app open mang màu mặt của theme máy (sáng
-  `#FFFFFF`, tối `#29292B`), chữ và nút theo cùng theme; nút bấm `#0A57D1` ở theme
-  sáng, `#1A73E8` ở theme tối.
-- Ảnh (không phải video) cần ít nhất 120dp mỗi chiều ở mọi format: ô hay panel nhỏ hơn
-  thì ad hiện không có ảnh. Ô nào cần ảnh thì cho ô ít nhất 120dp.
-- Thẻ app open có viền trắng 20%, để thẻ tối hay ảnh tối vẫn tách khỏi game tối đi.
-- Thanh app open cao 48dp, ôm icon, tên game (tối đa 40% bề rộng màn hình) và trạng
-  thái, neo mép phải, đầu phải chạy ra ngoài màn hình.
-- Panel nửa màn hình chừa dải control cao 42dp cho nút đóng và đồng hồ.
-- Chữ của ad toàn màn hình theo cỡ chữ của máy, tối đa gấp 1.3; tên app trên thẻ tối đa
-  3 dòng.
-- Rating vẽ một kiểu ở mọi ad: năm ngôi sao tô vàng `#FBBC04` tới điểm của app, sao
-  cuối tô một phần, sao trống xám theo theme, rồi điểm số màu xám, ví dụ ★★★★☆ 4.3.
-- Badge "Ad" là ô xám `#5F6368` chữ trắng, góc bo 4dp (trước là ô vàng chữ đen); chữ
-  đậm cỡ 11 ở ad toàn màn hình và nửa màn hình, cỡ theo ô ở ô hình chữ nhật.
-- Badge "Ad" và dấu AdChoices nằm sát hai góc trên của ảnh ở ad toàn màn hình, panel nửa
-  màn hình xếp ảnh trên chữ, và template ảnh trái/phải của ô hình chữ nhật; "Ad" khi đó
-  vuông theo hai cạnh góc ảnh, chỉ bo góc thò vào ad. Template ảnh nền của ô hình chữ
-  nhật: tên ngắn hơn icon đủ chỗ thì badge đứng cạnh icon, trên tên, thay vì ở góc ô.
-- Ảnh chạm góc bo (thẻ app open, template ảnh nền của ô hình chữ nhật) đứng lùi khỏi góc
-  bo một khoảng R(1−1/√2), 6dp với góc 20dp, nên không pixel nào của creative bị cắt:
-  chính sách native chỉ cho ảnh mất bề ngang, video không được mất gì.
-- Nút đóng và đồng hồ dùng chung một đĩa, theo tông của thứ nằm dưới: trên nền tối
-  (game tối đi quanh thẻ app open, bản mờ của end card ở màn dọc, theme tối) đĩa trắng
-  mờ, dấu sáng `#E3E3E3`; trên theme sáng đĩa đen mờ, dấu tối `#444746`. Dấu ✕ cùng cỡ
-  và nét ở mọi format, như của Google và ad giả của `com.riseon.ads`.
-- Dấu AdChoices không bị góc bo cắt. iOS: dấu vẽ trong `GADAdChoicesView` của pack, gán
-  vào `GADNativeAdView.adChoicesView`.
-- Bản xem trước trong Editor vẽ theo theme sáng tối của Editor, cùng màu với máy.
+-  `Interstitial` covers the entire screen, like full-screen ads on networks. Close button and clock in the upper two corners. The largest image can be in the middle: under the row of controls with full width, or reaching the top of the screen between the two columns of controls, whichever way makes the image larger (horizontal screen: image on the left). The app strip at the foot reads from the left: icon next to name, description, buttons. Text and buttons are up to 560dp wide on tablets. `AppOpen` is still the card in the middle of the screen, the game darkens in the background.
+-  `EndCard` is the app's store page: creative as the top banner (maximum 40% height), placed on its own dark copy stretching from the top edge of the screen to the bottom of the image; Below the icon next to the name and advertiser, there is a row of stars | price | store (only what the ad has), description, button at the bottom. Horizontal screen: banner on the left, store page on the right. Android below 12 cannot dim ( `RenderEffect` from API 31): the background just dims.
+-  `FullScreenAd.Settings.BackgroundColor` , `HalfScreenAd.Settings.BackgroundColor` , `RectAd.Settings.BackgroundColor` and `AdColor` are no longer available. Full-screen ads, half-screen panels, rectangular boxes and open app bars have the face color of the device's theme (light `#FFFFFF` , dark `#29292B` ), text and buttons follow the same theme; button `#0A57D1` in light theme, `#1A73E8` in dark theme.
+- Photos (not videos) need to be at least 120dp each side in all formats: smaller cells or panels mean the ad currently has no images. If a box needs an image, make it at least 120dp.
+- The open app card has a 20% white border, so that the dark card or dark image is still separate from the dark game.
+- The open app bar is 48dp high, contains the icon, game name (maximum 40% of screen width) and status, anchors the right edge, the right end runs out of the screen.
+- The half screen panel leaves a 42dp high control strip for the close button and clock.
+- The ad's text fills the entire screen according to the device's font size, maximum 1.3 times; The app name on the card has a maximum of 3 lines.
+- Rating is drawn the same way in every ad: the five stars are highlighted in yellow `#FBBC04` to the app's score, the last star is partially highlighted, the star is grayed out according to the theme, then the gray score, for example ★★★★☆ 4.3.
+- Badge "Ad" is a gray box `#5F6368` with white letters, 4dp rounded corners (previously it was a yellow box with black letters); Bold font size 11 in full-screen and half-screen ads, size according to cell in rectangular box.
+- The "Ad" badge and AdChoices mark are located close to the two upper corners of the image in full-screen ads, half-screen panels that arrange images on text, and left/right image templates of rectangular boxes; "Ad" is then square along both sides of the image corner, only rounding the corner protruding into the ad. Background image template for a rectangular cell: the name is shorter than the icon with enough space so the badge stands next to the icon, above the name, instead of in the corner of the cell.
+- The image touching the rounded corner (app open tag, background image template of the rectangular box) stands back from the rounded corner by a distance of R(1−1/√2), 6dp with an angle of 20dp, so no pixels of the creative are cropped: native policy only allows the image to lose width, the video must not lose anything.
+- The close button and the clock share the same disk, following the tone of what lies below: on a dark background (dark game around the open app card, blurry version of the end card on the vertical screen, dark theme) matte white disk, bright mark `#E3E3E3` ; on bright theme, matte black disc, dark mark `#444746` . The ✕ mark is the same size and sharpness in all formats, like Google's and `com.riseon.ads` 's fake ad.
+- The AdChoices mark is not cut off by rounded corners. iOS: mark drawn in `GADAdChoicesView` of the pack, assigned to `GADNativeAdView.adChoicesView` .
+- The preview in the Editor draws on the Editor's light and dark theme, the same color as the device.
 
-### Nâng cấp từ 2.1.0
+### Upgrade from 2.1.0
 
-1. Bỏ các dòng gán `BackgroundColor` trong `FullScreenAd.Settings`,
-   `HalfScreenAd.Settings` và `RectAd.Settings`, và mọi chỗ dùng `AdColor`.
-2. Ô hình chữ nhật giờ luôn đục, mang màu mặt của theme: game nào để ô trong suốt cho
-   hình game lộ qua ad thì hình đó không còn lộ. Placeholder cho lúc chưa có ad vẫn cần.
-3. Ô hay panel nhỏ hơn 120dp mà cần ảnh thì nới ra ít nhất 120dp.
+1. Remove the lines assigning `BackgroundColor` in `FullScreenAd.Settings` , `HalfScreenAd.Settings` and `RectAd.Settings` , and all places where `AdColor` is used.
+2. The rectangular box is now always opaque, taking on the color of the theme's face: if any game has a transparent box so that the game image can be seen through the ad, that image will no longer be visible. Placeholder for when there is no ad but still needed.
+3. If the cell or panel is smaller than 120dp, if you need an image, expand it to at least 120dp.
 
 ## [2.1.0] - 2026-11-26
 
-### Thêm
+### Added
 
-- `FullScreenAd.Settings.Layout` (`FullScreenLayout`): `Interstitial`, `AppOpen`,
-  `EndCard`. Khi `RedirectOnClose` tắt, `AppOpen` có thanh "Continue to app" ở đầu
-  màn hình với icon và tên game, thay nút đóng và đồng hồ; bật thì như
-  `Interstitial`. `EndCard` đưa app lên trước ảnh.
+-  `FullScreenAd.Settings.Layout` ( `FullScreenLayout` ): `Interstitial` , `AppOpen` , `EndCard` . When `RedirectOnClose` is off, `AppOpen` has a "Continue to app" bar at the top of the screen with the game icon and name, replacing the close button and clock; Turn it on and it looks like `Interstitial` . `EndCard` puts the app in front of the photo.
 
-### Đổi
+### Change
 
-- Ad toàn màn hình là một tấm thẻ trắng bo góc giữa màn hình:
-  ảnh, icon, tên, mô tả căn giữa và nút bấm hình viên thuốc; màn hình ngang thì ảnh
-  bên trái, chữ bên phải; màn hình xoay sau khi ad đã nạp, hay cửa sổ đổi cỡ khi ad
-  đang hiện (xoay, máy gập, chia đôi màn hình), thì thẻ xếp lại theo cỡ mới.
-- Ad toàn màn hình trên Android xoay theo game như trên iOS, thay vì luôn dọc.
-- Nút bấm là viên thuốc `#1A73E8` không viền, icon bo góc, badge "Ad" bo góc, ở
-  mọi kiểu ad. Nút đóng và đồng hồ của ad toàn màn hình và nửa màn hình là hình tròn.
-- Sao trống của rating thành xám trên nền sáng (trước là trắng, mất hút trên nền
-  sáng và trên thẻ).
-- Bản xem trước trong Editor vẽ theo kiểu mới: thẻ, thanh app open, dấu AdChoices
-  và creative mẫu. Bấm vào ad mở trang AdMob.
+- A full-screen ad is a white card with rounded corners in the middle of the screen: image, icon, name, centered description and pill-shaped button; Horizontal screens have images on the left, text on the right; If the screen rotates after the ad has loaded, or the window changes size while the ad is showing (rotate, fold, split screen), the card will re-arrange to the new size.
+- Full-screen ads on Android rotate according to the game like on iOS, instead of always being vertical.
+- The button is a borderless `#1A73E8` pill, cornered icon, rounded "Ad" badge, in all ad types. The close button and clock of full-screen and half-screen ads are circular.
+- The blank star of the rating turns gray on a light background (previously white, disappears on a light background and on the card).
+- Previews in the Editor draw the new style: cards, open app bar, AdChoices sign, and sample creative. Clicking on ad opens the AdMob page.
 
-### Sửa
+### Fix
 
-- iOS: game văng khi lấy một ad native đã nạp ra dùng, thường ngay lúc một ad toàn
-  màn hình hiện và nạp ad kế: ad bị giải phóng trước khi được đọc.
+- iOS: game crashes when retrieving a loaded native ad to use, usually right when a full-screen ad appears and loads the next ad: ad is released before being read.
 
 ## [2.0.1] - 2026-11-20
 
-### Đổi
+### Change
 
-- Cần Unity 6000.3, bản đang dùng để phát triển: `package.json` ghi `unity`, nên Package
-  Manager không cài pack vào project Unity cũ hơn.
+- Need Unity 6000.3, the version being used for development: `package.json` records `unity` , so Package Manager does not install the package into the older Unity project.
 
 ## [2.0.0] - 2026-11-20
 
-### Đổi
+### Change
 
-- Cần Odin Inspector như mọi pack RiseOn: mọi assembly chỉ compile khi có
-  `ODIN_INSPECTOR`, thiếu Odin thì project báo một lỗi từ
-  `RiseOn.Ads.AdMob.Native.Requirements`. Pack không dùng Odin; luật chung để
-  mọi pack cài đặt như nhau.
+- Need Odin Inspector like every RiseOn package: every assembly only compiles when `ODIN_INSPECTOR_4` is present, without Odin the project reports an error from `RiseOn.Ads.AdMob.Native.Requirements` . Pack does not use Odin; The general rule is that all packages install the same.
 
 ## [1.0.0] - 2026-11-20
 
-Bản đầu tiên.
+First version.
