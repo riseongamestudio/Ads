@@ -1,8 +1,13 @@
 # Change log
 
+## [Unreleased]
+
+## [10.0.13] - 2026-12-19
+
+- Publish the corrected Unity 6.7 dependency closure with Odin Inspector 4.1.
+
 Any significant changes to the package follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
 
 ## [10.0.13] - 2026-12-19
 

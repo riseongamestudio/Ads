@@ -8,7 +8,6 @@
 
 Any significant changes to the package follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
 
 ## [6.0.10] - 2026-12-19
 
