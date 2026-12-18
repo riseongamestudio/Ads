@@ -1,5 +1,9 @@
 # Change log
 
+
+## [6.0.7] - 2026-12-19
+
+- Update the Unity 6.7 dependency closure and use `ODIN_INSPECTOR_4_1`.
 ## [6.0.6] - 2026-12-18
 
 - Release with the Odin Inspector 4 gate and Unity 6000.7 source baseline.
@@ -223,7 +227,7 @@ Large version: ad colors follow the light and dark theme of the device, color se
 
 ### Change
 
-- Need Odin Inspector like every RiseOn package: every assembly only compiles when `ODIN_INSPECTOR` is present, without Odin the project reports an error from `RiseOn.Ads.AdMob.Native.Requirements` . Pack does not use Odin; The general rule is that all packages install the same.
+- Need Odin Inspector like every RiseOn package: every assembly only compiles when `ODIN_INSPECTOR_4_1` is present, without Odin the project reports an error from `RiseOn.Ads.AdMob.Native.Requirements` . Pack does not use Odin; The general rule is that all packages install the same.
 
 ## [1.0.0] - 2026-11-20
 
