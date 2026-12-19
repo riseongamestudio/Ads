@@ -1,6 +1,9 @@
 # Change log
 
-## [Unreleased]
+## [3.0.29] - 2026-12-19
+
+- Align provider dependencies with served Ads 10.0.15 and Core 8.0.19.
+
 
 ## [3.0.15] - 2026-12-19
 
