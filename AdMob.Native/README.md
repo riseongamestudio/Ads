@@ -66,20 +66,20 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "6.0.18"
+    "com.riseon.ads.admob.native": "6.0.20"
   }
 }
 ```
 <!-- /riseon:self-install -->
 
 **Git URL**: dependencies are still taken by version from the registry, so the manifest needs the RiseOn and OpenUPM registry as in the example above. Then *Package Manager → + → Add package from git URL*:
-**Local directory**: `"com.riseon.ads.admob.native": "file:D:/path/to/Ads/AdMob.Native"`.
+    "com.riseon.ads.admob.native": "6.0.20"
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/AdMob.Native
 ```
 
-    "com.riseon.ads.admob.native": "6.0.18"
+    "com.riseon.ads.admob.native": "6.0.20"
 
 ## Overview
 
