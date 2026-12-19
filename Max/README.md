@@ -66,20 +66,20 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.max": "3.0.23"
+    "com.riseon.ads.max": "3.0.24"
   }
 }
 ```
 <!-- /riseon:self-install -->
 
 **Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM and the AppLovin registry as in the example above; `com.riseon.core` , `com.riseon.consent` , `com.riseon.serialization` and `com.riseon.ads` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
-    "com.riseon.ads.max": "3.0.23"
+    "com.riseon.ads.max": "3.0.24"
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/Max
 ```
 
-    "com.riseon.ads.max": "3.0.23"
+    "com.riseon.ads.max": "3.0.24"
 
 ## Overview
 
@@ -155,3 +155,6 @@ Dev configures Ads initialization schedule in Bootstrap 3.0.6 profile. This adap
 MIT; see [LICENSE.md](LICENSE.md).
 
 
+
+Git URL: `https://github.com/riseongamestudio/Ads.git?path=/Max`.
+Local directory: `file:D:/path/to/Ads/Max`.

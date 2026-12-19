@@ -66,20 +66,20 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "6.0.22"
+    "com.riseon.ads.admob.native": "6.0.23"
   }
 }
 ```
 <!-- /riseon:self-install -->
 
 **Git URL**: dependencies are still taken by version from the registry, so the manifest needs the RiseOn and OpenUPM registry as in the example above. Then *Package Manager → + → Add package from git URL*:
-    "com.riseon.ads.admob.native": "6.0.22"
+    "com.riseon.ads.admob.native": "6.0.23"
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/AdMob.Native
 ```
 
-    "com.riseon.ads.admob.native": "6.0.22"
+    "com.riseon.ads.admob.native": "6.0.23"
 
 ## Overview
 
@@ -257,3 +257,6 @@ Dev configures Ads initialization schedule in Bootstrap 6.0.6 profile. This adap
 MIT; see [LICENSE.md](LICENSE.md).
 
 
+
+Git URL: `https://github.com/riseongamestudio/Ads.git?path=/AdMob.Native`.
+Local directory: `file:D:/path/to/Ads/AdMob.Native`.
