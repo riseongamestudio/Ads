@@ -66,7 +66,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "6.0.6"
+    "com.riseon.ads.admob.native": "6.0.18"
   }
 }
 ```
@@ -78,7 +78,7 @@ The following dependencies are automatically installed by Package Manager accord
 https://github.com/riseongamestudio/Ads.git?path=/AdMob.Native
 ```
 
-**Local directory**: `"com.riseon.ads.admob.native": "file:D:/path/to/Ads/AdMob.Native"` .
+    "com.riseon.ads.admob.native": "6.0.18"
 
 ## Overview
 
@@ -254,3 +254,4 @@ Dev configures Ads initialization schedule in Bootstrap 6.0.6 profile. This adap
 ## License
 
 MIT; see [LICENSE.md](LICENSE.md).
+

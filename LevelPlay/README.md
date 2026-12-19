@@ -60,7 +60,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.levelplay": "3.0.6"
+    "com.riseon.ads.levelplay": "3.0.19"
   }
 }
 ```
@@ -72,7 +72,7 @@ The following dependencies are automatically installed by Package Manager accord
 https://github.com/riseongamestudio/Ads.git?path=/LevelPlay
 ```
 
-**Local directory**: `"com.riseon.ads.levelplay": "file:D:/path/to/Ads/LevelPlay"` .
+    "com.riseon.ads.levelplay": "3.0.19"
 
 ## Overview
 
@@ -137,3 +137,4 @@ Dev configures Ads initialization schedule in Bootstrap 3.0.6 profile. This adap
 ## License
 
 MIT; see [LICENSE.md](LICENSE.md).
+

@@ -60,7 +60,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob": "3.0.9"
+    "com.riseon.ads.admob": "3.0.22"
   }
 }
 ```
@@ -72,7 +72,7 @@ The following dependencies are automatically installed by Package Manager accord
 https://github.com/riseongamestudio/Ads.git?path=/AdMob
 ```
 
-**Local directory**: `"com.riseon.ads.admob": "file:D:/path/to/Ads/AdMob"` .
+    "com.riseon.ads.admob": "3.0.22"
 
 ## Overview
 
@@ -156,3 +156,4 @@ Dev configures Ads initialization schedule in Bootstrap 3.0.9 profile. This adap
 ## License
 
 MIT; see [LICENSE.md](LICENSE.md).
+

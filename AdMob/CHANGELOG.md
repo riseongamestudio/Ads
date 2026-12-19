@@ -1,5 +1,22 @@
 # Change log
 
+## [3.0.21] - 2026-12-19
+
+- Align provider with Ads 10.0.13 and the Odin Inspector 4.1 gate.
+
+## [Unreleased]
+
+## [3.0.16] - 2026-12-19
+
+- Publish the corrected Unity 6.7 dependency closure with Odin Inspector 4.1.
+
+Any significant changes to the package follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+
+
+## [3.0.14] - 2026-12-19
+
+- Correct package metadata, source formatting, and the Odin Inspector 4.1 gate for Unity 6.7.
+
 ## [3.0.9] - 2026-12-18
 
 - Release with the Odin Inspector 4 gate and Unity 6000.7 source baseline.
@@ -118,3 +135,5 @@ Need `com.riseon.ads` 3.0.0: this version adapter does not run with Core 2.0.0.
 ## [1.0.0] - 2026-11-20
 
 First version.
+
+
