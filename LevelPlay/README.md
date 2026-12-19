@@ -60,20 +60,20 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.levelplay": "3.0.21"
+    "com.riseon.ads.levelplay": "3.0.23"
   }
 }
 ```
 <!-- /riseon:self-install -->
 
 **Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM as in the example above; `com.riseon.core` , `com.riseon.consent` , `com.riseon.serialization` and `com.riseon.ads` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
-    "com.riseon.ads.levelplay": "3.0.21"
+    "com.riseon.ads.levelplay": "3.0.23"
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/LevelPlay
 ```
 
-    "com.riseon.ads.levelplay": "3.0.21"
+    "com.riseon.ads.levelplay": "3.0.23"
 
 ## Overview
 
