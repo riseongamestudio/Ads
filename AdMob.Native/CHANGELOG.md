@@ -1,6 +1,6 @@
 # Change log
 
-## [6.0.17] - 2026-12-19
+## [6.0.18] - 2026-12-19
 
 - Align provider with Ads 10.0.13 and the Odin Inspector 4.1 gate.
 
