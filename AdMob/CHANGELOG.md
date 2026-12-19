@@ -1,6 +1,9 @@
 # Change log
 
-## [Unreleased]
+## [3.0.31] - 2026-12-19
+
+- Align provider dependencies with served Ads 10.0.13, Core 8.0.19, and Odin Inspector 4.1.
+
 
 ## [3.0.16] - 2026-12-19
 
