@@ -1,5 +1,10 @@
 # Change log
 
+## [10.0.14] - 2026-12-19
+
+- Remove mojibake from the editor setup drawer and test source, keeping the Odin Inspector 4.1 closure.
+
+
 ## [Unreleased]
 
 ## [10.0.13] - 2026-12-19
