@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using RiseOn.Serialization;
 using System.Collections.Generic;
 using System.Linq;
