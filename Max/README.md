@@ -66,7 +66,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.max": "3.0.13"
+    "com.riseon.ads.max": "3.0.27"
   }
 }
 ```
