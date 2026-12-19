@@ -4,7 +4,6 @@
 
 - Align provider with Ads 10.0.13 and the Odin Inspector 4.1 gate.
 
-## [Unreleased]
 
 ## [3.0.16] - 2026-12-19
 

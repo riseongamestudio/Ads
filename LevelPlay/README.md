@@ -67,6 +67,7 @@ The following dependencies are automatically installed by Package Manager accord
 <!-- /riseon:self-install -->
 
 **Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM as in the example above; `com.riseon.core` , `com.riseon.consent` , `com.riseon.serialization` and `com.riseon.ads` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
+**Local directory**: `"com.riseon.ads.levelplay": "file:D:/path/to/Ads/LevelPlay"`.
 
 ```
 https://github.com/riseongamestudio/Ads.git?path=/LevelPlay
@@ -137,4 +138,5 @@ Dev configures Ads initialization schedule in Bootstrap 3.0.6 profile. This adap
 ## License
 
 MIT; see [LICENSE.md](LICENSE.md).
+
 
