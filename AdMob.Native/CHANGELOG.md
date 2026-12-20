@@ -1,5 +1,9 @@
 # Change log
 
+## [6.0.28] - 2026-12-19
+
+- Align provider dependencies with served Ads 10.0.15 and Core 8.0.19.
+
 ## [6.0.6] - 2026-12-18
 
 - Release with the Odin Inspector 4 gate and Unity 6000.7 source baseline.

@@ -1,5 +1,9 @@
 # Change log
 
+## [3.0.33] - 2026-12-19
+
+- Align AdMob with served Ads Core 10.0.15 and native 6.0.27.
+
 ## [3.0.9] - 2026-12-18
 
 - Release with the Odin Inspector 4 gate and Unity 6000.7 source baseline.

@@ -18,7 +18,7 @@ Developers who install any package in the table must install [Odin Inspector ](h
 
 | Package | Resolved automatically from `package.json`  | Install manually |
 |---|---|---|
-| `com.riseon.ads` | `com.riseon.bootstrapper`, `com.riseon.consent`, `com.riseon.core`, `com.riseon.serializables`, `com.cysharp.unitask`, `com.unity.ugui`, `com.unity.modules.uielements` | [Odin Inspector](https://odininspector.com) |
+| `com.riseon.ads` | `com.riseon.bootstrap`, `com.riseon.consent`, `com.riseon.core`, `com.riseon.serialization`, `com.cysharp.unitask`, `com.unity.ugui`, `com.unity.modules.uielements` | [Odin Inspector](https://odininspector.com) |
 | `com.riseon.ads.admob` | `com.riseon.ads`, `com.riseon.ads.admob.native`, `com.riseon.core`, `com.google.ads.mobile` | |
 | `com.riseon.ads.admob.native` | `com.riseon.ads`, `com.google.ads.mobile`, `com.unity.ugui` | |
 | `com.riseon.ads.max` | `com.riseon.ads`, `com.riseon.core`, `com.applovin.mediation.ads`, `com.riseon.consent` | |
