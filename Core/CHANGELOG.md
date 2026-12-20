@@ -1,5 +1,9 @@
 # Change log
 
+## [10.0.15] - 2026-12-19
+
+- Remove literal mojibake from editor and test sources while retaining valid UTF-8 BOMs.
+
 ## [10.0.5] - 2026-12-18
 
 - Release with the Odin Inspector 4 gate and Unity 6000.7 source baseline.
