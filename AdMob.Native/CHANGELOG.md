@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [6.0.29] - 2026-12-20
+
+- Add typed offline Native AdMob settings creation, validation and Standard SDK selection with ownership and stale-plan guards.
+
+
 - Add typed, offline Core actions for Native AdMob preview settings creation and validation. The actions are revision-bound, refuse duplicate or foreign owners, return file readback after creation, and keep Google Mobile Ads vendor setup as an explicit external step.
 
 ## [6.0.28] - 2026-12-19
