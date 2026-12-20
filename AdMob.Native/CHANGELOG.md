@@ -1,5 +1,9 @@
 # Change log
 
+## [Unreleased]
+
+- Add typed, offline Core actions for Native AdMob preview settings creation and validation. The actions are revision-bound, refuse duplicate or foreign owners, return file readback after creation, and keep Google Mobile Ads vendor setup as an explicit external step.
+
 ## [6.0.28] - 2026-12-19
 
 - Align provider dependencies with served Ads 10.0.15 and Core 8.0.19.

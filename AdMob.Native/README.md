@@ -217,6 +217,15 @@ cell.Dispose();                                                       // when re
 
 Dev uses preview version with UIDocument/UI Toolkit to receive clicks, no need for game EventSystem. Drawing part uses canvas uGUI Screen Space Overlay; sorting order taken from `NativeAdEditorLayers` (see [class order ](#class-order) ), the panel receiving input stands right on the corresponding canvas (+0.5). The game's canvas must be below the smallest number in it. Dev clicks CTA to open AdMob, clicks AdChoices to open explanation page. Dev checks clicking video to open store/link on own device: touching creative/icon in preview does not open URL; Background and empty space do not receive clicks. Details: [Runtime/Platforms/Editor/README.md ](Runtime/Platforms/Editor/README.md) .
 
+### Headless authoring
+
+The package registers three offline Core actions for the project-owned Editor preview settings:
+
+- `ads.admob.native.settings.create` creates `Assets/RiseOn/NativeAdMob/Resources/NativeAdMobPreviewSettings.asset` when no owner exists. It refuses duplicate owners or an occupied destination and never replaces an existing asset.
+- `ads.admob.native.settings.validate` checks the owner, preview layer range and the local Google Mobile Ads SDK choice. It does not open the Google window, initialize an SDK, contact a network or touch a store.
+- `ads.admob.native.sdk.use-standard` updates only the serialized Google Mobile Ads selector to Standard after preview; it is revision-bound and returns the changed asset hash. The vendor settings window remains an explicit external step.
+
+Use the normal Core preview/apply protocol with the returned revision and plan. Vendor configuration remains an explicit external step; the headless actions never manufacture Google settings or silently switch a vendor asset.
 ## Class order
 
 Many packages draw on Unity (this package, another package's screen, another SDK's banner...). No package calls any other package; The order is kept by a common table, each package places its own class according to the table:
