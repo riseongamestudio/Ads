@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -30,6 +31,9 @@ internal static class SourcePolicy {
                     .ToDictionary(path => path, path => worktree ? File.ReadAllText(Path.Combine(root, path)) : Git(root, "show", revision + ":" + path));
             if (sources.Count == 0) throw new InvalidOperationException("No package C# sources in the selected snapshot.");
             var errors = Inspect(sources);
+            const string NativeEditor = "AdMob.Native/Editor/RiseOn.Ads.AdMob.Native.Editor.asmdef";
+            var editor = worktree ? File.ReadAllText(Path.Combine(root, NativeEditor)) : Git(root, "show", revision + ":" + NativeEditor);
+            if (!ReferencesNativeRuntime(editor)) errors.Add(NativeEditor + ": Native preview settings require the native runtime assembly.");
             foreach (var error in errors) Console.Error.WriteLine(error);
             Console.WriteLine($"SOURCE_POLICY files={sources.Count} errors={errors.Count} snapshot={(worktree ? "worktree" : revision)}");
             return errors.Count == 0 ? 0 : 1;
@@ -53,6 +57,12 @@ internal static class SourcePolicy {
             }
             if (process.ExitCode != 0) throw new InvalidOperationException(error.GetAwaiter().GetResult());
             return output.GetAwaiter().GetResult();
+        }
+
+        static bool ReferencesNativeRuntime(string json) {
+            using var assembly = JsonDocument.Parse(json);
+            return assembly.RootElement.GetProperty("references").EnumerateArray()
+                .Any(reference => reference.GetString() == "RiseOn.Ads.AdMob.Native");
         }
 
         static int RunFixtures() {
@@ -91,7 +101,11 @@ internal static class SourcePolicy {
             var api = new Dictionary<string, string> { [Preview + "External.cs"] = "class C { int M() { return UnityEngine.Color.grey; } }" };
             if (Inspect(api, MetadataReference.CreateFromImage(image.ToArray())).Count != 0) throw new InvalidOperationException("External API spelling was rejected.");
             Console.WriteLine("PASS resolved external API symbol");
-            Console.WriteLine($"FIXTURES_PASS count={cases.Length + 2}");
+            if (ReferencesNativeRuntime(@"{""references"":[""RiseOn.Core.Editor""]}") ||
+                !ReferencesNativeRuntime(@"{""references"":[""RiseOn.Ads.AdMob.Native"",""RiseOn.Core.Editor""]}"))
+                throw new InvalidOperationException("Native preview runtime reference check failed.");
+            Console.WriteLine("PASS Native AdMob preview assembly dependency");
+            Console.WriteLine($"FIXTURES_PASS count={cases.Length + 3}");
             return 0;
         }
     }

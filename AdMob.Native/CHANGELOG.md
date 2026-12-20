@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [6.0.30] - 2026-12-20
+
+- Reference the native runtime assembly so the Editor can resolve preview settings during CLI setup.
+
 ## [6.0.29] - 2026-12-20
 
 - Add typed offline Native AdMob settings creation, validation and Standard SDK selection with ownership and stale-plan guards.
