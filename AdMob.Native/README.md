@@ -1,4 +1,4 @@
-# RiseOn.Ads.AdMob.Native
+﻿# RiseOn.Ads.AdMob.Native
 
 AdMob's native ads display in three styles: full screen, half screen (collapsible) and game reservation box (list box, MRec). Runs on Android and iOS, with preview in Editor.
 
@@ -66,7 +66,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "6.0.28"
+    "com.riseon.ads.admob.native": "6.0.29"
   }
 }
 ```
