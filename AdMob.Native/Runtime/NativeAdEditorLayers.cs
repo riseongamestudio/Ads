@@ -4,8 +4,12 @@
     /// The defaults use 30000, the OS preview sorting order; keep game canvases below it.
     /// </summary>
     public static class NativeAdEditorLayers {
-        public static int RectAd     = 30000;
-        public static int HalfScreen = 30000;
-        public static int FullScreen = 30000;
+        public const int DefaultOrder = NativeAdPreviewSettings.MinimumOrder;
+        public static int RectAd     = DefaultOrder;
+        public static int HalfScreen = DefaultOrder;
+        public static int FullScreen = DefaultOrder;
+
+        /// <summary>Resolves a standalone preview default without overriding adapter-owned layer values.</summary>
+        public static int Resolve(int configured) => NativeAdPreviewSettings.Resolve(configured);
     }
 }
