@@ -2,6 +2,7 @@
   "name": "RiseOn.Ads.AdMob.Native.Editor",
   "rootNamespace": "RiseOn.Ads.AdMob.Native.Editor",
   "references": [
+    "RiseOn.Ads.AdMob.Native",
     "RiseOn.Core.Editor"
   ],
   "includePlatforms": [
@@ -13,8 +14,8 @@
   "precompiledReferences": [],
   "autoReferenced": false,
   "defineConstraints": [
-  "ODIN_INSPECTOR_4_1"
-],
+    "ODIN_INSPECTOR_4_1"
+  ],
   "versionDefines": [],
   "noEngineReferences": false
 }
