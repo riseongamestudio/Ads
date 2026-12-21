@@ -6,7 +6,7 @@ The author keeps the C# UTF-8 BOM, CRLF, no final newline, const PascalCase, pri
 
 ## Check local
 
-Testers need Git, Python 3.11+, Unity 6000.3.19f1 with Android/iOS module and licensed Odin. The tester runs from the root of the repo, placing all output outside the repo:
+Testers need Git, Python 3.11+, Unity 6000.7.0f1 with Android/iOS module and licensed Odin. The tester runs from the root of the repo, placing all output outside the repo:
 
 ```powershell
 $bundle = python tools/riseon.py bootstrap | ConvertFrom-Json
@@ -34,8 +34,8 @@ dotnet run --project tools/SourcePolicy -- . --ref HEAD
 Unity-only users use the included compiler, placing output outside the repo:
 
 ```powershell
-python tools/check_source.py --unity-data "C:/Program Files/Unity/Hub/Editor/6000.3.19f1/Editor/Data" --workdir D:/Temp/Ads-source-policy
-python tools/check_source.py --unity-data "C:/Program Files/Unity/Hub/Editor/6000.3.19f1/Editor/Data" --workdir D:/Temp/Ads-source-policy --ref HEAD
+python tools/check_source.py --unity-data "C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Data" --workdir D:/Temp/Ads-source-policy
+python tools/check_source.py --unity-data "C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Data" --workdir D:/Temp/Ads-source-policy --ref HEAD
 ```
 
 The reviewer checks the raw commit, not using candidates or edited copies, to conclude that HEAD passes. Job `source-policy` in lint runs fixture and checks HEAD; The author keeps the owner's diff other than the index when committing a separate edit.

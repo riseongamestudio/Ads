@@ -72,7 +72,7 @@ The following dependencies are automatically installed by Package Manager accord
     }
   ],
   "dependencies": {
-    "com.riseon.ads": "10.0.15"
+    "com.riseon.ads": "10.0.16"
   }
 }
 ```
@@ -151,7 +151,7 @@ the slot size. Unsubscribe when the layout is disabled.
 | `Serves(format)` | The format's priority list has at least one mediation on this platform (the list on the page, then the list from the Remote Config key after Remote Config is complete); Whether mediation has started does not count. For game options, such as hiding format buttons, no media player supports them |
 | `Launches` | The first time I opened this game on my computer was 1; pack counts itself |
 | `SecondsSinceDisplay(format)` | Number of seconds since last format, from all strings; with Native Collapsible is the first ad word of the most recent string; `null` when it has not appeared once |
-| `IsShowingFullScreen` | There's an ad or a full-screen sequence, or it just finished in less than a second (the resume it causes is not the player's fault) |
+| `IsShowingFullScreen` | A full-screen ad or chain currently owns the screen. Ownership ends immediately when the chain releases it. |
 
 | Event | When |
 |---|---|
@@ -159,7 +159,8 @@ the slot size. Unsubscribe when the layout is disabled.
 | `Displayed` | A full-screen ad appears on the screen, from every thread, with placement passed to the show |
 | `CollapsibleDisplayed` | A collapsible ad slides in or replaces, from any string |
 | `Loaded`, `LoadFailed` | A mediation (by id) finished loading or an ad of the format failed |
-| `PlayerLeft`, `PlayerReturned` | The player leaves the game and returns, with the number of seconds outside; The pack's full-screen ad takes up the screen, or while the `AdsDebugger` window is open, it doesn't count. `PlayerReturned` comes only after `IsInitialized`  |
+| `PlayerLeft`, `PlayerReturned` | Android and iOS report a background trip. A paired return after initialization carries elapsed seconds. Full-screen ads and the Ads debugger suppress the trip. In the Editor these events use paired Unity pauses. |
+| `UnityResumed` | A paired Unity pause and resume, including interruptions that leave the application visible. Focus changes alone do not qualify. Subscribe to just one return source. |
 
 Placement is a series of games set for the place where the ad appears (like `revive` , `level_end` ); it goes to event `Displayed` , to `AdImpression.Placement` of `Paid` , and to the SDK that receives placement when show (MAX).
 
@@ -265,7 +266,8 @@ Fields on the page and default values, in order on the page: rules apply to mult
 | App Open: Format | Native App Open, else App Open | Preset studio prioritizes native app open ad on Remote Config |
 | App Open: From Launch | 1 | Preset studio shows the app opening ad from the first opening; dev increases the threshold if needed |
 | App Open: On Launch | Turn on | Most of the studio's games show app open ads on the waiting scene when opening the game; Google [such ](https://developers.google.com/admob/android/app-open#cold_starts_and_loading_screens) instructions for cold start |
-| App Open: After Away (s) | 0 | All of the studio's games show app open ads every time a player returns |
+| App Open: Include Unity Pauses | Off | Off uses background and return on Android and iOS. On uses Unity pause and resume, including pauses caused by another screen. Neither mode counts focus changes alone. |
+| App Open: After Away (s) | 0 | Minimum seconds in the background, or paused when Include Unity Pauses is on. On Launch is independent. |
 | Collapsible Plans | **Plain** (weight 0.6: one ad, close button after 3 seconds on random edge), **Chained** (weight 0.3: two ads, close right then left), **Redirect** (weight 0.1: one ad, click close then open ad) | Three plans and scales in the studio's Remote Config preset |
 | End Card: After Interstitial, After Rewarded | Turn on | Most of the studio's games currently end card after interstitial and rewarded |
 | End Card: After Native Interstitial | Turn off | As above |
@@ -286,7 +288,7 @@ The end card follows another ad according to its own spacing: before it arrives,
 | `Opportunity` | Event `(format, placement)` when the rule for once appears passes (not blocked, spaced and From Level allowed), even when there is no ad available: when counted by analytics as an opportunity to show an ad, like the "interstitial triggered" event of games |
 | `SetAdsRemoved(removed)`, `AdsRemoved` | Block or drop the formats of the Remove Ads section. Call by ownership of the remove-ads package ( `IapSdk.Owns` at the start, then `IapSdk.OwnershipChanged` of `com.riseon.iap` ), and when the game's temporary no-ads expires. `Owns` is `false` until the store responds, so in the meantime the banner automatically appears and the ad when opening the game is still visible to the person who bought it. If you want to avoid the game, turn off **Banner: Auto Show** and **App Open: On Launch** in Manager, wait for `IapSdk.WaitUntilReadyAsync()` , then read remove-ads ownership via `IapSdk.Owns` , then call `ShowBanner` yourself; When opening the game, the admin waits for `AdsSdk.WaitUntilInitializedAsync()` and until `ReturnFormat` is different from `null` (admin already loaded), then calls `ShowReturnAdAsync("launch")` , because when there is no ad available, it returns `false` without showing anything. |
 | `AdsOff` | Tester's switch: when turned on, no format appears, if a format has a reward, it will be rewarded; If turned off, Remove Ads remains as set. The two decide to block at the same place, so neither one can unblock the other |
-| `ReturnAdBlocked` | Set `true` when the game automatically takes the player out (purchase table, share, store page), because that return is not a new opening |
+| `ReturnAdBlocked` | Set this to `true` during intentional trips to another app, such as the store or system Settings. Those screens can actually background the game. Keep it set through the return event, then clear it. |
 | `ReturnFormat`, `ShowReturnAdAsync(placement)` | Format the ad when you return will appear at this time, and show it, allowing the game to automatically display that ad, for example on your loading screen. `ReturnFormat` is `null` when Format is **None**, not yet From Launch, format is blocked (Remove Ads, `AdsOff` ), App Open spacing is not allowed, or there are no ads available |
 | `ShowCollapsibleAsync(onDisplayed)` | Does not appear when collapsible is blocked or Native Collapsible spacing is not allowed; Otherwise, pick a plan according to weight and show its steps one after another. If no plan can be drawn (empty list, or no plan with both steps and weight above 0), a collapsible will appear closed according to **Close** of Native Collapsible in the Formats section. Return the displayed ad number |
 | `CanShowCollapsible` | Spacing is allowed and advertising is available |

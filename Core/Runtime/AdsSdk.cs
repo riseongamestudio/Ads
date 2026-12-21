@@ -53,7 +53,7 @@ namespace RiseOn.Ads {
             }
         }
 
-        /// <summary>A full-screen ad or chain is up, or ended less than a second ago (the resume it causes is not the player's).</summary>
+        /// <summary>A full-screen ad or chain currently owns the screen.</summary>
         public static bool IsShowingFullScreen => host is { IsShowingFullScreen: true };
 
         /// <summary>
@@ -135,6 +135,9 @@ namespace RiseOn.Ads {
 
         /// <summary>The player came back after <see cref="PlayerLeft"/>, with the seconds away; comes once <see cref="IsInitialized"/> only.</summary>
         public static event Action<double> PlayerReturned;
+
+        /// <summary>A matched Unity pause and resume, including pauses that never put the app in the background. Excludes the pack's own full-screen ads and debugger.</summary>
+        public static event Action<double> UnityResumed;
 
         #endregion
 
@@ -307,6 +310,8 @@ namespace RiseOn.Ads {
 
         internal static void RaiseLoadFailed(AdFormat format, string mediationId, AdError error) => Raise(LoadFailed, handler => handler(format, mediationId, error));
 
+        internal static void RaiseUnityResumed(double seconds) => Raise(UnityResumed, handler => handler(seconds));
+
         internal static void RaisePlayerLeft() => Raise(PlayerLeft, handler => handler());
 
         internal static void RaisePlayerReturned(double awaySeconds) => Raise(PlayerReturned, handler => handler(awaySeconds));
@@ -415,10 +420,11 @@ namespace RiseOn.Ads {
             LoadFailed           = null;
             PlayerLeft           = null;
             PlayerReturned       = null;
+            UnityResumed         = null;
         }
     }
 
-    // Unity sends application pauses to components only.
+    // Mediations still need Unity pause callbacks even when the application stays visible.
     internal sealed class AdsLifecycle : MonoBehaviour {
         public AdsHost Host;
 

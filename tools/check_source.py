@@ -18,9 +18,11 @@ def main():
     if output == root or root in output.parents:
         parser.error('Use an output directory outside the repository.')
     output.mkdir(parents=True, exist_ok=True)
-    compiler = args.unity_data / 'DotNetSdkRoslyn'
-    dotnet = args.unity_data / 'NetCoreRuntime' / ('dotnet.exe' if sys.platform == 'win32' else 'dotnet')
-    framework, = (args.unity_data / 'NetCoreRuntime/shared/Microsoft.NETCore.App').iterdir()
+    runtime = args.unity_data / 'DotNetSdk'
+    sdk, = (runtime / 'sdk').iterdir()
+    compiler = sdk / 'Roslyn/bincore'
+    dotnet = runtime / ('dotnet.exe' if sys.platform == 'win32' else 'dotnet')
+    framework, = (runtime / 'shared/Microsoft.NETCore.App').iterdir()
 
     def managed(path):
         data = path.read_bytes()

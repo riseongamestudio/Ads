@@ -132,8 +132,9 @@ namespace RiseOn.Ads {
         private readonly object fullScreenLock = new();
         private Action stopFullScreen;
         private bool disposed;
-        private int  fullScreenCount;
-        private long fullScreenEndTimestamp;
+        private readonly AdReturnSession returns = new();
+        private readonly AdReturnSession pauses = new();
+        private readonly AdAppVisibility visibility;
 
         private IAdMediationBanner     shownBanner;
         private IAdMediationMRec       shownMRec;
@@ -154,8 +155,6 @@ namespace RiseOn.Ads {
         // Each format's last display, realtime since startup: a full-screen format's every display, the collapsible's first of each chain.
         private readonly Dictionary<AdFormat, double> lastDisplays = new();
 
-        private DateTime pausedAt;
-
         public AdsHost(AdsSettings settings) {
             this.settings    = settings;
             bannerViewport = new Vector2Int(UnityEngine.Device.Screen.width, UnityEngine.Device.Screen.height);
@@ -166,6 +165,8 @@ namespace RiseOn.Ads {
 
             // The page's lists from the start, for Serves before the first scene; Remote Config's replace them before any mediation starts.
             foreach (var (format, list) in settings.Priorities) priorities[format] = list == null ? Array.Empty<string>() : ToArray(list.MediationIds);
+
+            visibility = new AdAppVisibility(() => IsShowingFullScreen, OnVisibilityChanged);
 
             static string[] ToArray(IReadOnlyList<string> ids) {
                 var array = new string[ids.Count];
@@ -187,6 +188,7 @@ namespace RiseOn.Ads {
                 stop = stopFullScreen;
             }
 
+            visibility.Dispose();
             stop?.Invoke();
             HideCollapsible();
             ConsentFlow.StateChanged -= ApplyConsent;
@@ -215,20 +217,28 @@ namespace RiseOn.Ads {
                 if (mediation.IsInitialized && mediation is IAdMediationLifecycle lifecycle) lifecycle.OnApplicationPause(paused);
             }
 
-            // Our own full-screen ad pauses the app on Android, not on iOS; neither is the player's leaving or return. Nor is a debugging
-            // tool the debugger opened: coming back from it would show the app open ad.
-            if (IsShowingFullScreen || AdsDebugger.IsShowing) return;
+            if (disposed) return;
+            var now = (long)(Stopwatch.GetTimestamp() * (1000d / Stopwatch.Frequency));
+            var blocked = AdsDebugger.IsShowing || IsShowingFullScreen;
+            if (paused) pauses.Leave(now, blocked);
+            else if (pauses.Return(now, blocked || !IsInitialized, out var seconds)) AdsSdk.RaiseUnityResumed(seconds);
 
-            if (paused) {
-                pausedAt = DateTime.UtcNow;
-                AdsSdk.RaisePlayerLeft();
-                return;
+#if UNITY_EDITOR || (!UNITY_ANDROID && !UNITY_IOS)
+            OnVisibilityChanged(paused, now, blocked);
+#endif
+        }
+
+        // A mediation still receives Unity pause notifications. They do not tell
+        // us whether Android or iOS actually put the application in the background.
+        private void OnVisibilityChanged(bool away, long milliseconds, bool wasFullScreen) {
+            if (disposed) return;
+
+            var blocked = wasFullScreen || AdsDebugger.IsShowing || IsShowingFullScreen;
+            if (away) {
+                if (returns.Leave(milliseconds, blocked)) AdsSdk.RaisePlayerLeft();
+            } else if (returns.Return(milliseconds, blocked || !IsInitialized, out var seconds)) {
+                AdsSdk.RaisePlayerReturned(seconds);
             }
-
-            if (!IsInitialized) return;
-
-            var away = pausedAt == default ? 0 : (DateTime.UtcNow - pausedAt).TotalSeconds;
-            AdsSdk.RaisePlayerReturned(away);
         }
 
         #region Consent and initialization
@@ -420,9 +430,7 @@ namespace RiseOn.Ads {
 
         #region Full screen
 
-        public bool IsShowingFullScreen =>
-            Volatile.Read(ref fullScreenCount) > 0
-         || Stopwatch.GetTimestamp() - Volatile.Read(ref fullScreenEndTimestamp) < Stopwatch.Frequency;
+        public bool IsShowingFullScreen => Volatile.Read(ref stopFullScreen) != null;
 
         public bool IsReady(AdFormat format) {
             var index = 0;
@@ -452,9 +460,8 @@ namespace RiseOn.Ads {
         // Unity's thread: a chain begins from its Run.
         bool IAdChainHost.TryBeginFullScreen(Action stop) {
             lock (fullScreenLock) {
-                if (disposed || fullScreenCount != 0) return false;
-                fullScreenCount = 1;
-                stopFullScreen = stop;
+                if (disposed || stopFullScreen != null) return false;
+                stopFullScreen = stop ?? throw new ArgumentNullException(nameof(stop));
             }
 
             return true;
@@ -463,12 +470,7 @@ namespace RiseOn.Ads {
         // Any thread: release host ownership while Unity may sleep under a native ad.
         // The chain releases its independent Editor pause handles on Unity's thread.
         void IAdChainHost.EndFullScreen() {
-            Volatile.Write(ref fullScreenEndTimestamp, Stopwatch.GetTimestamp());
-            lock (fullScreenLock) {
-                fullScreenCount = 0;
-                stopFullScreen = null;
-            }
-
+            lock (fullScreenLock) stopFullScreen = null;
         }
 
         void IAdChainHost.HideRectAds() {

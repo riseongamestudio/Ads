@@ -9,3 +9,8 @@
     public static void Conceal();
     public static void Remove();
 }
+-keep class com.riseon.ads.PlayerVisibility {
+    public static void install(android.app.Activity, com.riseon.ads.PlayerVisibility$Listener);
+    public static void uninstall(com.riseon.ads.PlayerVisibility$Listener);
+}
+-keep interface com.riseon.ads.PlayerVisibility$Listener { *; }

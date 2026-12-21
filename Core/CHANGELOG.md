@@ -1,5 +1,11 @@
 # Change log
 
+## [10.0.16] - 2026-12-21
+
+- App Open now uses native Android and iOS background trips by default. Enable **Include Unity Pauses** in the App Open section to count Unity pause and resume pairs instead.
+- Keep full-screen exclusivity while removing the one-second delay after an ad closes. Ignore duplicate resumes, focus-only interruptions and unpaired events.
+- External apps such as system Settings can genuinely background the game. Keep automatic return ads blocked during intentional trips that should never show one.
+
 ## [10.0.15] - 2026-12-19
 
 - Remove literal mojibake from editor and test sources while retaining valid UTF-8 BOMs.

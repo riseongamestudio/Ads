@@ -78,8 +78,12 @@ namespace RiseOn.Ads {
         [Tooltip("The ad also shows at launch, over the game's first scene, when it loads before the game leaves that scene. A game with one scene turns it off.")]
         private AdRemoteSetting<bool> returnOnLaunch = new(true);
 
+        [SerializeField, SectionGroup("App Open"), LabelText("Include Unity Pauses")]
+        [Tooltip("Off: show on return from the background. On: use Unity pause and resume, including interruptions by other screens. Focus changes alone do not count.")]
+        private bool includeUnityPauses = false;
+
         [SerializeField, SectionGroup("App Open"), LabelText("After Away (s)")]
-        [Tooltip("Seconds the game has to stay in the background before its return shows the ad; 0 for every return.")]
+        [Tooltip("Minimum seconds away, or paused when Include Unity Pauses is on. Set to 0 for every qualifying return.")]
         private AdRemoteSetting<float> returnAfterAwaySeconds = new(0);
 
         // Native Collapsible: the studio preset offers three weighted plans.
@@ -292,7 +296,12 @@ namespace RiseOn.Ads {
         #endregion
 
         void IAdsManager.Started() {
-            AdsSdk.PlayerReturned += OnPlayerReturned;
+            // A restarted manager may have been subscribed to the other source.
+            AdsSdk.UnityResumed -= OnPlayerReturned;
+            AdsSdk.PlayerReturned -= OnPlayerReturned;
+            // Subscribe to exactly one signal. A real trip normally produces both.
+            if (includeUnityPauses) AdsSdk.UnityResumed += OnPlayerReturned;
+            else AdsSdk.PlayerReturned += OnPlayerReturned;
             if (bannerAutoShow) AdsSdk.ShowBanner();
             ShowLaunchAdAsync(this).Forget();
 
