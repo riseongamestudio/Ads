@@ -41,6 +41,12 @@ namespace RiseOn.Ads.Tests.EditMode {
         }
 
         [Test]
+        public void UndefinedFormatIsRejected() {
+            Assert.Throws<ArgumentException>(() => AdsSdk.SetSuppressed((AdFormat)99, true));
+            Assert.Throws<ArgumentException>(() => AdsSdk.IsReady((AdFullScreenFormat)AdFormat.Banner));
+        }
+
+        [Test]
         public void SelectsPriorityBeforeCreativeAndRetainsItWhenHidden() {
             var second = new Mediation("second");
             var low = host.BeginMediation(second);

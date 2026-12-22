@@ -22,6 +22,7 @@ namespace RiseOn.Ads {
         public AdCollapsiblePlan() { }
 
         public AdCollapsiblePlan(string name, float weight, params AdCloseSettings[] steps) {
+            if (!float.IsFinite(weight)) throw new ArgumentException("The weight must be finite.", nameof(weight));
             this.name   = name;
             this.weight = new AdRemoteSetting<float>(weight);
             this.steps  = steps;

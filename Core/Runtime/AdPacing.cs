@@ -22,6 +22,7 @@ namespace RiseOn.Ads {
         public AdPacing() : this(0, 0) { }
 
         public AdPacing(float firstSeconds, float minIntervalSeconds, float afterRewardedSeconds = 0) {
+            if (float.IsNaN(firstSeconds) || float.IsNaN(minIntervalSeconds) || float.IsNaN(afterRewardedSeconds)) throw new ArgumentException("Pacing seconds must be numbers.");
             this.firstSeconds         = new AdRemoteSetting<float>(firstSeconds);
             this.minIntervalSeconds   = new AdRemoteSetting<float>(minIntervalSeconds);
             this.afterRewardedSeconds = new AdRemoteSetting<float>(afterRewardedSeconds);

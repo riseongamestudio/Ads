@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System;
+using UnityEngine;
 
 namespace RiseOn.Ads {
     public enum AdFormat {
@@ -29,7 +30,8 @@ namespace RiseOn.Ads {
 
     public static class AdFormatUtils {
         /// <summary>The same format as an <see cref="AdFormat"/>, for the members that take any format.</summary>
-        public static AdFormat ToFormat(this AdFullScreenFormat format) => (AdFormat)format;
+        public static AdFormat ToFormat(this AdFullScreenFormat format) =>
+            Enum.IsDefined(typeof(AdFullScreenFormat), format) ? (AdFormat)format : throw new ArgumentException($"Undefined full-screen format {format}.", nameof(format));
 
         /// <summary>Whether the format takes the whole screen and runs as a step of an <see cref="AdChain"/>.</summary>
         public static bool IsFullScreen(this AdFormat format) => format switch {

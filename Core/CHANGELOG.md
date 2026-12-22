@@ -1,5 +1,9 @@
 # Change log
 
+## [Unreleased]
+
+- Undefined ad formats and NaN pacing or plan weights throw `ArgumentException`.
+
 ## [10.0.16] - 2026-12-21
 
 - App Open now uses native Android and iOS background trips by default. Enable **Include Unity Pauses** in the App Open section to count Unity pause and resume pairs instead.
