@@ -12,7 +12,7 @@ python tools/native-layout/run_java.py
 bash tools/native-layout/run_objc.sh
 ```
 
-The Java runner uses Unity 6000.3.19f1's JDK and cached JUnit 4.13.2, Hamcrest 1.3 and Gson
+The Java runner uses the JDK that `JAVA_HOME` names and cached JUnit 4.13.2, Hamcrest 1.3 and Gson
 2.10.1 jars. The Objective-C runner uses the Mac's clang and Foundation; build output stays
 under `/Volumes/SSD/BuildCache/native/`. Both cover every case, compare every result field,
 and compare all rectangle edges within 0.01. Fixed text metrics belong only to tests.

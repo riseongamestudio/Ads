@@ -10,6 +10,7 @@ import html
 import json
 import math
 from pathlib import Path
+import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -126,7 +127,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cases', type=Path, default=ROOT/'Core/Tests/NativeLayout/cases.json')
     parser.add_argument('--golden', type=Path, default=ROOT/'Core/Tests/NativeLayout/golden.json')
-    parser.add_argument('--output', type=Path, default=Path('D:/Temp/native_redesign/v3/wire'))
+    parser.add_argument('--output', type=Path, default=Path(tempfile.gettempdir())/'riseon-native-layout/wire')
     args=parser.parse_args()
     inputs=json.loads(args.cases.read_text(encoding='utf-8-sig'))['Cases']
     golden=json.loads(args.golden.read_text(encoding='utf-8-sig'))['Cases']

@@ -151,7 +151,7 @@ From the Ads repository root, render the checked-in inputs and golden with Pillo
 python tools/native-layout/wireframe.py
 ```
 
-Maintainers can inspect `D:/Temp/native_redesign/v3/wire` for the default output:
+Maintainers can inspect `riseon-native-layout/wire` in the system temporary folder (or the `--output` folder):
 642 case PNGs at 2x, five form contact sheets, and HTML/JSON indexes. Read geometry
 at 2 pixels per dp/pt, with an 8 dp/pt canvas margin around the input frame. For failed
 cases, inspect the retained shell geometry and the engine's reason. The diagram
