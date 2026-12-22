@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Reflection;
 using NUnit.Framework;
+using RiseOn.Core;
 using UnityEngine;
 
 namespace RiseOn.Ads.Tests {
@@ -35,6 +36,35 @@ namespace RiseOn.Ads.Tests {
                 var evt = typeof(AdsSdk).GetField(name, BindingFlags.NonPublic | BindingFlags.Static);
                 var handlers = (Delegate)evt.GetValue(null);
                 return handlers == null ? 0 : Array.FindAll(handlers.GetInvocationList(), item => ReferenceEquals(item.Target, manager)).Length;
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ComingBackFromASystemScreenIsNotAVisit(bool closedWhileAway) {
+            var settings = ScriptableObject.CreateInstance<AdsSettings>();
+            int visits = 0;
+            Action<double> count = _ => ++visits;
+            AdsSdk.PlayerReturned += count;
+            AdsSdk.UnityResumed += count;
+            try {
+                using var host = new AdsHost(settings);
+                typeof(AdsHost).GetProperty(nameof(AdsHost.IsInitialized)).SetValue(host, true);
+
+                var purchase = PlannedLeave.Begin();
+                host.OnApplicationPause(true);
+                if (closedWhileAway) purchase.Dispose();
+                host.OnApplicationPause(false);
+                purchase.Dispose();
+                Assert.AreEqual(0, visits);
+
+                host.OnApplicationPause(true);
+                host.OnApplicationPause(false);
+                Assert.AreEqual(2, visits, "The next real visit raises both signals.");
+            } finally {
+                AdsSdk.PlayerReturned -= count;
+                AdsSdk.UnityResumed -= count;
+                UnityEngine.Object.DestroyImmediate(settings);
             }
         }
 

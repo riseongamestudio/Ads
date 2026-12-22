@@ -166,7 +166,7 @@ namespace RiseOn.Ads {
             // The page's lists from the start, for Serves before the first scene; Remote Config's replace them before any mediation starts.
             foreach (var (format, list) in settings.Priorities) priorities[format] = list == null ? Array.Empty<string>() : ToArray(list.MediationIds);
 
-            visibility = new AdAppVisibility(() => IsShowingFullScreen, OnVisibilityChanged);
+            visibility = new AdAppVisibility(() => IsShowingFullScreen || PlannedLeave.IsActive, OnVisibilityChanged);
 
             static string[] ToArray(IReadOnlyList<string> ids) {
                 var array = new string[ids.Count];
@@ -219,7 +219,7 @@ namespace RiseOn.Ads {
 
             if (disposed) return;
             var now = (long)(Stopwatch.GetTimestamp() * (1000d / Stopwatch.Frequency));
-            var blocked = AdsDebugger.IsShowing || IsShowingFullScreen;
+            var blocked = AdsDebugger.IsShowing || IsShowingFullScreen || PlannedLeave.IsActive;
             if (paused) pauses.Leave(now, blocked);
             else if (pauses.Return(now, blocked || !IsInitialized, out var seconds)) AdsSdk.RaiseUnityResumed(seconds);
 
@@ -230,10 +230,10 @@ namespace RiseOn.Ads {
 
         // A mediation still receives Unity pause notifications. They do not tell
         // us whether Android or iOS actually put the application in the background.
-        private void OnVisibilityChanged(bool away, long milliseconds, bool wasFullScreen) {
+        private void OnVisibilityChanged(bool away, long milliseconds, bool wasBlocked) {
             if (disposed) return;
 
-            var blocked = wasFullScreen || AdsDebugger.IsShowing || IsShowingFullScreen;
+            var blocked = wasBlocked || AdsDebugger.IsShowing || IsShowingFullScreen || PlannedLeave.IsActive;
             if (away) {
                 if (returns.Leave(milliseconds, blocked)) AdsSdk.RaisePlayerLeft();
             } else if (returns.Return(milliseconds, blocked || !IsInitialized, out var seconds)) {

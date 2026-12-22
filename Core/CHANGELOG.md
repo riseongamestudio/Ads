@@ -1,5 +1,9 @@
 # Change log
 
+## [Unreleased]
+
+- **Breaking:** remove `DefaultAdsManager.ReturnAdBlocked`. Payment sheets, sign-in, consent and permission prompts of the RiseOn packs no longer cause an App Open ad; for your own screens use `PlannedLeave` from `RiseOn.Core`.
+
 ## [10.0.16] - 2026-12-21
 
 - App Open now uses native Android and iOS background trips by default. Enable **Include Unity Pauses** in the App Open section to count Unity pause and resume pairs instead.

@@ -9,23 +9,23 @@ namespace RiseOn.Ads {
 
         internal static void Install(Func<Action<bool, long>, IDisposable> observer) => subscribe = observer;
 
-        private readonly Func<bool> fullScreen;
+        private readonly Func<bool> blocked;
         private readonly Action<bool, long, bool> changed;
         private IDisposable subscription;
         private bool disposed;
 
-        internal AdAppVisibility(Func<bool> fullScreen, Action<bool, long, bool> changed) {
-            this.fullScreen = fullScreen;
+        internal AdAppVisibility(Func<bool> blocked, Action<bool, long, bool> changed) {
+            this.blocked = blocked;
             this.changed = changed;
             subscription = subscribe?.Invoke(Enqueue);
         }
 
         private void Enqueue(bool away, long milliseconds) {
-            // Native ad dismissal can release ownership before Unity runs again.
-            // Only read the thread-safe ownership flag on the native callback thread.
-            var wasFullScreen = fullScreen();
+            // An ad or a system screen can close before Unity runs again, so read the flags now.
+            // This is the native callback thread: both flags are safe to read here.
+            var wasBlocked = blocked();
             UniTask.Post(() => {
-                if (!disposed) changed(away, milliseconds, wasFullScreen);
+                if (!disposed) changed(away, milliseconds, wasBlocked);
             });
         }
 

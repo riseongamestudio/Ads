@@ -8,6 +8,7 @@
     "RiseOn.Serialization",
     "UniTask",
     "RiseOn.Ads.Editor",
+    "RiseOn.Core",
     "RiseOn.Core.Editor",
     "RiseOn.Core.TestSupport"
   ],

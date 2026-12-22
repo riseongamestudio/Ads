@@ -244,9 +244,6 @@ namespace RiseOn.Ads {
           , _                                 => Array.Empty<AdFullScreenFormat>()
         };
 
-        /// <summary>Holds the ad on return back while the game sends the player out on purpose, such as a purchase sheet or a store page, whose return is not a new visit.</summary>
-        public bool ReturnAdBlocked { get; set; }
-
         /// <summary>The format the ad on return would show now: the first of the App Open section's that is allowed and loaded; none before From Launch.</summary>
         public AdFullScreenFormat? ReturnFormat => ReturnFormatOf(loaded: true);
 
@@ -270,7 +267,7 @@ namespace RiseOn.Ads {
         }
 
         private void OnPlayerReturned(double awaySeconds) {
-            if (ReturnAdBlocked || awaySeconds < returnAfterAwaySeconds.Value) return;
+            if (awaySeconds < returnAfterAwaySeconds.Value) return;
 
             ShowReturnAdAsync().Forget();
         }
@@ -311,7 +308,7 @@ namespace RiseOn.Ads {
 
                 var first = SceneManager.GetActiveScene();
                 await AdsSdk.WaitUntilInitializedAsync();
-                await UniTask.WaitUntil(() => context.ReturnFormat != null || SceneManager.GetActiveScene() != first);
+                await UniTask.WaitUntil(() => context.ReturnFormat != null && !PlannedLeave.IsActive || SceneManager.GetActiveScene() != first);
                 if (SceneManager.GetActiveScene() == first) {
                     await context.ShowReturnAdAsync("launch");
                 } else if (context.ReturnFormatOf(loaded: false) is { } allowed) {
