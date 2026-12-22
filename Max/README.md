@@ -68,6 +68,8 @@ In **Formats**, choose the mediation order for each required format; an empty li
 
 This adapter's ad unit fields do not expose the per-platform **Test** toggle used by fields with vendor test-unit IDs, such as AdMob's. Open MAX's **Mediation Debugger** through `AdsDebugger` to inspect the SDK integration; this is separate from selecting a test ad unit.
 
+This adapter needs no code. To check that it works, add it to a format under **Formats**, build to a device and show that format from **AdsDebugger**.
+
 ## Format
 
  `Banner` , `MRec` , `Interstitial` , `Rewarded` , `AppOpen` . Each format has its own ad unit id for Android and iOS.

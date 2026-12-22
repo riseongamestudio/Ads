@@ -67,6 +67,8 @@ In **Formats**, choose the mediation order for each required format; an empty li
 
 For test ads, enable **Test** beside each platform's ad unit ID where the field provides it. This selects Google's test ad unit for that platform instead of the entered production unit ID; it does not run SDK unit tests or replace the App ID.
 
+This adapter needs no code. To check that it works, turn on **Test** for one ad unit, add the adapter to that format under **Formats**, then enter Play mode on a device and show the format from **AdsDebugger**.
+
 ## Format
 
 | `AdFormat` | How to show |

@@ -317,19 +317,30 @@ The game does not have its own manager class running `DefaultAdsManager` , the r
 ```csharp
 using RiseOn.Ads;
 using RiseOn.Iap;
+using UnityEngine;
+using UnityEngine.UI;
 
-// When opening the game, and every time the ownership of the remove-ads package changes
-DefaultAdsManager.Ins.SetAdsRemoved(IapSdk.Owns(IapProductId.NoAds));
-IapSdk.OwnershipChanged += (product, owned) => {
-    if (product is IapProductId.NoAds) DefaultAdsManager.Ins.SetAdsRemoved(owned);
-};
+public sealed class AdsExample : MonoBehaviour {
+    [SerializeField] private Button reviveButton;
 
-// End of level: interstitial according to spacing and From Level, end card according to End Card section
-await DefaultAdsManager.Ins.ShowInterstitialAsync("level_end", level);
+    private void Start() {
+        // When the game opens, and each time ownership of the remove-ads product changes
+        DefaultAdsManager.Ins.SetAdsRemoved(IapSdk.Owns(IapProductId.NoAds));   // product "NoAds" of your IAP catalog
+        IapSdk.OwnershipChanged += (product, owned) => {
+            if (product is IapProductId.NoAds) DefaultAdsManager.Ins.SetAdsRemoved(owned);
+        };
+    }
 
-// Ad viewing button revived
-reviveButton.interactable = DefaultAdsManager.Ins.CanShowRewarded;
-var rewarded = await DefaultAdsManager.Ins.ShowRewardedAsync("revive");
+    public async void LevelEnd(int level) {
+        // Interstitial by spacing and From Level, end card by the End Card section
+        await DefaultAdsManager.Ins.ShowInterstitialAsync("level_end", level);
+        reviveButton.interactable = DefaultAdsManager.Ins.CanShowRewarded;
+    }
+
+    public async void Revive() {
+        var rewarded = await DefaultAdsManager.Ins.ShowRewardedAsync("revive");
+    }
+}
 ```
 
 The game has its own manager layer, writing its own rules, for example interstitial only from level 3, spacing adjusted on the page:
@@ -337,37 +348,33 @@ The game has its own manager layer, writing its own rules, for example interstit
 ```csharp
 using Cysharp.Threading.Tasks;
 using RiseOn.Ads;
+using RiseOn.Iap;
 using Sirenix.OdinInspector;
 using UnityEngine;
 
 public partial class AdsManager : IAdsManager {
     [SerializeField, LabelText("Interstitial Pacing")]
     private AdPacing interstitialPacing = new(45, 25);
+    private int level;   // your game's level
 
     public async UniTask<bool> ShowInterstitialAsync(string placement) {
-        if (Save.Level < 3 || !interstitialPacing.Allows(AdFullScreenFormat.Interstitial)) return false;
-
+        if (level < 3 || !interstitialPacing.Allows(AdFullScreenFormat.Interstitial)) return false;
         return await AdsSdk.ShowInterstitialAsync(placement);
     }
 
-    void IAdsManager.Started() { }
+    // The remove-ads product blocks interstitial and banner
+    void IAdsManager.Started() {
+        ApplyAdsRemoved(IapSdk.Owns(IapProductId.NoAds));   // product "NoAds" of your IAP catalog
+        IapSdk.OwnershipChanged += (product, owned) => {
+            if (product is IapProductId.NoAds) ApplyAdsRemoved(owned);
+        };
+    }
+
+    private static void ApplyAdsRemoved(bool removed) {
+        AdsSdk.SetSuppressed(AdFormat.Interstitial, removed);
+        AdsSdk.SetSuppressed(AdFormat.Banner, removed);
+    }
 }
-
-// The remove-ads package blocks interstitial and banners, according to the ownership reported by com.riseon.iap
-// (using RiseOn.Iap;)
-void ApplyAdsRemoved(bool removed) {
-    AdsSdk.SetSuppressed(AdFormat.Interstitial, removed);
-    AdsSdk.SetSuppressed(AdFormat.Banner, removed);
-}
-
-ApplyAdsRemoved(IapSdk.Owns(IapProductId.NoAds));
-IapSdk.OwnershipChanged += (product, owned) => {
-    if (product is IapProductId.NoAds) ApplyAdsRemoved(owned);
-};
-
-// Elsewhere in the game
-var shown    = await AdsManager.Ins.ShowInterstitialAsync("level_end");
-var rewarded = await AdsSdk.ShowRewardedAsync("revive");
 ```
 
 ## Consent of the SDK

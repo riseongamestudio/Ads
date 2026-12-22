@@ -120,18 +120,23 @@ Each full-screen or half-screen placement is an instance that lives for the enti
 
 ```csharp
 using RiseOn.Ads.AdMob.Native;
+using UnityEngine;
 
-var interstitial = new FullScreenAd(new FullScreenAd.Settings {
-    AdUnitId = "ca-app-pub-xxxxxxxx/yyyyyyyy",
-    Format   = "interstitial",                 // placement name, included with every OnAdPaid
-    Close    = new CloseSettings { Cooldown = 3 },
-});
-interstitial.OnAdPaid   += info => LogRevenue(info.Format, info.Value, info.Currency);
-interstitial.OnAdHidden += OnInterstitialClosed;
-interstitial.Load();      // call once; pack refills automatically
+public sealed class InterstitialExample : MonoBehaviour {
+    private void Start() {
+        var interstitial = new FullScreenAd(new FullScreenAd.Settings {
+            AdUnitId = "ca-app-pub-xxxxxxxx/yyyyyyyy",   // your ad unit
+            Format   = "interstitial",                   // placement name, included with every OnAdPaid
+            Close    = new CloseSettings { Cooldown = 3 },
+        });
+        interstitial.OnAdPaid   += info => Debug.Log($"{info.Format}: {info.Value} {info.Currency}");
+        interstitial.OnAdHidden += () => Debug.Log("closed");
+        interstitial.Load();      // call once; the pack refills by itself
 
-// when needed
-if (interstitial.IsReady()) interstitial.Show();
+        // when needed
+        if (interstitial.IsReady()) interstitial.Show();
+    }
+}
 ```
 
 - Results are displayed via `OnAdDisplayed` , `OnAdDisplayFailed` , `OnAdHidden` .
@@ -146,14 +151,21 @@ if (interstitial.IsReady()) interstitial.Show();
 ### Half screen: height and slide
 
 ```csharp
-var collapsible = new HalfScreenAd(new HalfScreenAd.Settings {
-    AdUnitId    = "ca-app-pub-xxxxxxxx/wwwwwwww",
-    HeightRatio = .5f,
-});
+using RiseOn.Ads.AdMob.Native;
+using UnityEngine;
 
-float height = collapsible.PanelHeight;   // Available immediately, before loading ads
-collapsible.Show(slideIn: true, slideOutOnClose: true);
-collapsible.Hide(slideOut: true);         // hidden by code
+public sealed class PanelExample : MonoBehaviour {
+    private void Start() {
+        var collapsible = new HalfScreenAd(new HalfScreenAd.Settings {
+            AdUnitId    = "ca-app-pub-xxxxxxxx/wwwwwwww",   // your ad unit
+            HeightRatio = .5f,
+        });
+
+        float height = collapsible.PanelHeight;   // available at once, before an ad loads
+        collapsible.Show(slideIn: true, slideOutOnClose: true);
+        collapsible.Hide(slideOut: true);         // hidden by code
+    }
+}
 ```
 
 - Dev uses `PanelHeight` to place content tightly behind the panel, according to **platform units**: pixels on Android, points on iOS, pixels `Screen` in Editor. Get this number right: height does not depend on creativity. When comparing by dp/pt, the dev uses `min(screenHeight, max(requestedSafeHeight + bottomInset, 15 + bottomInset, 32))` , with `requestedSafeHeight = normalizedRatio * screenHeight` and `bottomInset` as the bottom safe inset. Dev normalizes `HeightRatio` before multiplication: finite values ​​are clamped to `[0,1]` , while `NaN` or infinity uses `0.5` as `normalizedRatio` . Distinguish between safe height floor 15 dp/pt ( `NativeLayout.PanelFloor` ) and full view floor 32 dp/pt ( `NativeLayout.AdMin` ). When reconciling pixels, take into account that Android rounds the requested height to the nearest pixel and that Android/Editor rounds each floor level to the pixel.
@@ -175,17 +187,24 @@ Set `RaisesEventsOnNativeThread = true` on a placement only to act while Unity i
 ### Rectangular box
 
 ```csharp
-var cell = new RectAd(new RectAd.Settings {
-    AdUnitId  = "ca-app-pub-xxxxxxxx/zzzzzzzz",
-    Format    = "in_feed",                                         // placement name, included with every OnAdPaid
-    CacheSize = 2,                                                  // Admin asked the warehouse to keep it available
-});
+using RiseOn.Ads.AdMob.Native;
+using UnityEngine;
 
-cell.SetSize(new Vector2Int(widthPx, heightPx));                    // dev calls when the cell is measured and when the cell is resized
-cell.SetPosition(new Vector2Int(xPx, yPxFromTop));                   // pixel coordinates, top-left origin
-cell.Show();
-cell.Hide();                                                          // when the cell leaves the screen
-cell.Dispose();                                                       // when removing cells from the interface
+public sealed class RectExample : MonoBehaviour {
+    public void Place(int widthPx, int heightPx, int xPx, int yPxFromTop) {
+        var cell = new RectAd(new RectAd.Settings {
+            AdUnitId  = "ca-app-pub-xxxxxxxx/zzzzzzzz",   // your ad unit
+            Format    = "in_feed",                        // placement name, included with every OnAdPaid
+            CacheSize = 2,                                // ads kept ready
+        });
+
+        cell.SetSize(new Vector2Int(widthPx, heightPx));       // when the cell is measured or resized
+        cell.SetPosition(new Vector2Int(xPx, yPxFromTop));     // pixels, top-left origin
+        cell.Show();
+        cell.Hide();                                           // when the cell leaves the screen
+        cell.Dispose();                                        // when the cell is removed
+    }
+}
 ```
 
 - Cells load automatically from the moment of creation, even if the size is not set; Create early so ads can be ready before the box appears. Cells with the same ad unit share the same inventory, keeping the largest number in their `CacheSize` : if three cells are displayed at the same time, set `CacheSize = 3` .

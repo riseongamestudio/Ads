@@ -67,6 +67,8 @@ In **Formats**, choose the mediation order for each required format; an empty li
 
 This adapter's App Key and ad unit fields do not expose the per-platform **Test** toggle used by fields with vendor test-unit IDs, such as AdMob's. For LevelPlay testing, open **Test Suite** through `AdsDebugger`. The first request enables the suite for the next app launch; fully close and reopen the app, then open the suite again.
 
+This adapter needs no code. To check that it works, add it to a format under **Formats**, build to a device and show that format from **AdsDebugger**.
+
 ## Format
 
  `Banner` (adaptive or 320x50), `MRec` (banner size 300x250), `Interstitial` , `Rewarded` . Separate app key and ad unit id for Android and iOS.
