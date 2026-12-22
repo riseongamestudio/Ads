@@ -338,7 +338,7 @@ namespace RiseOn.Ads {
                     unsupportedLogged = true;
                     Debug.LogError($"AdsSdk: {Application.platform} is unsupported; ads require Android or iOS.");
                 }
-                return BootResult.NotApplicable($"Ads do not support {Application.platform}.");
+                return BootResult.NotApplicable($"Ads do not support {Application.platform}.", postcondition: true);
             }
             if (ConsentFlow.State is not { CanRequestAds: true } consent) return BootResult.Skipped("Consent does not allow ad requests.");
             StopStartup();

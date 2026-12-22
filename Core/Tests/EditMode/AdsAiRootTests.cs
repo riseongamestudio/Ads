@@ -48,11 +48,11 @@ namespace RiseOn.Ads.Tests {
                 var raw = "{\"value\":\"" + Secret + "\"}";
                 var plan = IssueService.Preview(action.Descriptor.id, raw);
                 var preview = JsonUtility.ToJson(plan);
-                Assert.That(preview, Does.Not.Contain(secret).And.Not.Contain(raw)); Assert.That(preview, Does.Contain("isSet"));
+                Assert.That(preview, Does.Not.Contain(Secret).And.Not.Contain(raw)); Assert.That(preview, Does.Contain("isSet"));
                 var result = IssueService.ApplyPlan(plan, plan.revision);
                 var output = JsonUtility.ToJson(result);
-                Assert.That(output, Does.Not.Contain(secret).And.Not.Contain(raw));
-                Assert.That(JsonUtility.ToJson(IssueService.Collect(includeInfo: true)), Does.Not.Contain(secret));
+                Assert.That(output, Does.Not.Contain(Secret).And.Not.Contain(raw));
+                Assert.That(JsonUtility.ToJson(IssueService.Collect(includeInfo: true)), Does.Not.Contain(Secret));
             }
             } finally {
                 foreach (var path in AssetDatabase.FindAssets("t:AppLovinSettings").Select(AssetDatabase.GUIDToAssetPath)) {
