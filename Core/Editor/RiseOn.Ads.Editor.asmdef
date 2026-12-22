@@ -2,6 +2,8 @@
   "name": "RiseOn.Ads.Editor",
   "rootNamespace": "RiseOn.Ads.Editor",
   "references": [
+    "RiseOn.Bootstrap",
+    "RiseOn.Bootstrap.Editor",
     "RiseOn.Ads",
     "RiseOn.Serialization",
     "RiseOn.Core",

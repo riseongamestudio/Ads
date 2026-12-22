@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Undefined ad formats and NaN pacing or plan weights throw `ArgumentException`.
+- The link to Bootstrap is the shared one, in the same place on every settings page.
 
 ## [10.0.16] - 2026-12-21
 
