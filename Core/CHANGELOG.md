@@ -1,6 +1,6 @@
 # Change log
 
-## [Unreleased]
+## [11.0.0] - 2026-12-23
 
 - `ads.settings.priority.set` rejects a mediation id that Ads settings does not have. Before, a typing mistake was saved and the format showed no ads. The previews of the settings actions list the asset they change.
 - `AdChainResult` prints what was displayed, whether it rewarded and why nothing showed.

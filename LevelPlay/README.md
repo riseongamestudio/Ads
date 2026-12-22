@@ -45,7 +45,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads.levelplay": "3.0.29"
+    "com.riseon.ads.levelplay": "4.0.0"
   }
 }
 ```

@@ -1,6 +1,6 @@
 # Change log
 
-## [Unreleased]
+## [7.0.0] - 2026-12-23
 
 - **Breaking:** ad events and callbacks now arrive on Unity's main thread; `RaisesEventsOnNativeThread` keeps a placement on the native thread.
 - The Android library compiles with the game's own SDK version, so a fresh Unity install needs no extra Android platform.

@@ -1,6 +1,6 @@
 # Change log
 
-## [Unreleased]
+## [4.0.0] - 2026-12-23
 
 - **Breaking:** reports failures as `ResultError`, so it needs the RiseOn.Ads that does.
 

@@ -49,7 +49,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "6.0.30"
+    "com.riseon.ads.admob.native": "7.0.0"
   }
 }
 ```
