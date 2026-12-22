@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Threading;
-using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
 using RiseOn.Bootstrap;
 using RiseOn.Consent;
 #if ADS_SUPPORT_REMOTECONFIG
@@ -21,7 +21,7 @@ namespace RiseOn.Ads {
 #endif
             declaration.Stages<AdsBootStage>();
         }
-        public override async Task<BootResult> ExecuteAsync(BootContext context, CancellationToken token) {
+        public override async UniTask<BootResult> ExecuteAsync(BootContext context, CancellationToken token) {
             try {
                 context?.Begin(AdsBootStage.Initialize);
                 context?.Indeterminate();
@@ -35,7 +35,7 @@ namespace RiseOn.Ads {
                 return BootResult.Failed(new BootFailure("RiseOn.Ads", error.GetType().Name, "Initialize", CreateDefaults().FailureTitle, CreateDefaults().FailureMessage, new[] { BootAction.Retry }, exception: error));
             }
         }
-        public override Task<BootResult> RecoverAsync(BootAction action, BootContext context, CancellationToken token) {
+        public override UniTask<BootResult> RecoverAsync(BootAction action, BootContext context, CancellationToken token) {
             if (action is not BootAction.Retry) throw new InvalidOperationException("Ads startup only supports Retry.");
             return ExecuteAsync(context, token);
         }
