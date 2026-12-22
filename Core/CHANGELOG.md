@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `AdChainResult` prints what was displayed, whether it rewarded and why nothing showed.
 - **Breaking:** `IsInitialized` is now `IsReady`, `IsReady(format)` is `CanShow(format)`, `IsCollapsibleReady` is `CanShowCollapsible`, `Show` is `ShowAsync`, and `WaitUntilInitializedAsync` is removed (use `Boot.WhenReady`).
 - **Breaking:** `AdError` is replaced by `ResultError` from RiseOn.Core in `LoadFailed`, `IAdShowListener.OnFailed` and `IAdMediationContext.ReportLoadFailed`.
 - **Breaking:** needs the RiseOn.Consent with `ConsentSdk`.

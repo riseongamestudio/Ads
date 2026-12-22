@@ -36,6 +36,8 @@ namespace RiseOn.Ads {
         }
 
         public bool AnyDisplayed => Displayed > 0;
+
+        public override string ToString() => $"Displayed {Displayed}, rewarded {Rewarded}, skip {Skip}";
     }
 
     internal interface IAdChainHost {
