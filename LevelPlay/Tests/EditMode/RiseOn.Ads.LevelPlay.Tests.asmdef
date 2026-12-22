@@ -1,0 +1,23 @@
+{
+  "name": "RiseOn.Ads.LevelPlay.Tests",
+  "rootNamespace": "RiseOn.Ads.LevelPlay.Tests",
+  "references": [
+    "RiseOn.Ads",
+    "RiseOn.Ads.LevelPlay",
+    "RiseOn.Ads.LevelPlay.Editor",
+    "RiseOn.Core",
+    "RiseOn.Core.Editor",
+    "UniTask"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "ODIN_INSPECTOR_4_1"
+  ],
+  "autoReferenced": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

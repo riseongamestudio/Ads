@@ -1,0 +1,20 @@
+{
+  "name": "RiseOn.Ads.AdMob.Tests",
+  "rootNamespace": "RiseOn.Ads.AdMob.Tests",
+  "references": [
+    "RiseOn.Ads",
+    "RiseOn.Ads.AdMob",
+    "RiseOn.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "ODIN_INSPECTOR_4_1"
+  ],
+  "autoReferenced": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

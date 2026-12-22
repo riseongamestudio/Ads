@@ -4,3 +4,4 @@
 [assembly: InternalsVisibleTo("RiseOn.Ads.LevelPlay.Platforms.IOS")]
 
 [assembly: InternalsVisibleTo("RiseOn.Ads.LevelPlay.Editor")]
+[assembly: InternalsVisibleTo("RiseOn.Ads.LevelPlay.Tests")]

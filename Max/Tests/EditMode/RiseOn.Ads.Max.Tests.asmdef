@@ -1,0 +1,22 @@
+{
+  "name": "RiseOn.Ads.Max.Tests",
+  "rootNamespace": "RiseOn.Ads.Max.Tests",
+  "references": [
+    "RiseOn.Ads",
+    "RiseOn.Ads.Max",
+    "RiseOn.Core",
+    "UniTask",
+    "MaxSdk.Scripts"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "ODIN_INSPECTOR_4_1"
+  ],
+  "autoReferenced": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}
