@@ -192,6 +192,7 @@ Full-screen ads behave like any advertising SDK: on Android it is an Activity so
 Events and `onDisplayed` callbacks arrive on Unity's main thread, in the order native reported them. Unity is paused behind a full-screen ad, so they arrive once it resumes.
 
 Set `RaisesEventsOnNativeThread = true` on a placement only to act while Unity is still paused. All of its events and callbacks then arrive on the native thread, where the handler must not touch Unity.
+
 ### Rectangular box
 
 ```csharp
