@@ -1,5 +1,9 @@
 # Change log
 
+## [Unreleased]
+
+- The Android library compiles with the game's own SDK version, so a fresh Unity install needs no extra Android platform.
+
 ## [3.0.29] - 2026-12-19
 
 - Align provider dependencies with served Ads 10.0.15 and Core 8.0.19.
