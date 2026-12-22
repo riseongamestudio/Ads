@@ -2,7 +2,7 @@
 
 AdMob's native ads display in three styles: full screen, half screen (collapsible) and game reservation box (list box, MRec). Runs on Android and iOS, with preview in Editor.
 
-Package `com.riseon.ads.admob.native` , namespace `RiseOn.Ads.AdMob.Native` . Pack depends on Ads 6.0.6 and Google Mobile Ads plugin as required in the table below. Developers can use the renderer API directly to manage placements themselves, or use the Ads AdMob adapter to coordinate ads. Developers use AdsSdk.Boot when initializing via adapter; Installing a separate renderer does not automatically run mediation. Developer compares [class order ](#class-order) when stacking preview with other UI.
+Package `com.riseon.ads.admob.native` , namespace `RiseOn.Ads.AdMob.Native` . Pack depends on Ads and Google Mobile Ads plugin as required in the table below. Developers can use the renderer API directly to manage placements themselves, or use the Ads AdMob adapter to coordinate ads. Developers use AdsSdk.Boot when initializing via adapter; Installing a separate renderer does not automatically run mediation. Developer compares [class order ](#class-order) when stacking preview with other UI.
 
 ## Contents
 
@@ -27,43 +27,26 @@ Package `com.riseon.ads.admob.native` , namespace `RiseOn.Ads.AdMob.Native` . Pa
 
 ## Requirements
 
-The following dependencies are automatically installed by Package Manager according to `package.json` ; project does not need to enable additional modules manually.
-
-| Dependency | Version | Purpose |
-| --- | --- | --- |
-| `com.unity.modules.androidjni` | 1.0.0 | Runtime Android Java Bridge |
-| `com.unity.modules.uielements` | 1.0.0 | UIDocument, preview and debugger |
-| `com.unity.modules.imgui` | 1.0.0 | Inspector and configuration page in Editor |
-
-
 | Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.7.0f1 | | Version being used for development |
-| [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | The pack does not use Odin, but all RiseOn packs need it, for the same installation |
-| `com.google.ads.mobile` 11.5.0 | Resolved automatically from `package.json` , from OpenUPM | Google Mobile Ads plugin for Unity. It includes the native SDKs (Android `play-services-ads`, iOS pod `Google-Mobile-Ads-SDK`) |
-| `com.riseon.ads` 6.0.6 | Resolved automatically from `package.json` , from the RiseOn registry | Shared preview renderer |
-| `com.unity.ugui` 2.7.0 | Resolved automatically from `package.json`  | Preview in Editor |
-
-"Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.AdMob.Native.Requirements` .
+| Unity 6000.7.0f1 or newer | Unity Hub | Editor and builds |
+| [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Editor controls; every RiseOn package requires it |
+| `com.google.ads.mobile` | Automatic, OpenUPM registry | Google Mobile Ads SDK |
+| `com.riseon.ads` | Automatic, RiseOn registry | Shared preview renderer |
+| `com.unity.modules.androidjni` | Automatic, built into Unity | Android bridge |
+| `com.unity.modules.uielements` | Automatic, built into Unity | Preview and debugger |
+| `com.unity.modules.imgui` | Automatic, built into Unity | Editor settings pages |
 
 ## Installation
 
-**Registry RiseOn** (recommended): add RiseOn registry with scope `com.riseon` , and OpenUPM with scopes `com.google` , `com.cysharp` (Core's Google Mobile Ads and UniTask plugin), to `Packages/manifest.json` , then add package:
+Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep the registries and packages the project already has.
 
 <!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
-    {
-      "name": "RiseOn",
-      "url": "https://upm.riseongamestudio.com",
-      "scopes": ["com.riseon"]
-    },
-    {
-      "name": "OpenUPM",
-      "url": "https://package.openupm.com",
-      "scopes": ["com.google", "com.cysharp"]
-    }
+    { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
+    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
     "com.riseon.ads.admob.native": "6.0.30"
@@ -72,13 +55,9 @@ The following dependencies are automatically installed by Package Manager accord
 ```
 <!-- /riseon:self-install -->
 
-**Git URL**: dependencies are still taken by version from the registry, so the manifest needs the RiseOn and OpenUPM registry as in the example above. Then *Package Manager → + → Add package from git URL*:
+Git: in Package Manager, choose **Add package from git URL** and enter `https://github.com/riseongamestudio/Ads.git?path=/AdMob.Native`. Keep the registries above: the dependencies come from them.
 
-```
-https://github.com/riseongamestudio/Ads.git?path=/AdMob.Native
-```
-
-**Local directory**: `"com.riseon.ads.admob.native": "file:D:/path/to/Ads/AdMob.Native"` .
+Local: set the dependency to a `file:` path, `"com.riseon.ads.admob.native": "file:D:/path/to/Ads/AdMob.Native"`. Keep the registries above: the dependencies come from them.
 
 ## Overview
 
@@ -260,7 +239,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in Bootstrap 6.0.6 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+Dev configures Ads initialization schedule in the Bootstrap profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
 ## License
 

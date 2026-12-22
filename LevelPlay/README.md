@@ -21,43 +21,28 @@ Package `com.riseon.ads.levelplay`, namespace `RiseOn.Ads.LevelPlay`, mediation 
 
 ## Requirements
 
-The following dependencies are automatically installed by Package Manager according to `package.json` ; project does not need to enable additional modules manually.
-
-| Dependency | Version | Purpose |
-| --- | --- | --- |
-| `com.cysharp.unitask` | 2.5.11 | Provider's asynchronous API |
-| `com.unity.modules.androidjni` | 1.0.0 | Runtime Android Java Bridge |
-| `com.unity.modules.imgui` | 1.0.0 | Inspector and configuration page in Editor |
-
-
 | Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.7.0f1 | | Version being used for development |
-| [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | LevelPlay sections on the Ads page |
-| `com.riseon.ads` 3.0.6 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
-| `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | LevelPlay sections on the Ads page |
-| `com.unity.services.levelplay` 9.5.1 | Resolved automatically from `package.json` , from the Unity Registry (display name "Ads Mediation") | LevelPlay SDK |
-
-"Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.LevelPlay.Requirements` .
+| Unity 6000.7.0f1 or newer | Unity Hub | Editor and builds |
+| [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Editor controls; every RiseOn package requires it |
+| `com.riseon.ads` | Automatic, RiseOn registry | Ads core that this adapter plugs into |
+| `com.riseon.core` | Automatic, RiseOn registry | LevelPlay sections on the Ads page |
+| `com.unity.services.levelplay` | Automatic, Unity registry | LevelPlay SDK (shown as "Ads Mediation") |
+| `com.riseon.consent` | Automatic, RiseOn registry | Consent before the SDK starts |
+| `com.cysharp.unitask` | Automatic, OpenUPM registry | Async API |
+| `com.unity.modules.androidjni` | Automatic, built into Unity | Android bridge |
+| `com.unity.modules.imgui` | Automatic, built into Unity | Editor settings pages |
 
 ## Installation
 
-**Registry RiseOn** (recommended): add RiseOn registry with scope `com.riseon` , and OpenUPM with scopes `com.cysharp` , `com.google` (dependency of `com.riseon.ads` ), to `Packages/manifest.json` , then add package:
+Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep the registries and packages the project already has.
 
 <!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
-    {
-      "name": "RiseOn",
-      "url": "https://upm.riseongamestudio.com",
-      "scopes": ["com.riseon"]
-    },
-    {
-      "name": "OpenUPM",
-      "url": "https://package.openupm.com",
-      "scopes": ["com.cysharp", "com.google"]
-    }
+    { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
+    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
     "com.riseon.ads.levelplay": "3.0.29"
@@ -66,13 +51,9 @@ The following dependencies are automatically installed by Package Manager accord
 ```
 <!-- /riseon:self-install -->
 
-**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM as in the example above; `com.riseon.core` , `com.riseon.consent` , `com.riseon.serialization` and `com.riseon.ads` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
+Git: in Package Manager, choose **Add package from git URL** and enter `https://github.com/riseongamestudio/Ads.git?path=/LevelPlay`. Keep the registries above: the dependencies come from them.
 
-```
-https://github.com/riseongamestudio/Ads.git?path=/LevelPlay
-```
-
-**Local directory**: `"com.riseon.ads.levelplay": "file:D:/path/to/Ads/LevelPlay"` .
+Local: set the dependency to a `file:` path, `"com.riseon.ads.levelplay": "file:D:/path/to/Ads/LevelPlay"`. Keep the registries above: the dependencies come from them.
 
 ## Overview
 
@@ -132,7 +113,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in Bootstrap 3.0.6 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+Dev configures Ads initialization schedule in the Bootstrap profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
 ## License
 

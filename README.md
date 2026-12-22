@@ -34,7 +34,7 @@ Scoped registry needs:
 | OpenUPM | `https://package.openupm.com` | `com.google`, `com.cysharp` |
 | AppLovin MAX (only when using MAX) | `https://unity.packages.applovin.com/` | `com.applovin` |
 
-Dev uses remote key to install `com.riseon.remoteconfig` from 2.0.0 or higher; Core itself recognizes this package for both picker and runtime. Dev build desktop or WebGL retains Ads packages without configuring mobile ID; Core and Native AdMob packs each log an error when initializing and not running the ad SDK on unsupported players.
+Dev uses remote key to install `com.riseon.remoteconfig`; Core itself recognizes this package for both picker and runtime. Dev build desktop or WebGL retains Ads packages without configuring mobile ID; Core and Native AdMob packs each log an error when initializing and not running the ad SDK on unsupported players.
 
 ## Release
 

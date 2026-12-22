@@ -25,51 +25,35 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 
 ## Requirements
 
-The following dependencies are automatically installed by Package Manager according to `package.json` ; project does not need to enable additional modules manually.
-
-| Dependency | Version | Purpose |
-| --- | --- | --- |
-| `com.unity.modules.screencapture` | 1.0.0 | Capture the background for a mock ad in Editor |
-| `com.unity.modules.audio` | 1.0.0 | Sound of simulated advertising |
-| `com.unity.modules.androidjni` | 1.0.0 | Runtime Android Java Bridge |
-| `com.unity.modules.jsonserialize` | 1.0.0 | Copy configuration using JsonUtility |
-| `com.unity.modules.imgui` | 1.0.0 | Inspector and configuration page in Editor |
-
-
 | Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.7.0f1 | | Version being used for development |
-| [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | Settings page items |
-| `com.riseon.bootstrap` 10.0.5 | Resolved automatically from the RiseOn registry | Developers use AdsSdk.Boot to initialize ads |
-| `com.unity.modules.uielements` 1.0.0 | Resolved automatically from `package.json` | Developer opens debugger with UIDocument |
-| `com.riseon.consent` 7.0.2 | Resolved automatically from `package.json`  | The UMP and ATT streams that mediation waits for |
-| `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | Settings page items |
-| `com.riseon.serialization` 5.0.0 | Resolved automatically from `package.json`  | Settings of each format, mediation list |
-| `com.cysharp.unitask` 2.5.11 | Resolved automatically from `package.json` , from OpenUPM | Methods `async` |
-| `com.unity.ugui` 2.7.0 | Resolved automatically from `package.json`  | Curtains and ad samples in the Editor |
-| At least one adapter |  `com.riseon.ads.admob` , `com.riseon.ads.max` or `com.riseon.ads.levelplay`  | Mediation runs ads |
-|  `com.riseon.remoteconfig` 4.0.0 (optional) | Install manually | Open the Remote Config key selection boxes: the box at the end of the **Mediations** line of each format in the Formats section, and the box at the end of the line of each field `AdRemoteSetting` of the manager class (spacing, end card... of `DefaultAdsManager` ). Without a pack, the boxes are dim and say **No Remote Config** |
-
-"Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.Requirements` .
+| Unity 6000.7.0f1 or newer | Unity Hub | Editor and builds |
+| [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Editor controls; every RiseOn package requires it |
+| `com.riseon.consent` | Automatic, RiseOn registry | UMP and ATT that mediation waits for |
+| `com.riseon.core` | Automatic, RiseOn registry | Settings pages and shared utilities |
+| `com.riseon.serialization` | Automatic, RiseOn registry | Format and mediation settings |
+| `com.cysharp.unitask` | Automatic, OpenUPM registry | Async API |
+| `com.riseon.bootstrap` | Automatic, RiseOn registry | Initializes ads through `AdsSdk.Boot` |
+| `com.unity.modules.uielements` | Automatic, built into Unity | Ad debugger |
+| `com.unity.modules.screencapture` | Automatic, built into Unity | Mock ad background in the Editor |
+| `com.unity.modules.audio` | Automatic, built into Unity | Sound of the mock ad |
+| `com.unity.modules.androidjni` | Automatic, built into Unity | Android bridge |
+| `com.unity.modules.jsonserialize` | Automatic, built into Unity | Copies settings |
+| `com.unity.modules.imgui` | Automatic, built into Unity | Editor settings pages |
+| `com.riseon.core.pause` | Automatic, RiseOn registry | Pauses the game while an ad shows |
+| At least one adapter: `com.riseon.ads.admob`, `com.riseon.ads.max` or `com.riseon.ads.levelplay` | Add it yourself, RiseOn registry | Shows real ads |
+| `com.riseon.remoteconfig` | Optional, add it yourself | Remote Config key boxes in the Formats section and in the manager class. Without it they are dim and say **No Remote Config** |
 
 ## Installation
 
-**Registry RiseOn** (recommended): add RiseOn registry with scope `com.riseon` , and OpenUPM with scope `com.cysharp` , `com.google` (UniTask, External Dependency Manager of `com.riseon.consent` ), to `Packages/manifest.json` , then add the package and adapter needed:
+Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep the registries and packages the project already has.
 
 <!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
-    {
-      "name": "RiseOn",
-      "url": "https://upm.riseongamestudio.com",
-      "scopes": ["com.riseon"]
-    },
-    {
-      "name": "OpenUPM",
-      "url": "https://package.openupm.com",
-      "scopes": ["com.cysharp", "com.google"]
-    }
+    { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
+    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
     "com.riseon.ads": "10.0.16"
@@ -78,15 +62,11 @@ The following dependencies are automatically installed by Package Manager accord
 ```
 <!-- /riseon:self-install -->
 
-Each adapter needs to add the registry of the SDK it uses, see the adapter's README.
+Git: in Package Manager, choose **Add package from git URL** and enter `https://github.com/riseongamestudio/Ads.git?path=/Core`. Keep the registries above: the dependencies come from them.
 
-**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM as in the example above; `com.riseon.core` , `com.riseon.consent` and `com.riseon.serialization` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
+Local: set the dependency to a `file:` path, `"com.riseon.ads": "file:D:/path/to/Ads/Core"`. Keep the registries above: the dependencies come from them.
 
-```
-https://github.com/riseongamestudio/Ads.git?path=/Core
-```
-
-**Local directory**: `"com.riseon.ads": "file:D:/path/to/Ads/Core"` .
+Each adapter needs the registry of its SDK. Copy the block from the adapter's README.
 
 ## Overview
 

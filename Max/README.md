@@ -21,49 +21,29 @@ Package `com.riseon.ads.max`, namespace `RiseOn.Ads.Max`, mediation id `max`.
 
 ## Requirements
 
-The following dependencies are automatically installed by Package Manager according to `package.json` ; project does not need to enable additional modules manually.
-
-| Dependency | Version | Purpose |
-| --- | --- | --- |
-| `com.cysharp.unitask` | 2.5.11 | Provider's asynchronous API |
-| `com.unity.modules.imgui` | 1.0.0 | Inspector and configuration page in Editor |
-| `com.unity.modules.unitywebrequest` | 1.0.0 | Runtime and Integration Manager of AppLovin MAX SDK |
-
-
 | Dependency | Installation | Purpose |
 |---|---|---|
-| Unity 6000.7.0f1 | | Version being used for development |
-| [Odin Inspector](https://odininspector.com) | Install manually from Asset Store | MAX items on the Ads page |
-| `com.riseon.ads` 3.0.6 | Resolved automatically from `package.json`  | The advertising core that the adapter plugs into |
-| `com.riseon.consent` 7.0.2 | Resolved automatically from `package.json`  | The editor reads the Child Directed configuration to pre-check the build |
-| `com.riseon.core` 8.0.0 | Resolved automatically from `package.json`  | MAX items on the Ads page |
-| `com.applovin.mediation.ads` 8.6.5 | Resolved automatically from `package.json` , from the AppLovin registry | AppLovin MAX SDK |
-
-"Auto-install" means Package Manager automatically gets the version from the Unity Registry and the registry declared in the manifest, even when installing the package using git URL. Odin is not available on UPM so it must be installed into the project first. Without Odin, the project reports an error from `RiseOn.Ads.Max.Requirements` .
+| Unity 6000.7.0f1 or newer | Unity Hub | Editor and builds |
+| [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Editor controls; every RiseOn package requires it |
+| `com.riseon.ads` | Automatic, RiseOn registry | Ads core that this adapter plugs into |
+| `com.riseon.core` | Automatic, RiseOn registry | MAX sections on the Ads page |
+| `com.applovin.mediation.ads` | Automatic, AppLovin MAX registry | AppLovin MAX SDK |
+| `com.riseon.consent` | Automatic, RiseOn registry | Child Directed setting, checked before a build |
+| `com.cysharp.unitask` | Automatic, OpenUPM registry | Async API |
+| `com.unity.modules.imgui` | Automatic, built into Unity | Editor settings pages |
+| `com.unity.modules.unitywebrequest` | Automatic, built into Unity | Used by the MAX SDK |
 
 ## Installation
 
-**Registry RiseOn** (recommended): add RiseOn registry with scope `com.riseon` , OpenUPM with scope `com.cysharp` , `com.google` (dependency of `com.riseon.ads` ), and AppLovin registry with scope `com.applovin` , to `Packages/manifest.json` , then add packages:
+Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep the registries and packages the project already has.
 
 <!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
-    {
-      "name": "RiseOn",
-      "url": "https://upm.riseongamestudio.com",
-      "scopes": ["com.riseon"]
-    },
-    {
-      "name": "OpenUPM",
-      "url": "https://package.openupm.com",
-      "scopes": ["com.cysharp", "com.google"]
-    },
-    {
-      "name": "AppLovin MAX",
-      "url": "https://unity.packages.applovin.com/",
-      "scopes": ["com.applovin"]
-    }
+    { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
+    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] },
+    { "name": "AppLovin MAX", "url": "https://unity.packages.applovin.com/", "scopes": ["com.applovin"] }
   ],
   "dependencies": {
     "com.riseon.ads.max": "3.0.29"
@@ -72,13 +52,9 @@ The following dependencies are automatically installed by Package Manager accord
 ```
 <!-- /riseon:self-install -->
 
-**Git URL**: dependencies are still taken by version from the registry, so the manifest needs OpenUPM and the AppLovin registry as in the example above; `com.riseon.core` , `com.riseon.consent` , `com.riseon.serialization` and `com.riseon.ads` are obtained from the RiseOn registry, or installed using git URL first in this order. Then *Package Manager → + → Add package from git URL*:
+Git: in Package Manager, choose **Add package from git URL** and enter `https://github.com/riseongamestudio/Ads.git?path=/Max`. Keep the registries above: the dependencies come from them.
 
-```
-https://github.com/riseongamestudio/Ads.git?path=/Max
-```
-
-**Local directory**: `"com.riseon.ads.max": "file:D:/path/to/Ads/Max"` .
+Local: set the dependency to a `file:` path, `"com.riseon.ads.max": "file:D:/path/to/Ads/Max"`. Keep the registries above: the dependencies come from them.
 
 ## Overview
 
@@ -147,7 +123,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in Bootstrap 3.0.6 profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+Dev configures Ads initialization schedule in the Bootstrap profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
 
 ## License
 
