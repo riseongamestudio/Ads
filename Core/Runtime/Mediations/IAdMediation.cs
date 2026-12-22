@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RiseOn.Core;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -47,6 +48,6 @@ namespace RiseOn.Ads {
         void ReportBannerHeight(float? heightPx);
         void ReportPaid(in AdImpression impression);
         void ReportLoaded(AdFormat format);
-        void ReportLoadFailed(AdFormat format, in AdError error);
+        void ReportLoadFailed(AdFormat format, ResultError error);
     }
 }

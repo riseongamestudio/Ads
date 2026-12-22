@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RiseOn.Core;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Threading;
@@ -29,29 +30,23 @@ namespace RiseOn.Ads {
         private static Func<IAdsManager> createManager;
         private static bool managerConflict;
 
+        // Asked for before the host was ready.
+        private static bool bannerWanted;
+        private static bool mRecWanted;
+
         // Here rather than on the host, so that the game may set it before the pack starts.
         private static readonly HashSet<AdFormat> suppressed = new();
 
         #region State
 
         /// <summary>
-        /// At least one configured mediation initialized through AdsSdk.Boot; false for skipped, failed, and unsupported startup.
+        /// At least one configured mediation initialized through AdsSdk.Boot; false for skipped, failed, and unsupported startup.<br/>
+        /// Show calls wait for Boot by themselves.
         /// </summary>
-        public static bool IsInitialized => host is { IsInitialized: true };
+        public static bool IsReady => host is { IsInitialized: true };
 
         /// <summary>The mediations starting or started, for <see cref="AdsDebugger"/>.</summary>
         internal static IReadOnlyList<IAdMediation> RunningMediations => host != null ? host.Running : Array.Empty<IAdMediation>();
-
-        /// <summary>Waits for the current explicit boot attempt; throws before startup or when ads are unavailable.</summary>
-        public static UniTask WaitUntilInitializedAsync() {
-            if (!launched) throw new InvalidOperationException("Run AdsSdk.Boot before waiting for ads.");
-            return ReadCompletionAsync();
-
-            static async UniTask ReadCompletionAsync() {
-                var result = await Boot.WhenReady();
-                if (!IsInitialized) throw new InvalidOperationException($"Ads are unavailable: {result.Outcome}: {result.Reason ?? result.Source ?? result.Failure?.Message}", result.Failure?.Exception);
-            }
-        }
 
         /// <summary>A full-screen ad or chain currently owns the screen.</summary>
         public static bool IsShowingFullScreen => host is { IsShowingFullScreen: true };
@@ -127,13 +122,13 @@ namespace RiseOn.Ads {
         /// <summary>A mediation, by id, loaded an ad of the format.</summary>
         public static event Action<AdFormat, string> Loaded;
 
-        /// <summary>A mediation, by id, failed to load an ad of the format.</summary>
-        public static event Action<AdFormat, string, AdError> LoadFailed;
+        /// <summary>A mediation, by id, failed to load an ad of the format; the error carries the id and the SDK's own code.</summary>
+        public static event Action<AdFormat, string, ResultError> LoadFailed;
 
         /// <summary>The player left the game; one of the pack's own full-screen ads taking the screen, or any pause while <see cref="AdsDebugger"/> shows, is not that.</summary>
         public static event Action PlayerLeft;
 
-        /// <summary>The player came back after <see cref="PlayerLeft"/>, with the seconds away; comes once <see cref="IsInitialized"/> only.</summary>
+        /// <summary>The player came back after <see cref="PlayerLeft"/>, with the seconds away; comes once <see cref="IsReady"/> only.</summary>
         public static event Action<double> PlayerReturned;
 
         /// <summary>A matched Unity pause and resume, including pauses that never put the app in the background. Excludes the pack's own full-screen ads and debugger.</summary>
@@ -143,74 +138,122 @@ namespace RiseOn.Ads {
 
         #region Full screen
 
-        /// <summary>A started mediation in the format's list has an ad loaded, and the format is not suppressed.</summary>
-        public static bool IsReady(AdFullScreenFormat format) => !IsSuppressed(format.ToFormat()) && Host.IsReady(format.ToFormat());
+        /// <summary>A started mediation in the format's list has an ad loaded, and the format is not suppressed; false before <see cref="IsReady"/>.</summary>
+        public static bool CanShow(AdFullScreenFormat format) {
+            var shown = format.ToFormat();
+            return IsReady && !IsSuppressed(shown) && host.IsReady(shown);
+        }
 
-        /// <summary>One full-screen ad: a chain of one step; a native format's ad closes as the page's Formats section says. <paramref name="placement"/> reaches <see cref="Displayed"/> and the mediation, which reports it with the impression where its SDK takes one.</summary>
-        public static UniTask<AdChainResult> Show(AdFullScreenFormat format, string placement = null, Action onDisplayed = null) => Chain().Then(format, placement, onDisplayed).Run();
+        /// <summary>
+        /// One full-screen ad: a chain of one step; a native format's ad closes as the page's Formats section says. <paramref name="placement"/> reaches <see cref="Displayed"/> and the mediation, which reports it with the impression where its SDK takes one.<br/>
+        /// Before <see cref="IsReady"/> it waits for <see cref="Boot"/>, and shows nothing, with <see cref="AdChainSkip.NotReady"/>, when ads did not start; <paramref name="token"/> ends that wait only.
+        /// </summary>
+        public static UniTask<AdChainResult> ShowAsync(AdFullScreenFormat format, string placement = null, Action onDisplayed = null, CancellationToken token = default) {
+            return IsReady ? Chain().Then(format, placement, onDisplayed).Run() : ShowWhenReadyAsync(format, null, placement, onDisplayed, token);
+        }
 
-        /// <summary>As <see cref="Show(AdFullScreenFormat, string, Action)"/>, a native format's ad closing as <paramref name="close"/> says.</summary>
-        public static UniTask<AdChainResult> Show(AdFullScreenFormat format, in AdCloseSettings close, string placement = null, Action onDisplayed = null) => Chain().Then(format, close, placement, onDisplayed).Run();
+        /// <summary>As <see cref="ShowAsync(AdFullScreenFormat, string, Action, CancellationToken)"/>, a native format's ad closing as <paramref name="close"/> says.</summary>
+        public static UniTask<AdChainResult> ShowAsync(AdFullScreenFormat format, in AdCloseSettings close, string placement = null, Action onDisplayed = null, CancellationToken token = default) {
+            return IsReady ? Chain().Then(format, close, placement, onDisplayed).Run() : ShowWhenReadyAsync(format, close, placement, onDisplayed, token);
+        }
 
-        /// <summary>True when an ad displayed.</summary>
-        public static UniTask<bool> ShowInterstitialAsync(string placement = null) => DisplayedAsync(AdFullScreenFormat.Interstitial, placement);
+        /// <summary>True when an ad displayed. Waits and cancels as <see cref="ShowAsync(AdFullScreenFormat, string, Action, CancellationToken)"/>.</summary>
+        public static UniTask<bool> ShowInterstitialAsync(string placement = null, CancellationToken token = default) => DisplayedAsync(AdFullScreenFormat.Interstitial, placement, token);
 
         /// <summary>True when the player earned the reward; also while the format is suppressed, which rewards with no ad.</summary>
-        public static UniTask<bool> ShowRewardedAsync(string placement = null) => RewardedAsync(AdFullScreenFormat.Rewarded, placement);
+        public static UniTask<bool> ShowRewardedAsync(string placement = null, CancellationToken token = default) => RewardedAsync(AdFullScreenFormat.Rewarded, placement, token);
 
         /// <summary>As <see cref="ShowRewardedAsync"/>.</summary>
-        public static UniTask<bool> ShowRewardedInterstitialAsync(string placement = null) => RewardedAsync(AdFullScreenFormat.RewardedInterstitial, placement);
+        public static UniTask<bool> ShowRewardedInterstitialAsync(string placement = null, CancellationToken token = default) => RewardedAsync(AdFullScreenFormat.RewardedInterstitial, placement, token);
 
         /// <summary>As <see cref="ShowInterstitialAsync"/>.</summary>
-        public static UniTask<bool> ShowAppOpenAsync(string placement = null) => DisplayedAsync(AdFullScreenFormat.AppOpen, placement);
+        public static UniTask<bool> ShowAppOpenAsync(string placement = null, CancellationToken token = default) => DisplayedAsync(AdFullScreenFormat.AppOpen, placement, token);
 
         /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as the page's Formats section says.</summary>
-        public static UniTask<bool> ShowNativeInterstitialAsync(string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeInterstitial, placement);
+        public static UniTask<bool> ShowNativeInterstitialAsync(string placement = null, CancellationToken token = default) => DisplayedAsync(AdFullScreenFormat.NativeInterstitial, placement, token);
 
         /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as <paramref name="close"/> says.</summary>
-        public static UniTask<bool> ShowNativeInterstitialAsync(in AdCloseSettings close, string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeInterstitial, close, placement);
+        public static UniTask<bool> ShowNativeInterstitialAsync(in AdCloseSettings close, string placement = null, CancellationToken token = default) => DisplayedAsync(AdFullScreenFormat.NativeInterstitial, close, placement, token);
 
         /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as the page's Formats section says.</summary>
-        public static UniTask<bool> ShowNativeAppOpenAsync(string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeAppOpen, placement);
+        public static UniTask<bool> ShowNativeAppOpenAsync(string placement = null, CancellationToken token = default) => DisplayedAsync(AdFullScreenFormat.NativeAppOpen, placement, token);
 
         /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as <paramref name="close"/> says.</summary>
-        public static UniTask<bool> ShowNativeAppOpenAsync(in AdCloseSettings close, string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeAppOpen, close, placement);
+        public static UniTask<bool> ShowNativeAppOpenAsync(in AdCloseSettings close, string placement = null, CancellationToken token = default) => DisplayedAsync(AdFullScreenFormat.NativeAppOpen, close, placement, token);
 
         /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as the page's Formats section says.</summary>
-        public static UniTask<bool> ShowNativeEndCardAsync(string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeEndCard, placement);
+        public static UniTask<bool> ShowNativeEndCardAsync(string placement = null, CancellationToken token = default) => DisplayedAsync(AdFullScreenFormat.NativeEndCard, placement, token);
 
         /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as <paramref name="close"/> says.</summary>
-        public static UniTask<bool> ShowNativeEndCardAsync(in AdCloseSettings close, string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeEndCard, close, placement);
+        public static UniTask<bool> ShowNativeEndCardAsync(in AdCloseSettings close, string placement = null, CancellationToken token = default) => DisplayedAsync(AdFullScreenFormat.NativeEndCard, close, placement, token);
 
-        private static async UniTask<bool> DisplayedAsync(AdFullScreenFormat format, string placement) => (await Show(format, placement)).AnyDisplayed;
-        private static async UniTask<bool> DisplayedAsync(AdFullScreenFormat format, AdCloseSettings close, string placement) => (await Show(format, close, placement)).AnyDisplayed;
-        private static async UniTask<bool> RewardedAsync(AdFullScreenFormat format, string placement) => (await Show(format, placement)).Rewarded;
+        private static async UniTask<bool> DisplayedAsync(AdFullScreenFormat format, string placement, CancellationToken token) => (await ShowAsync(format, placement, token: token)).AnyDisplayed;
+        private static async UniTask<bool> DisplayedAsync(AdFullScreenFormat format, AdCloseSettings close, string placement, CancellationToken token) => (await ShowAsync(format, close, placement, token: token)).AnyDisplayed;
+        private static async UniTask<bool> RewardedAsync(AdFullScreenFormat format, string placement, CancellationToken token) => (await ShowAsync(format, placement, token: token)).Rewarded;
+
+        private static async UniTask<AdChainResult> ShowWhenReadyAsync(AdFullScreenFormat format, AdCloseSettings? close, string placement, Action onDisplayed, CancellationToken token) {
+            var shown = format.ToFormat();
+            if (!await WaitForBootAsync(token)) {
+                var suppressedNow = IsSuppressed(shown);
+                return new AdChainResult(0, suppressedNow && shown.IsRewarding(), suppressedNow ? AdChainSkip.Suppressed : AdChainSkip.NotReady);
+            }
+
+            var chain = Chain();
+            return await (close is { } settings ? chain.Then(format, settings, placement, onDisplayed) : chain.Then(format, placement, onDisplayed)).Run();
+        }
+
+        // False where Boot ended without ads, or a boot runs that has no ads step.
+        private static async UniTask<bool> WaitForBootAsync(CancellationToken token) {
+            try {
+                await Boot.WhenReady(token);
+            } catch (InvalidOperationException) {
+                return false;
+            }
+
+            return IsReady;
+        }
 
         /// <summary>Full-screen ads one after the other, such as an interstitial then the end card; a suppressed format's step is left out, and a suppressed rewarding one counts as rewarded.</summary>
         public static AdChain Chain() => new(Host, format => IsSuppressed(format.ToFormat()) ? AdChainSkip.Suppressed : AdChainSkip.None);
 
-        /// <summary>As <see cref="IsReady"/>, for the native collapsible.</summary>
-        public static bool IsCollapsibleReady => !IsSuppressed(AdFormat.NativeCollapsible) && Host.IsReady(AdFormat.NativeCollapsible);
+        /// <summary>As <see cref="CanShow"/>, for the native collapsible.</summary>
+        public static bool CanShowCollapsible => IsReady && !IsSuppressed(AdFormat.NativeCollapsible) && host.IsReady(AdFormat.NativeCollapsible);
 
         /// <summary>Collapsibles one after the other; one that shows nothing while the collapsible is suppressed.</summary>
         public static AdCollapsibleChain CollapsibleChain() => new(Host, IsSuppressed(AdFormat.NativeCollapsible));
 
-        /// <summary>One collapsible, closing as the page's Formats section says; <paramref name="onDisplayed"/> comes once it displays. Resolves to how many ads displayed.</summary>
-        public static UniTask<int> ShowCollapsibleAsync(Action onDisplayed = null) => CollapsibleChain().Then(onDisplayed).Run();
+        /// <summary>
+        /// One collapsible, closing as the page's Formats section says; <paramref name="onDisplayed"/> comes once it displays. Resolves to how many ads displayed.<br/>
+        /// Before <see cref="IsReady"/> it waits for <see cref="Boot"/>, and resolves to 0 when ads did not start; <paramref name="token"/> ends that wait only.
+        /// </summary>
+        public static UniTask<int> ShowCollapsibleAsync(Action onDisplayed = null, CancellationToken token = default) {
+            return ShowCollapsibleWhenReadyAsync(chain => chain.Then(onDisplayed), token);
+        }
 
-        /// <summary>One collapsible, closing as <paramref name="close"/> says; <paramref name="onDisplayed"/> comes once it displays. Resolves to how many ads displayed.</summary>
-        public static UniTask<int> ShowCollapsibleAsync(in AdCloseSettings close, Action onDisplayed = null) => CollapsibleChain().Then(close, onDisplayed).Run();
+        /// <summary>One collapsible, closing as <paramref name="close"/> says; as <see cref="ShowCollapsibleAsync(Action, CancellationToken)"/> otherwise.</summary>
+        public static UniTask<int> ShowCollapsibleAsync(in AdCloseSettings close, Action onDisplayed = null, CancellationToken token = default) {
+            var settings = close;
+            return ShowCollapsibleWhenReadyAsync(chain => chain.Then(settings, onDisplayed), token);
+        }
 
         /// <summary>
         /// The plan's steps one after the other, as <see cref="CollapsibleChain"/>; nothing for no plan, such as <see cref="AdCollapsiblePlan.Pick"/> found none.<br/>
         /// <paramref name="onDisplayed"/> comes once, when the first ad displays. Resolves to how many ads displayed.
         /// </summary>
-        public static UniTask<int> ShowCollapsibleAsync(AdCollapsiblePlan plan, Action onDisplayed = null) {
+        public static UniTask<int> ShowCollapsibleAsync(AdCollapsiblePlan plan, Action onDisplayed = null, CancellationToken token = default) {
             if (plan?.Steps is not { Length: > 0 } steps) return UniTask.FromResult(0);
 
+            return ShowCollapsibleWhenReadyAsync(chain => {
+                for (var i = 0; i < steps.Length; i++) chain.Then(steps[i], i > 0 ? null : onDisplayed);
+            }, token);
+        }
+
+        private static async UniTask<int> ShowCollapsibleWhenReadyAsync(Action<AdCollapsibleChain> steps, CancellationToken token) {
+            if (!IsReady && !await WaitForBootAsync(token)) return 0;
+
             var chain = CollapsibleChain();
-            for (var i = 0; i < steps.Length; i++) chain.Then(steps[i], i > 0 ? null : onDisplayed);
-            return chain.Run();
+            steps(chain);
+            return await chain.Run();
         }
 
         /// <summary>Slides out whatever collapsible is up and ends its chain.</summary>
@@ -220,15 +263,30 @@ namespace RiseOn.Ads {
 
         #region On screen
 
-        /// <summary>After startup, shows the banner on the best initialized mediation; suppression retains this request until lifted.</summary>
-        public static void ShowBanner() => Host.ShowBanner();
+        /// <summary>
+        /// Shows the banner on the best initialized mediation; suppression retains this request until lifted.<br/>
+        /// Before <see cref="IsReady"/> the request is kept and applied once ads start.
+        /// </summary>
+        public static void ShowBanner() {
+            if (IsReady) host.ShowBanner();
+            else bannerWanted = true;
+        }
 
-        public static void HideBanner() => Host.HideBanner();
+        public static void HideBanner() {
+            if (IsReady) host.HideBanner();
+            else bannerWanted = false;
+        }
 
         /// <summary>As <see cref="ShowBanner"/>.</summary>
-        public static void ShowMRec() => Host.ShowMRec();
+        public static void ShowMRec() {
+            if (IsReady) host.ShowMRec();
+            else mRecWanted = true;
+        }
 
-        public static void HideMRec() => Host.HideMRec();
+        public static void HideMRec() {
+            if (IsReady) host.HideMRec();
+            else mRecWanted = false;
+        }
 
         /// <summary>
         /// A native MRec block on the best started mediation.<br/>
@@ -297,7 +355,7 @@ namespace RiseOn.Ads {
 
         #region For the host
 
-        private static AdsHost Host => IsInitialized ? host : throw new InvalidOperationException("Ads are not ready. Run AdsSdk.Boot and check its outcome before using ads.");
+        private static AdsHost Host => IsReady ? host : throw new InvalidOperationException("Ads are not ready. Run AdsSdk.Boot and check its outcome before using ads.");
 
         internal static void RaisePaid(in AdImpression impression) {
             var copy = impression;
@@ -311,7 +369,7 @@ namespace RiseOn.Ads {
 
         internal static void RaiseLoaded(AdFormat format, string mediationId) => Raise(Loaded, handler => handler(format, mediationId));
 
-        internal static void RaiseLoadFailed(AdFormat format, string mediationId, AdError error) => Raise(LoadFailed, handler => handler(format, mediationId, error));
+        internal static void RaiseLoadFailed(AdFormat format, string mediationId, ResultError error) => Raise(LoadFailed, handler => handler(format, mediationId, error));
 
         internal static void RaiseUnityResumed(double seconds) => Raise(UnityResumed, handler => handler(seconds));
 
@@ -343,7 +401,7 @@ namespace RiseOn.Ads {
                 }
                 return BootResult.NotApplicable($"Ads do not support {Application.platform}.", postcondition: true);
             }
-            if (ConsentFlow.State is not { CanRequestAds: true } consent) return BootResult.Skipped("Consent does not allow ad requests.");
+            if (ConsentSdk.State is not { CanRequestAds: true } consent) return BootResult.Skipped("Consent does not allow ad requests.");
             StopStartup();
             // The Editor runs a copy, so that the manager's state neither dirties the asset nor outlives Play mode.
             var asset    = AdsSettings.Load();
@@ -366,7 +424,12 @@ namespace RiseOn.Ads {
             Manager = CreateManager(settings);
             var result = await host.InitializeAsync(consent, token);
             token.ThrowIfCancellationRequested();
-            if (host.IsInitialized) Manager?.Started();
+            if (host.IsInitialized) {
+                if (bannerWanted) host.ShowBanner();
+                if (mRecWanted) host.ShowMRec();
+                bannerWanted = mRecWanted = false;
+                Manager?.Started();
+            }
             return result;
 
             // The settings keep the fields the page edited; a class without them, never opened there, starts as written.
@@ -412,6 +475,8 @@ namespace RiseOn.Ads {
             Manager              = null;
             Launches             = 0;
             suppressed.Clear();
+            bannerWanted         = false;
+            mRecWanted           = false;
             bannerInset = new AdBannerInset(AdScreenPosition.Bottom, 0);
             mRecInset = new AdMRecInset(AdScreenPosition.Bottom, 0);
             bannerInsetChanged = null;

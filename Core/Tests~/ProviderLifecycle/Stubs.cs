@@ -30,9 +30,9 @@ public class Context:IAdMediationContext {
     public AdFormatSettings Formats {get;}=new();
     public void ReportBannerHeight(float? h){}
     public void ReportLoaded(AdFormat f){}
-    public void ReportLoadFailed(AdFormat f,AdError e){}
+    public void ReportLoadFailed(AdFormat f,RiseOn.Core.ResultError e){}
 }
-namespace RiseOn.Core {}
+namespace RiseOn.Core {public class ResultError{public ResultError(string operation,string message,string vendorDomain=null,string vendorCode=null){}}}
 namespace Sirenix.OdinInspector {}
 namespace Cysharp.Threading.Tasks {public static class UniTask {public static void Post(Action a)=>Trace.Pending.Enqueue(a);}}
 namespace UnityEngine {
@@ -48,8 +48,7 @@ namespace RiseOn.Ads {
     public struct AdUnitId{public bool IsEmpty=>false;public string Value=>"test-unit";}
     public enum AdFormat{Banner,MRec,Interstitial,Rewarded,RewardedInterstitial,AppOpen,NativeInFeed,NativeMRec,NativeCollapsible,NativeInterstitial,NativeAppOpen,NativeEndCard}
     public enum AdScreenPosition{TopLeft,Top,TopRight,Center,BottomLeft,Bottom,BottomRight}
-    public struct AdError{public AdError(int c,string m){}}
-    public interface IAdMediationContext{AdFormatSettings Formats{get;}void ReportBannerHeight(float? h);void ReportLoaded(AdFormat f);void ReportLoadFailed(AdFormat f,AdError e);}
+    public interface IAdMediationContext{AdFormatSettings Formats{get;}void ReportBannerHeight(float? h);void ReportLoaded(AdFormat f);void ReportLoadFailed(AdFormat f,RiseOn.Core.ResultError e);}
     public class AdFormatSettings{public BannerSettings Banner=new();public MRecSettings MRec=new();}
     public class BannerSettings{public bool Adaptive=true;public AdScreenPosition Position=AdScreenPosition.Bottom;}
     public class MRecSettings{public AdScreenPosition Position=AdScreenPosition.Top;}

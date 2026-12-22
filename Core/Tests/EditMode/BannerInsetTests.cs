@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RiseOn.Core;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
@@ -43,7 +44,7 @@ namespace RiseOn.Ads.Tests.EditMode {
         [Test]
         public void UndefinedFormatIsRejected() {
             Assert.Throws<ArgumentException>(() => AdsSdk.SetSuppressed((AdFormat)99, true));
-            Assert.Throws<ArgumentException>(() => AdsSdk.IsReady((AdFullScreenFormat)AdFormat.Banner));
+            Assert.Throws<ArgumentException>(() => AdsSdk.CanShow((AdFullScreenFormat)AdFormat.Banner));
         }
 
         [Test]
@@ -60,7 +61,7 @@ namespace RiseOn.Ads.Tests.EditMode {
             Assert.That(snapshot.HeightPx, Is.EqualTo(180));
             low.ReportBannerHeight(240);
             host.HideBanner();
-            high.ReportLoadFailed(AdFormat.Banner, new AdError(1, "no fill"));
+            high.ReportLoadFailed(AdFormat.Banner, new ResultError("Load", "no fill", "high", "1"));
             Assert.That(snapshot.HeightPx, Is.EqualTo(180));
             high.ReportBannerHeight(null);
             Assert.That(snapshot.HeightPx, Is.Zero);

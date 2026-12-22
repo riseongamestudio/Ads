@@ -48,7 +48,7 @@ namespace RiseOn.Ads.AdMob {
 
             var slot = SlotOf(format);
             if (slot == null) {
-                listener.OnFailed(new AdError(-1, $"{format} is not loaded by {MediationId}"));
+                listener.OnFailed(new ResultError("Show", $"{format} is not loaded by {MediationId}. Check AdsSdk.CanShow before showing.", MediationId));
                 return;
             }
 
@@ -164,7 +164,7 @@ namespace RiseOn.Ads.AdMob {
 
             public override void Show(in AdCloseSettings close, IAdShowListener showListener) {
                 if (!IsReady) {
-                    showListener.OnFailed(new AdError(-1, $"{format} not ready"));
+                    showListener.OnFailed(new ResultError("Show", $"{format} is not ready. Check AdsSdk.CanShow before showing.", MediationId));
                     return;
                 }
 
@@ -214,7 +214,7 @@ namespace RiseOn.Ads.AdMob {
             }
 
             protected void HandleShowFailed(GmaError error) {
-                Interlocked.Exchange(ref listener, null)?.OnFailed(new AdError(error.GetCode(), error.GetMessage()));
+                Interlocked.Exchange(ref listener, null)?.OnFailed(new ResultError("Show", error.GetMessage(), MediationId, error.GetCode().ToString()));
                 UniTask.Post(Replace);
             }
 
@@ -227,7 +227,7 @@ namespace RiseOn.Ads.AdMob {
                 }
 
                 if (error != null || loaded == null) {
-                    owner.context?.ReportLoadFailed(format, error == null ? new AdError(-1, "No ad") : new AdError(error.GetCode(), error.GetMessage()));
+                    owner.context?.ReportLoadFailed(format, error == null ? new ResultError("Load", "The SDK returned no ad and no error; the next load is scheduled.", MediationId) : new ResultError("Load", error.GetMessage(), MediationId, error.GetCode().ToString()));
                     owner.RetryLater(ref attempt, Load);
                     return;
                 }

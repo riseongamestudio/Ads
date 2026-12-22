@@ -335,7 +335,7 @@ namespace RiseOn.Ads.Max {
         public void Show(AdFormat format, string placement, in AdCloseSettings close, IAdShowListener listener) {
             var unit = UnitOf(format);
             if (unit == null || !IsReady(format)) {
-                listener.OnFailed(new AdError(-1, $"{format} not ready"));
+                listener.OnFailed(new ResultError("Show", $"{format} is not ready. Check AdsSdk.CanShow before showing.", MediationId));
                 return;
             }
 
@@ -410,8 +410,12 @@ namespace RiseOn.Ads.Max {
 
         private void HandleBannerLoaded(string unitId, MaxSdkBase.AdInfo info) => context?.ReportLoaded(AdFormat.Banner);
         private void HandleMRecLoaded(string unitId, MaxSdkBase.AdInfo info) => context?.ReportLoaded(AdFormat.MRec);
-        private void HandleBannerLoadFailed(string unitId, MaxSdkBase.ErrorInfo error) => context?.ReportLoadFailed(AdFormat.Banner, new AdError((int) error.Code, error.Message));
-        private void HandleMRecLoadFailed(string unitId, MaxSdkBase.ErrorInfo error) => context?.ReportLoadFailed(AdFormat.MRec, new AdError((int) error.Code, error.Message));
+        private static ResultError Failure(string operation, MaxSdkBase.ErrorInfo error) {
+            return new(operation, string.IsNullOrWhiteSpace(error.Message) ? "The ad failed with no message; look the vendor code up." : error.Message, MediationId, ((int) error.Code).ToString());
+        }
+
+        private void HandleBannerLoadFailed(string unitId, MaxSdkBase.ErrorInfo error) => context?.ReportLoadFailed(AdFormat.Banner, Failure("Load", error));
+        private void HandleMRecLoadFailed(string unitId, MaxSdkBase.ErrorInfo error) => context?.ReportLoadFailed(AdFormat.MRec, Failure("Load", error));
 
         private void HandleBannerPaid(string unitId, MaxSdkBase.AdInfo info) => ReportPaid(AdFormat.Banner, info);
         private void HandleMRecPaid(string unitId, MaxSdkBase.AdInfo info)   => ReportPaid(AdFormat.MRec, info);
@@ -433,7 +437,7 @@ namespace RiseOn.Ads.Max {
             var unit = UnitOf(unitId);
             if (unit == null) return;
 
-            context?.ReportLoadFailed(unit.Format, new AdError((int)error.Code, error.Message));
+            context?.ReportLoadFailed(unit.Format, Failure("Load", error));
 
             // 2, 4, 8... up to 32 seconds, as AppLovin recommends.
             unit.Attempt = Math.Min(unit.Attempt + 1, 5);
@@ -464,7 +468,7 @@ namespace RiseOn.Ads.Max {
             var unit = UnitOf(unitId);
             if (unit == null) return;
 
-            Interlocked.Exchange(ref unit.Listener, null)?.OnFailed(new AdError((int)error.Code, error.Message));
+            Interlocked.Exchange(ref unit.Listener, null)?.OnFailed(Failure("Show", error));
             UniTask.Post(() => Load(unit.Format));
         }
 

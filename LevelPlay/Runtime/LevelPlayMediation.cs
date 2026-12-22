@@ -183,7 +183,7 @@ namespace RiseOn.Ads.LevelPlay {
             // A banner refreshes and retries by itself.
             var ad = new LevelPlayBannerAd(unitId, config.Build());
             ad.OnAdLoaded              += _ => context.context?.ReportLoaded(format);
-            ad.OnAdLoadFailed          += error => context.context?.ReportLoadFailed(format, new AdError(error.ErrorCode, error.ErrorMessage));
+            ad.OnAdLoadFailed          += error => context.context?.ReportLoadFailed(format, Failure("Load", error.ErrorCode, error.ErrorMessage));
             ad.OnAdImpressionDataReady += data => context.ReportPaid(format, data.AdNetwork, data.MediationAdUnitId, data.Revenue ?? 0);
             ad.LoadAd();
             return ad;
@@ -288,7 +288,7 @@ namespace RiseOn.Ads.LevelPlay {
 
         public void Show(AdFormat format, string placement, in AdCloseSettings close, IAdShowListener showListener) {
             if (!IsReady(format)) {
-                showListener.OnFailed(new AdError(-1, $"{format} not ready"));
+                showListener.OnFailed(new ResultError("Show", $"{format} is not ready. Check AdsSdk.CanShow before showing.", MediationId));
                 return;
             }
 
@@ -321,7 +321,7 @@ namespace RiseOn.Ads.LevelPlay {
             }
 
             public void OnLoadFailed(int code, string message) {
-                mediation.context?.ReportLoadFailed(format, new AdError(code, message));
+                mediation.context?.ReportLoadFailed(format, Failure("Load", code, message));
 
                 // 2, 4, 8... up to 32 seconds, timed on Unity's loop.
                 attempt = Math.Min(attempt + 1, 5);
@@ -340,7 +340,7 @@ namespace RiseOn.Ads.LevelPlay {
             }
 
             public void OnDisplayed() => mediation.listener?.OnDisplayed();
-            public void OnDisplayFailed(int code, string message) => mediation.HandleDisplayFailed(new AdError(code, message), () => Ad?.Load());
+            public void OnDisplayFailed(int code, string message) => mediation.HandleDisplayFailed(Failure("Show", code, message), () => Ad?.Load());
             public void OnRewarded() => mediation.HandleRewarded();
             public void OnClosed() => mediation.HandleClosed(() => Ad?.Load());
             public void OnPaid(string adNetwork, string adUnitId, double revenue) => mediation.ReportPaid(format, adNetwork, adUnitId, revenue);
@@ -353,7 +353,11 @@ namespace RiseOn.Ads.LevelPlay {
             listener?.OnRewarded();
         }
 
-        private void HandleDisplayFailed(in AdError error, Action load) {
+        private static ResultError Failure(string operation, int code, string message) {
+            return new(operation, string.IsNullOrWhiteSpace(message) ? "The ad failed with no message; look the vendor code up." : message, MediationId, code.ToString());
+        }
+
+        private void HandleDisplayFailed(ResultError error, Action load) {
             var ended = listener;
             listener = null;
             ended?.OnFailed(error);

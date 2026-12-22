@@ -191,7 +191,7 @@ namespace RiseOn.Ads {
             visibility.Dispose();
             stop?.Invoke();
             HideCollapsible();
-            ConsentFlow.StateChanged -= ApplyConsent;
+            ConsentSdk.StateChanged -= ApplyConsent;
             lifetime.Cancel();
             lifetime.Dispose();
 
@@ -249,24 +249,30 @@ namespace RiseOn.Ads {
         /// </summary>
         public async UniTask<BootResult> InitializeAsync(ConsentState consent, CancellationToken token) {
             using var attempt = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
-            await ResolvePrioritiesAsync(this);
+            await ResolvePrioritiesAsync(this, attempt.Token);
             attempt.Token.ThrowIfCancellationRequested();
             await StartAllAsync(consent, attempt.Token);
             attempt.Token.ThrowIfCancellationRequested();
             if (started.Count is 0) return BootResult.Skipped("No mediation serves a configured format.");
             IsInitialized = true;
-            ConsentFlow.StateChanged += ApplyConsent;
+            ConsentSdk.StateChanged += ApplyConsent;
             BindUnbound();
             return failures.Count is 0
                 ? BootResult.Succeeded(Application.isEditor ? "Editor simulation" : "Mediation SDKs")
                 : BootResult.Degraded("Mediations failed: " + string.Join(", ", failures), postcondition: true);
 
             // Fixed before any mediation starts, so each loads the formats it serves from the start; a change published later shows from the next launch.
-            static async UniTask ResolvePrioritiesAsync(AdsHost context) {
+            static async UniTask ResolvePrioritiesAsync(AdsHost context, CancellationToken token) {
 #if ADS_SUPPORT_REMOTECONFIG
                 if (!context.settings.HasRemoteKeys) return;
 
-                await RemoteConfigSdk.WaitUntilCompleteAsync();
+                if (!RemoteConfigSdk.IsReady) {
+                    var remote = await RemoteConfigSdk.Boot.WhenReady(token);
+                    // Where Remote Config does not run, no ad SDK does either.
+                    if (remote.Outcome is BootOutcome.NotApplicable) return;
+                    if (!RemoteConfigSdk.IsReady) throw new InvalidOperationException("Remote Config did not load, so the ad priorities are unknown. Check the result of RemoteConfigSdk.Boot.", remote.Failure?.Exception);
+                }
+
                 foreach (var (format, key) in context.settings.RemoteKeys) {
                     if (key.Id == 0) continue;
 
@@ -704,9 +710,8 @@ namespace RiseOn.Ads {
                 UniTask.Post(() => AdsSdk.RaiseLoaded(format, MediationId));
             }
 
-            public void ReportLoadFailed(AdFormat format, in AdError error) {
-                var copy = error;
-                UniTask.Post(() => AdsSdk.RaiseLoadFailed(format, MediationId, copy));
+            public void ReportLoadFailed(AdFormat format, ResultError error) {
+                UniTask.Post(() => AdsSdk.RaiseLoadFailed(format, MediationId, error));
             }
         }
     }

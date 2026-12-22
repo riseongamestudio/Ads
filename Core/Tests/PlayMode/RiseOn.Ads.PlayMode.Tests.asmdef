@@ -1,6 +1,7 @@
 {
   "name": "RiseOn.Ads.PlayMode.Tests",
   "references": [
+    "RiseOn.Core",
     "RiseOn.Ads",
     "RiseOn.Consent",
     "RiseOn.Bootstrap",

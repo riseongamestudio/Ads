@@ -97,7 +97,7 @@ def main():
 '''
     ad = common+'''namespace RiseOn.Ads.AdMob { internal sealed partial class AdMobMediation : IProbe {
         private IAdMediationContext context; private CancellationTokenSource lifetime; public bool IsInitialized;
-        public AdMobMediation(){Trace.Provider="AdMob";}
+        public const string MediationId="admob";public AdMobMediation(){Trace.Provider="AdMob";}
         private void DisposeFullScreen(){} private void DisposeNative(){}
         private void LogNoUnitId(AdFormat f){} private void ReportPaid(AdFormat f,string u,GoogleMobileAds.Api.AdValue v,GoogleMobileAds.Api.ResponseInfo r){}
         private GoogleMobileAds.Api.AdRequest NewRequest()=>new();
@@ -109,6 +109,7 @@ def main():
         private LevelPlayBannerAd bannerAd,mRecAd; private LevelPlayFullScreenAd interstitialAd,rewardedAd;
         private AdUnitId banner,mRec,interstitial,rewarded; private bool bannerShown;
         private const string LogTag="LevelPlay";
+        private static RiseOn.Core.ResultError Failure(string o,int c,string m)=>new(o,m);
         public LevelPlayMediation(){Trace.Provider="LevelPlay";}
         private void ReportPaid(AdFormat f,string n,string u,double v){}
         private class FullScreenEvents {public FullScreenEvents(LevelPlayMediation c,AdFormat f){}}

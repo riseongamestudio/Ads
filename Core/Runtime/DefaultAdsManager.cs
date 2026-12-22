@@ -166,24 +166,24 @@ namespace RiseOn.Ads {
         #region Full screen
 
         /// <summary>The interstitial may show now: its pacing and, given the level, its From Level allow it, and one is loaded.</summary>
-        public bool CanShowInterstitial(int? level = null) => Allows(AdFullScreenFormat.Interstitial, level) && AdsSdk.IsReady(AdFullScreenFormat.Interstitial);
+        public bool CanShowInterstitial(int? level = null) => Allows(AdFullScreenFormat.Interstitial, level) && AdsSdk.CanShow(AdFullScreenFormat.Interstitial);
 
         /// <summary>True when an ad displayed. <paramref name="level"/>, the level the player is at, holds it back before From Level; without it, From Level does not apply.</summary>
         public UniTask<bool> ShowInterstitialAsync(string placement = null, int? level = null) => DisplayedAsync(AdFullScreenFormat.Interstitial, placement, level);
 
         /// <summary>As <see cref="CanShowInterstitial"/>.</summary>
-        public bool CanShowNativeInterstitial(int? level = null) => Allows(AdFullScreenFormat.NativeInterstitial, level) && AdsSdk.IsReady(AdFullScreenFormat.NativeInterstitial);
+        public bool CanShowNativeInterstitial(int? level = null) => Allows(AdFullScreenFormat.NativeInterstitial, level) && AdsSdk.CanShow(AdFullScreenFormat.NativeInterstitial);
 
         /// <summary>As <see cref="ShowInterstitialAsync"/>.</summary>
         public UniTask<bool> ShowNativeInterstitialAsync(string placement = null, int? level = null) => DisplayedAsync(AdFullScreenFormat.NativeInterstitial, placement, level);
 
         /// <summary>Also true while suppressed, which rewards with no ad.</summary>
-        public bool CanShowRewarded => AdsSdk.IsSuppressed(AdFormat.Rewarded) || AdsSdk.IsReady(AdFullScreenFormat.Rewarded);
+        public bool CanShowRewarded => AdsSdk.IsSuppressed(AdFormat.Rewarded) || AdsSdk.CanShow(AdFullScreenFormat.Rewarded);
 
         /// <summary>True when the player earned the reward.</summary>
         public async UniTask<bool> ShowRewardedAsync(string placement = null) => (await ShowAsync(AdFullScreenFormat.Rewarded, placement)).Rewarded;
 
-        public bool CanShowRewardedInterstitial => AdsSdk.IsSuppressed(AdFormat.RewardedInterstitial) || Allows(AdFullScreenFormat.RewardedInterstitial) && AdsSdk.IsReady(AdFullScreenFormat.RewardedInterstitial);
+        public bool CanShowRewardedInterstitial => AdsSdk.IsSuppressed(AdFormat.RewardedInterstitial) || Allows(AdFullScreenFormat.RewardedInterstitial) && AdsSdk.CanShow(AdFullScreenFormat.RewardedInterstitial);
 
         public async UniTask<bool> ShowRewardedInterstitialAsync(string placement = null) => (await ShowAsync(AdFullScreenFormat.RewardedInterstitial, placement)).Rewarded;
 
@@ -260,7 +260,7 @@ namespace RiseOn.Ads {
             if (AdsSdk.Launches < returnFromLaunch) return null;
 
             foreach (var format in ReturnFormats) {
-                if (!AdsSdk.IsSuppressed(format.ToFormat()) && Allows(format) && (!loaded || AdsSdk.IsReady(format))) return format;
+                if (!AdsSdk.IsSuppressed(format.ToFormat()) && Allows(format) && (!loaded || AdsSdk.CanShow(format))) return format;
             }
 
             return null;
@@ -279,7 +279,7 @@ namespace RiseOn.Ads {
         public void ShowBanner() => AdsSdk.ShowBanner();
         public void HideBanner() => AdsSdk.HideBanner();
 
-        public bool CanShowCollapsible => pacing[PacedAd.NativeCollapsible].Allows(AdFormat.NativeCollapsible) && AdsSdk.IsCollapsibleReady;
+        public bool CanShowCollapsible => pacing[PacedAd.NativeCollapsible].Allows(AdFormat.NativeCollapsible) && AdsSdk.CanShowCollapsible;
 
         /// <summary>The collapsible under these rules: nothing within its pacing; else a plan drawn by weight, its steps one after the other. Resolves to how many ads displayed.</summary>
         public UniTask<int> ShowCollapsibleAsync(Action onDisplayed = null) {
@@ -307,7 +307,8 @@ namespace RiseOn.Ads {
                 if (!context.returnOnLaunch.Value || context.returnAd is ReturnAd.None) return;
 
                 var first = SceneManager.GetActiveScene();
-                await AdsSdk.WaitUntilInitializedAsync();
+                await AdsSdk.Boot.WhenReady();
+                if (!AdsSdk.IsReady) return;
                 await UniTask.WaitUntil(() => context.ReturnFormat != null && !PlannedLeave.IsActive || SceneManager.GetActiveScene() != first);
                 if (SceneManager.GetActiveScene() == first) {
                     await context.ShowReturnAdAsync("launch");

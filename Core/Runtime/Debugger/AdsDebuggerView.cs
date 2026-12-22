@@ -69,7 +69,7 @@ namespace RiseOn.Ads {
             copyButton = AddButton(scroll, "Copy advertising ID", () => { GUIUtility.systemCopyBuffer = advertisingId; copyButton.text = "Copied"; });
             copyButton.SetEnabled(false);
             if (Application.platform is RuntimePlatform.IPhonePlayer) {
-                var tracking = ConsentFlow.State?.TrackingStatus;
+                var tracking = ConsentSdk.State?.TrackingStatus;
                 AddText(scroll, $"Tracking (ATT): {(tracking.HasValue ? tracking.Value.ToString() : "not asked yet")}");
                 if (tracking is TrackingStatus.Denied) AddButton(scroll, "Allow tracking in Settings", () => Application.OpenURL("app-settings:"));
             }

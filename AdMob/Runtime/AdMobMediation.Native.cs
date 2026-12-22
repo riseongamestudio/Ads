@@ -98,11 +98,11 @@ namespace RiseOn.Ads.AdMob {
                 ad.RaisesEventsOnNativeThread = true;
 
                 ad.OnAdLoaded     += _ => owner.context?.ReportLoaded(format);
-                ad.OnAdLoadFailed += error => owner.context?.ReportLoadFailed(format, ToCore(error));
+                ad.OnAdLoadFailed += error => owner.context?.ReportLoadFailed(format, ToCore("Load", error));
                 ad.OnAdPaid       += info => owner.ReportNativePaid(format, info);
                 ad.OnAdDisplayed  += () => Volatile.Read(ref listener)?.OnDisplayed();
                 ad.OnAdHidden     += () => Interlocked.Exchange(ref listener, null)?.OnClosed();
-                ad.OnAdDisplayFailed += error => Interlocked.Exchange(ref listener, null)?.OnFailed(ToCore(error));
+                ad.OnAdDisplayFailed += error => Interlocked.Exchange(ref listener, null)?.OnFailed(ToCore("Show", error));
             }
 
             public override bool IsReady => ad.IsReady();
@@ -126,7 +126,7 @@ namespace RiseOn.Ads.AdMob {
 
         public void ShowCollapsible(in AdCloseSettings close, bool slideIn, bool slideOutOnClose, IAdShowListener listener) {
             if (collapsibleSlot == null) {
-                listener.OnFailed(new AdError(-1, $"{AdFormat.NativeCollapsible} is not loaded by {MediationId}"));
+                listener.OnFailed(new ResultError("Show", $"{AdFormat.NativeCollapsible} is not loaded by {MediationId}. Check AdsSdk.CanShowCollapsible before showing.", MediationId));
                 return;
             }
 
@@ -165,11 +165,11 @@ namespace RiseOn.Ads.AdMob {
 
                 const AdFormat Format = AdFormat.NativeCollapsible;
                 ad.OnAdLoaded        += _ => owner.context?.ReportLoaded(Format);
-                ad.OnAdLoadFailed    += error => owner.context?.ReportLoadFailed(Format, ToCore(error));
+                ad.OnAdLoadFailed    += error => owner.context?.ReportLoadFailed(Format, ToCore("Load", error));
                 ad.OnAdPaid          += info => owner.ReportNativePaid(Format, info);
                 ad.OnAdDisplayed     += () => Volatile.Read(ref listener)?.OnDisplayed();
                 ad.OnAdHidden        += () => Interlocked.Exchange(ref listener, null)?.OnClosed();
-                ad.OnAdDisplayFailed += error => Interlocked.Exchange(ref listener, null)?.OnFailed(ToCore(error));
+                ad.OnAdDisplayFailed += error => Interlocked.Exchange(ref listener, null)?.OnFailed(ToCore("Show", error));
             }
 
             public void Show(in AdCloseSettings close, bool slideIn, bool slideOutOnClose, IAdShowListener showListener) {
@@ -217,7 +217,7 @@ namespace RiseOn.Ads.AdMob {
 
             static void ReportLoads(AdMobMediation context, AdFormat format, Native.BaseAd ad) {
                 ad.OnAdLoaded     += _ => context.context?.ReportLoaded(format);
-                ad.OnAdLoadFailed += error => context.context?.ReportLoadFailed(format, ToCore(error));
+                ad.OnAdLoadFailed += error => context.context?.ReportLoadFailed(format, ToCore("Load", error));
             }
         }
 
@@ -301,8 +301,8 @@ namespace RiseOn.Ads.AdMob {
             }
         }
 
-        private static AdError ToCore(Native.AdError error) {
-            return new(error.Code, error.Message);
+        private static ResultError ToCore(string operation, Native.AdError error) {
+            return new(operation, string.IsNullOrWhiteSpace(error.Message) ? "The ad failed with no message; look the vendor code up." : error.Message, MediationId, error.Code.ToString());
         }
 
         private static Native.CloseSettings ToNative(in AdCloseSettings close) {

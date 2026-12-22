@@ -32,9 +32,12 @@ namespace RiseOn.Ads.Tests {
             Assert.That(ads, Is.SameAs(AdsSdk.Boot), "WhenReady must observe the instance that the catalog runs.");
         }
         [Test] public void GameCannotQueueRequestsBeforeStartup() {
-            Assert.That(AdsSdk.IsInitialized, Is.False);
-            Assert.Throws<InvalidOperationException>(() => AdsSdk.ShowBanner());
-            Assert.Throws<InvalidOperationException>(() => AdsSdk.WaitUntilInitializedAsync());
+            Assert.That(AdsSdk.IsReady, Is.False);
+            Assert.That(AdsSdk.CanShow(AdFullScreenFormat.Interstitial), Is.False);
+            Assert.That(AdsSdk.CanShowCollapsible, Is.False);
+            Assert.DoesNotThrow(() => AdsSdk.ShowBanner());
+            var canceled = new System.Threading.CancellationToken(true);
+            Assert.Catch<OperationCanceledException>(() => AdsSdk.ShowInterstitialAsync(token: canceled).GetAwaiter().GetResult());
         }
         [Test] public async Task NoConfiguredMediationIsSkippedWithoutReadiness() {
             var settings = ScriptableObject.CreateInstance<AdsSettings>();

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RiseOn.Core;
+using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using RiseOn.Consent;
@@ -62,7 +63,7 @@ namespace RiseOn.Ads {
 
         public void Show(AdFormat format, string placement, in AdCloseSettings close, IAdShowListener listener) {
             if (EditorPlaceholders.Installed is { } placeholders) placeholders.ShowFullScreen(mediation.GetType(), format, listener);
-            else listener.OnFailed(new AdError(-1, "no Editor placeholders"));
+            else listener.OnFailed(new ResultError("Show", "No Editor placeholder is loaded. Turn the Editor placeholders on in Project Settings > RiseOn > Ads.", Id));
         }
 
         public void RefreshBanner() {

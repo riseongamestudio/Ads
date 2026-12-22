@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RiseOn.Core;
+using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -120,7 +121,7 @@ namespace RiseOn.Ads {
                       , listener: listener);
                 } catch (Exception exception) {
                     Debug.LogException(exception);
-                    listener.OnFailed(new AdError(-1, exception.Message));
+                    listener.OnFailed(new ResultError("Show", "The mediation threw while showing: " + exception.Message + ". See the exception in the Console.", (mediation as IAdMediation)?.Id, null, exception));
                 }
             }
 
@@ -187,7 +188,7 @@ namespace RiseOn.Ads {
                     End();
                 }
 
-                public void OnFailed(in AdError error) {
+                public void OnFailed(ResultError error) {
                     Debug.LogWarning($"{nameof(AdCollapsibleChain)}: ad {index} failed ({error})");
                     End();
                 }

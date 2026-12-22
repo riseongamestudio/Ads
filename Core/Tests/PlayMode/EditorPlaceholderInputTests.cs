@@ -1,4 +1,5 @@
 ﻿#if UNITY_EDITOR
+using RiseOn.Core;
 using System;
 using System.Collections;
 using System.Linq;
@@ -309,7 +310,7 @@ namespace RiseOn.Ads.Tests.PlayMode {
             public void OnDisplayed() => ++displayed;
             public void OnClosed() => ++closed;
             public void OnRewarded() => ++rewarded;
-            public void OnFailed(in AdError error) => Assert.Fail(error.ToString());
+            public void OnFailed(ResultError error) => Assert.Fail(error.ToString());
         }
     }
 }

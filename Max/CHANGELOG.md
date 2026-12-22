@@ -1,5 +1,9 @@
 # Change log
 
+## [Unreleased]
+
+- **Breaking:** reports failures as `ResultError`, so it needs the RiseOn.Ads that does.
+
 ## [3.0.29] - 2026-12-19
 
 - Align provider dependencies with served Ads 10.0.15 and Core 8.0.19.

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Breaking:** reports failures as `ResultError`, so it needs the RiseOn.Ads that does.
 - The Android library compiles with the game's own SDK version, so a fresh Unity install needs no extra Android platform.
 
 ## [3.0.29] - 2026-12-19

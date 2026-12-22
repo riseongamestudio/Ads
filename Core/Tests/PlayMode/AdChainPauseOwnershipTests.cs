@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RiseOn.Core;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -142,7 +143,7 @@ namespace RiseOn.Ads.Tests.PlayMode {
             return UniTask.ToCoroutine(async () => {
                 var task = Chain().Run();
                 LogAssert.Expect(LogType.Warning, new Regex("AdChain: .* failed"));
-                mediation.Listener.OnFailed(new AdError(17, "test failure"));
+                mediation.Listener.OnFailed(new ResultError("Show", "test failure", "test", "17"));
                 await task;
                 AssertResumed();
             });

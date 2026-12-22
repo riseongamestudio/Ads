@@ -177,7 +177,7 @@ namespace RiseOn.Ads.AdMob {
             private void HandleLoadFailed(BannerView failed, LoadAdError error) {
                 if (failed != view) return;
 
-                owner.context?.ReportLoadFailed(format, new AdError(error.GetCode(), error.GetMessage()));
+                owner.context?.ReportLoadFailed(format, new ResultError("Load", error.GetMessage(), MediationId, error.GetCode().ToString()));
                 owner.RetryLater(ref attempt, Load);
             }
         }

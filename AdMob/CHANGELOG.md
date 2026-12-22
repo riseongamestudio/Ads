@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Breaking:** reports failures as `ResultError`, so it needs the RiseOn.Ads that does.
 - Keep native placements' callbacks on the native thread, which the chain needs while Unity is paused.
 
 ## [3.0.33] - 2026-12-19

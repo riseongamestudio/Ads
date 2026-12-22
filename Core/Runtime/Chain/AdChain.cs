@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RiseOn.Core;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -214,7 +215,7 @@ namespace RiseOn.Ads {
                     mediation.Show(steps[index].Format, steps[index].Placement, steps[index].Close, listener);
                 } catch (Exception exception) {
                     Debug.LogException(exception);
-                    listener.OnFailed(new AdError(-1, exception.Message));
+                    listener.OnFailed(new ResultError("Show", "The mediation threw while showing: " + exception.Message + ". See the exception in the Console.", (mediation as IAdMediation)?.Id, null, exception));
                 }
             }
 
@@ -282,7 +283,7 @@ namespace RiseOn.Ads {
                     End();
                 }
 
-                public void OnFailed(in AdError error) {
+                public void OnFailed(ResultError error) {
                     Debug.LogWarning($"{nameof(AdChain)}: {runner.steps[index].Format} failed ({error})");
                     End();
                 }
