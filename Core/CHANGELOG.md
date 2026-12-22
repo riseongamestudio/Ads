@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `ads.settings.priority.set` rejects a mediation id that Ads settings does not have. Before, a typing mistake was saved and the format showed no ads. The previews of the settings actions list the asset they change.
 - `AdChainResult` prints what was displayed, whether it rewarded and why nothing showed.
 - **Breaking:** `IsInitialized` is now `IsReady`, `IsReady(format)` is `CanShow(format)`, `IsCollapsibleReady` is `CanShowCollapsible`, `Show` is `ShowAsync`, and `WaitUntilInitializedAsync` is removed (use `Boot.WhenReady`).
 - **Breaking:** `AdError` is replaced by `ResultError` from RiseOn.Core in `LoadFailed`, `IAdShowListener.OnFailed` and `IAdMediationContext.ReportLoadFailed`.

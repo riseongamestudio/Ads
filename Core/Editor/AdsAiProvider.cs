@@ -48,7 +48,7 @@ namespace RiseOn.Ads.Editor {
     [Serializable] internal sealed class AdsRemoteValueInput { [JsonProperty(Required = Required.Always)] public string propertyPath; [JsonProperty(Required = Required.Always)] public string valueType; public bool boolValue; public float floatValue; }
     sealed class AdsSettingsSetAction : ICoreAction {
         public ActionDescriptor Descriptor { get; } = new() { id = "ads.settings.sorting_order", description = "Set the Ads editor sorting order", kind = ActionKind.Mutation, sideEffects = "Changes the typed Ads settings sorting order", undo = true };
-        public ActionPlan Preview(string inputJson) { var input = ActionInput.Parse<AdsSortingInput>(inputJson); if (input.value < 30000 || input.value > 32767) throw new ArgumentException("value must be between 30000 and 32767."); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current() }; }
+        public ActionPlan Preview(string inputJson) { var input = ActionInput.Parse<AdsSortingInput>(inputJson); if (input.value < 30000 || input.value > 32767) throw new ArgumentException("value must be between 30000 and 32767."); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current(), changes = AdsSettingsProvider.PlannedChanges() }; }
         public ActionResult Apply(ActionPlan plan, string expectedRevision) {
             if (plan.revision != expectedRevision) return new ActionResult { status = "stalePlan", errorCode = "stalePlan" };
             var settings = AdsSettingsProvider.Find(); if (settings == null) return new ActionResult { status = "notFound", errorCode = "notFound", message = "Ads settings asset is missing." };
@@ -60,7 +60,7 @@ namespace RiseOn.Ads.Editor {
     }
     sealed class AdsSettingsCreateAction : ICoreAction {
         public ActionDescriptor Descriptor { get; } = new() { id = "ads.settings.create", description = "Create Ads settings", requiresRequestId = true, kind = ActionKind.Mutation, sideEffects = "Creates one typed Ads settings asset", undo = true };
-        public ActionPlan Preview(string inputJson) => new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current() };
+        public ActionPlan Preview(string inputJson) => new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current(), changes = AdsSettingsProvider.Find() == null ? AdsSettingsProvider.PlannedChanges() : new() };
         public ActionResult Apply(ActionPlan plan, string expectedRevision) { if (plan.revision != expectedRevision) return new ActionResult { status = "stalePlan", errorCode = "stalePlan" }; if (AdsSettingsProvider.Find() != null) return new ActionResult { status = "noOp", changed = false }; AdsSettingsProvider.LoadOrCreate(); return new ActionResult { status = "applied", changed = true, undo = true }; }
     }
     sealed class AdsAction : ICoreAction {
@@ -130,20 +130,26 @@ namespace RiseOn.Ads.Editor {
 
     sealed class AdsPriorityAction : ICoreAction {
         public ActionDescriptor Descriptor { get; } = new() { id = "ads.settings.priority.set", description = "Set a format's mediation priority list", kind = ActionKind.Mutation, undo = true, sideEffects = "Changes the typed Ads priority list" };
-        public ActionPlan Preview(string inputJson) { Parse(inputJson); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current() }; }
+        public ActionPlan Preview(string inputJson) { Parse(inputJson); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current(), changes = AdsSettingsProvider.PlannedChanges() }; }
         public ActionResult Apply(ActionPlan plan, string expectedRevision) { if (plan.revision != expectedRevision || plan.revision != Revision.Current()) return new() { status = "stalePlan", errorCode = "stalePlan" }; var input = Parse(plan.inputJson); var settings = AdsSettingsProvider.Find(); if (settings == null) return new() { status = "notFound", errorCode = "notFound" }; var format = (AdFormat)Enum.Parse(typeof(AdFormat), input.format, true); var value = settings.formats.Priorities[format]; var target = input.platform.Equals("ios", StringComparison.OrdinalIgnoreCase) ? value.ios : value.value; var ids = input.mediationIds ?? Array.Empty<string>(); if (target != null && target.MediationIds.SequenceEqual(ids)) return new() { status = "noOp" }; Undo.RecordObject(settings, "Set Ads mediation priority"); if (input.platform.Equals("ios", StringComparison.OrdinalIgnoreCase)) value.ios = new AdPriorityList(ids); else value.value = new AdPriorityList(ids); EditorUtility.SetDirty(settings); AssetDatabase.SaveAssetIfDirty(settings); return new() { status = "applied", changed = true, undo = true }; }
-        static AdsPriorityInput Parse(string json) { var input = ActionInput.Parse<AdsPriorityInput>(json); if (!Enum.TryParse<AdFormat>(input.format, true, out var format) || !Enum.IsDefined(typeof(AdFormat), format)) throw new ArgumentException("format must be an AdFormat."); if (input.platform is not ("android" or "ios")) throw new ArgumentException("platform must be android or ios."); if (input.mediationIds == null || input.mediationIds.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException("mediationIds must contain stable ids."); return input; }
+        static AdsPriorityInput Parse(string json) { var input = ActionInput.Parse<AdsPriorityInput>(json); if (!Enum.TryParse<AdFormat>(input.format, true, out var format) || !Enum.IsDefined(typeof(AdFormat), format)) throw new ArgumentException("format must be an AdFormat."); if (input.platform is not ("android" or "ios")) throw new ArgumentException("platform must be android or ios."); if (input.mediationIds == null || input.mediationIds.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException("mediationIds must contain stable ids."); RequireInstalled(input.mediationIds); return input; }
+        static void RequireInstalled(string[] ids) {
+            var settings = AdsSettingsProvider.Find(); if (settings == null) return;
+            var known = settings.EditableMediations.Where(row => row.Value != null).Select(row => row.Value.Id).ToArray();
+            var unknown = ids.Where(id => !known.Contains(id, StringComparer.Ordinal)).ToArray();
+            if (unknown.Length > 0) throw new ArgumentException($"No mediation in Ads settings has the id {string.Join(", ", unknown)}. Added mediations: {(known.Length == 0 ? "none" : string.Join(", ", known))}.");
+        }
     }
     sealed class AdsRemoteKeyAction : ICoreAction {
         public ActionDescriptor Descriptor { get; } = new() { id = "ads.settings.remote-key.set", description = "Set a format's Remote Config key", kind = ActionKind.Mutation, undo = true, sideEffects = "Changes the typed Ads Remote Config key" };
-        public ActionPlan Preview(string inputJson) { Parse(inputJson); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current() }; }
+        public ActionPlan Preview(string inputJson) { Parse(inputJson); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current(), changes = AdsSettingsProvider.PlannedChanges() }; }
         public ActionResult Apply(ActionPlan plan, string expectedRevision) { if (plan.revision != expectedRevision || plan.revision != Revision.Current()) return new() { status = "stalePlan", errorCode = "stalePlan" }; var input = Parse(plan.inputJson); var settings = AdsSettingsProvider.Find(); if (settings == null) return new() { status = "notFound", errorCode = "notFound" }; var format = (AdFormat)Enum.Parse(typeof(AdFormat), input.format, true); if (settings.RemoteKeys[format].Id == input.value) return new() { status = "noOp" }; Undo.RecordObject(settings, "Set Ads Remote Config key"); settings.RemoteKeys[format] = new AdRemoteKey { Id = input.value }; EditorUtility.SetDirty(settings); AssetDatabase.SaveAssetIfDirty(settings); return new() { status = "applied", changed = true, undo = true }; }
         static AdsRemoteKeyInput Parse(string json) { var input = ActionInput.Parse<AdsRemoteKeyInput>(json); if (!Enum.TryParse<AdFormat>(input.format, true, out var format) || !Enum.IsDefined(typeof(AdFormat), format) || input.value < 0) throw new ArgumentException("format and nonnegative key value are required."); return input; }
     }
 
     sealed class AdsRemotePropertyAction : ICoreAction {
         public ActionDescriptor Descriptor { get; } = new() { id = "ads.settings.remote-setting-key.set", description = "Set a Remote Config key on an Ads setting", kind = ActionKind.Mutation, undo = true, sideEffects = "Changes the typed Ads settings asset" };
-        public ActionPlan Preview(string inputJson) { Parse(inputJson); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current() }; }
+        public ActionPlan Preview(string inputJson) { Parse(inputJson); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current(), changes = AdsSettingsProvider.PlannedChanges() }; }
         public ActionResult Apply(ActionPlan plan, string expectedRevision) { if (plan.revision != expectedRevision || plan.revision != Revision.Current()) return new() { status = "stalePlan", errorCode = "stalePlan" }; var input = Parse(plan.inputJson); var settings = AdsSettingsProvider.Find(); if (settings == null) return new() { status = "notFound", errorCode = "notFound" }; var serialized = new SerializedObject(settings); var property = serialized.FindProperty(input.propertyPath); if (property == null || property.propertyType != SerializedPropertyType.Integer || !IsRemoteSetting(serialized, input.propertyPath, ".key.id")) return new() { status = "notFound", errorCode = "vendorSchemaChanged" }; if (property.intValue == input.value) return new() { status = "noOp" }; Undo.RecordObject(settings, "Set Ads Remote Config key"); property.intValue = input.value; serialized.ApplyModifiedProperties(); AssetDatabase.SaveAssetIfDirty(settings); return new() { status = "applied", changed = true, undo = true }; }
         internal static bool IsRemoteSetting(SerializedObject serialized, string path, string suffix) {
             if (!path.EndsWith(suffix, StringComparison.Ordinal)) return false;
@@ -155,7 +161,7 @@ namespace RiseOn.Ads.Editor {
 
     sealed class AdsRemoteValueAction : ICoreAction {
         public ActionDescriptor Descriptor { get; } = new() { id = "ads.settings.value.set", description = "Set an Ads setting value", kind = ActionKind.Mutation, undo = true, sideEffects = "Changes the typed Ads settings asset" };
-        public ActionPlan Preview(string inputJson) { Parse(inputJson); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current() }; }
+        public ActionPlan Preview(string inputJson) { Parse(inputJson); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current(), changes = AdsSettingsProvider.PlannedChanges() }; }
         public ActionResult Apply(ActionPlan plan, string expectedRevision) {
             if (plan.revision != expectedRevision || plan.revision != Revision.Current()) return new() { status = "stalePlan", errorCode = "stalePlan" };
             var input = Parse(plan.inputJson); var settings = AdsSettingsProvider.Find(); if (settings == null) return new() { status = "notFound", errorCode = "notFound" };

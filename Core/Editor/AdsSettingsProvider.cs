@@ -359,6 +359,7 @@ namespace RiseOn.Ads.Editor {
         }
 
         internal static AdsSettings Find() => SettingsAssetUtility.Find<AdsSettings>(AdsSettings.ResourceName);
+        internal static List<FileChange> PlannedChanges() => new() { SettingsAssetUtility.PlannedChange<AdsSettings>(AdsSettings.ResourceName) };
 
         internal static AdsSettings LoadOrCreate() {
             IssueService.RequireMutation();

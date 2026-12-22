@@ -33,6 +33,14 @@ namespace RiseOn.Ads.Tests {
                 if (created) AssetDatabase.DeleteAsset(AssetPath); else { EditorJsonUtility.FromJsonOverwrite(snapshot, existing); EditorUtility.SetDirty(existing); AssetDatabase.SaveAssetIfDirty(existing); }
             }
         }
+        [Test] public void PriorityRejectsAnUnknownMediationAndPreviewNamesTheAsset() {
+            var path = SettingsAssetUtility.FindPath<AdsSettings>("RiseOnAdsSettings");
+            Assume.That(path, Is.Not.Null, "The project needs its Ads settings asset.");
+            var error = Assert.Throws<ArgumentException>(() => IssueService.Preview("ads.settings.priority.set", "{\"format\":\"Rewarded\",\"platform\":\"android\",\"mediationIds\":[\"not-a-mediation\"]}"));
+            Assert.That(error.Message, Does.Contain("not-a-mediation"));
+            var plan = IssueService.Preview("ads.settings.sorting_order", "{\"value\":30001}");
+            Assert.That(plan.changes.Select(change => (change.path, change.operation)), Is.EqualTo(new[] { (path, "update") }));
+        }
         [Test] public void VendorBooleanInputCannotSilentlyBecomeFalse() {
             Assert.Throws<ArgumentException>(() => IssueService.Preview("ads.admob.nextgen.set", "{}"));
             Assert.Throws<ArgumentException>(() => IssueService.Preview("ads.admob.nextgen.set", "{\"path\":\"arbitrary\"}"));
