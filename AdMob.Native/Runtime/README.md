@@ -6,7 +6,7 @@ Integration developers use this document for lifecycles, threads, caches, and co
 
 ## Threads and callbacks
 
-Dev keeps the handler securely on the calling thread: pack keeps the native callback thread, does not post itself to Unity. Android passes events through a separate HandlerThread so that the C# callback still runs when Unity pauses under a full screen ad; iOS uses static trampoline to look up clients by instance ID. Editor calls directly on the Editor thread. The Handler needs the Unity API to post itself to the player loop and pre-calculate the data that needs to be read synchronously.
+Events and callbacks arrive on Unity's main thread, in the order native reported them. With `RaisesEventsOnNativeThread` they stay on the native thread: Android passes them through a separate HandlerThread so the C# callback runs while Unity is paused under a full-screen ad, iOS uses a static trampoline to look up clients by instance ID, and the Editor calls directly.
 
 Dev uses `RectAd.Show(onDisplayed)` for the correct show: callback is only received once for the current generation. `Hide` , `SetSize` and `Dispose` cancel pending callbacks; callback display or display error of the old turn does not take the callback of the new turn. The overlay carries the show ID in the completion, so the old completion does not end the new show. Recharge and revenue events belong to the unit/placement, not a separate callback of a cell.
 
@@ -55,7 +55,7 @@ Pack only takes care of loading and displaying ads. All game policies — ad rem
 - Overlay: call `Load()` once after creation; pack will reload and retry automatically. The box automatically loads from the moment it is created - created early so the ad can warm up before the box appears. Placements with the same ad unit id and mute mode share the same pool.
 -  `Show()` when `IsReady()` ; Results returned via `OnAdDisplayed` / `OnAdDisplayFailed` / `OnAdHidden` .
 
-**Callback thread.** All pack events arrive on the native thread, which may be different from the Unity thread. Anything that touches Unity in the handler must be sent to the main thread ( `UniTask.Post` , `SynchronizationContext` ...). Any value that needs to be read in a callback fired on a strange thread should be written immediately in the SDK's callback or pre-calculated in advance — don't let it be written via a post command to the main thread, because at the time of reading that command may not have run yet.
+**Callback thread.** All pack events arrive on Unity's main thread unless the placement sets `RaisesEventsOnNativeThread`.
 
 **The thing behind the ad half the screen** . Any layer that must fit tightly to the edge of the panel (for example, a smooth screen to hold the place when the ad string changes ad) gets `HalfScreenAd.PanelHeight` the entire base unit, don't calculate it yourself. On Android that class must be window `TYPE_APPLICATION_SUB_PANEL` **added before** `Show` of ad, on the same side of the calling thread (so that the two post commands maintain order), and from there just hide/show; on iOS set the `1000` level according to the table.
 

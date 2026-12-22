@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Threading;
-using Cysharp.Threading.Tasks;
 using RiseOn.Core;
 using Sirenix.OdinInspector;
 using UnityEngine;
@@ -96,6 +95,7 @@ namespace RiseOn.Ads.AdMob {
 
             public NativeFullScreenSlot(AdMobMediation owner, AdFormat format, Native.FullScreenAd ad) {
                 this.ad = ad;
+                ad.RaisesEventsOnNativeThread = true;
 
                 ad.OnAdLoaded     += _ => owner.context?.ReportLoaded(format);
                 ad.OnAdLoadFailed += error => owner.context?.ReportLoadFailed(format, ToCore(error));
@@ -161,6 +161,7 @@ namespace RiseOn.Ads.AdMob {
 
             public NativeCollapsibleSlot(AdMobMediation owner, Native.HalfScreenAd ad) {
                 Ad = ad;
+                ad.RaisesEventsOnNativeThread = true;
 
                 const AdFormat Format = AdFormat.NativeCollapsible;
                 ad.OnAdLoaded        += _ => owner.context?.ReportLoaded(Format);
@@ -232,8 +233,7 @@ namespace RiseOn.Ads.AdMob {
 
             public void SetPosition(Vector2Int positionPx) => ad?.SetPosition(positionPx);
 
-            // The native side reports the display on its own thread; the game hears it on Unity's.
-            public void Show(Action onDisplayed) => ad?.Show(() => UniTask.Post(() => onDisplayed?.Invoke()));
+            public void Show(Action onDisplayed) => ad?.Show(onDisplayed);
 
             public void Hide() => ad?.Hide();
 

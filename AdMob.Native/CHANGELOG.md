@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Breaking:** ad events and callbacks now arrive on Unity's main thread; `RaisesEventsOnNativeThread` keeps a placement on the native thread.
+
 ## [6.0.30] - 2026-12-20
 
 - Reference the native runtime assembly so the Editor can resolve preview settings during CLI setup.
