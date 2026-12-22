@@ -76,6 +76,7 @@ namespace RiseOn.Ads {
         private          bool                        rewardedWithoutAd;
         private          bool                        ran;
 
+        /// <param name="host">None before ads started: the chain shows nothing.</param>
         /// <param name="skip">Why a format is held back, <see cref="AdChainSkip.None"/> when it is not; such steps are left out as they are added.</param>
         internal AdChain(IAdChainHost host, Func<AdFullScreenFormat, AdChainSkip> skip) {
             this.host = host;
@@ -86,7 +87,7 @@ namespace RiseOn.Ads {
         /// <param name="placement">Reaches <see cref="AdsSdk.Displayed"/> and the mediation, which reports it with the impression where its SDK takes one.</param>
         /// <param name="onDisplayed">Called on Unity's thread once the step displays.</param>
         public AdChain Then(AdFullScreenFormat fullScreenFormat, string placement = null, Action onDisplayed = null) {
-            return Then(fullScreenFormat, host.Close(fullScreenFormat.ToFormat()), placement, onDisplayed);
+            return Then(fullScreenFormat, host?.Close(fullScreenFormat.ToFormat()) ?? default, placement, onDisplayed);
         }
 
         /// <summary>A step whose native ad closes as <paramref name="close"/> says; a format that is not native takes no close.</summary>
@@ -117,6 +118,8 @@ namespace RiseOn.Ads {
             if (ran) throw new InvalidOperationException($"An {nameof(AdChain)} runs once");
 
             ran = true;
+            if (host == null && steps.Count > 0) return UniTask.FromResult(new AdChainResult(0, rewardedWithoutAd, AdChainSkip.NotReady));
+
             return new Runner(host, steps, rewardedWithoutAd).Start(skipped);
         }
 

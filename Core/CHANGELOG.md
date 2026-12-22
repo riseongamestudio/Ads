@@ -5,7 +5,7 @@
 - **Breaking:** `IsInitialized` is now `IsReady`, `IsReady(format)` is `CanShow(format)`, `IsCollapsibleReady` is `CanShowCollapsible`, `Show` is `ShowAsync`, and `WaitUntilInitializedAsync` is removed (use `Boot.WhenReady`).
 - **Breaking:** `AdError` is replaced by `ResultError` from RiseOn.Core in `LoadFailed`, `IAdShowListener.OnFailed` and `IAdMediationContext.ReportLoadFailed`.
 - **Breaking:** needs the RiseOn.Consent with `ConsentSdk`.
-- The `Show...Async` calls take a `CancellationToken` and, made before ads are ready, wait for Boot; `ShowBanner` and `ShowMRec` made before then are applied at the start.
+- Calls made before ads are ready no longer throw: a show or chain shows nothing at once, as with no ad loaded, `Serves` is `false` and `SecondsSinceDisplay` is `null`; `ShowBanner` and `ShowMRec` are kept and applied at the start.
 - **Breaking:** needs RiseOn.Bootstrap 7, whose boot steps return `UniTask`.
 - **Breaking:** remove `DefaultAdsManager.ReturnAdBlocked`. Payment sheets, sign-in, consent and permission prompts of the RiseOn packs no longer cause an App Open ad; for your own screens use `PlannedLeave` from `RiseOn.Core`.
 - Undefined ad formats and NaN pacing or plan weights throw `ArgumentException`.

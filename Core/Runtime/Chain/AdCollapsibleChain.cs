@@ -33,16 +33,17 @@ namespace RiseOn.Ads {
         private readonly List<Step>         steps = new();
         private          bool               ran;
 
+        /// <param name="host">None before ads started: the chain shows nothing.</param>
         /// <param name="off">The collapsible is suppressed: the chain shows nothing.</param>
         internal AdCollapsibleChain(IAdCollapsibleHost host, bool off) {
             this.host = host;
-            this.off  = off;
+            this.off  = off || host == null;
         }
 
         /// <summary>An ad that closes as the page's Formats section says.</summary>
         /// <param name="onDisplayed">Called on Unity's thread once this ad has slid in or swapped in.</param>
         public AdCollapsibleChain Then(Action onDisplayed = null) {
-            return Then(host.CollapsibleClose, onDisplayed);
+            return Then(host?.CollapsibleClose ?? default, onDisplayed);
         }
 
         /// <summary>An ad that closes as <paramref name="close"/> says.</summary>

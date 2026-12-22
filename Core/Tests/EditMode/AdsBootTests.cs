@@ -36,8 +36,13 @@ namespace RiseOn.Ads.Tests {
             Assert.That(AdsSdk.CanShow(AdFullScreenFormat.Interstitial), Is.False);
             Assert.That(AdsSdk.CanShowCollapsible, Is.False);
             Assert.DoesNotThrow(() => AdsSdk.ShowBanner());
-            var canceled = new System.Threading.CancellationToken(true);
-            Assert.Catch<OperationCanceledException>(() => AdsSdk.ShowInterstitialAsync(token: canceled).GetAwaiter().GetResult());
+            var shown = AdsSdk.ShowAsync(AdFullScreenFormat.Interstitial);
+            Assert.That(shown.Status.IsCompleted(), Is.True, "An early show must not hold the game's flow.");
+            Assert.That(shown.GetAwaiter().GetResult().Skip, Is.EqualTo(AdChainSkip.NotReady));
+            Assert.That(AdsSdk.ShowCollapsibleAsync().GetAwaiter().GetResult(), Is.Zero);
+            Assert.DoesNotThrow(AdsSdk.HideCollapsible);
+            Assert.That(AdsSdk.Serves(AdFormat.Interstitial), Is.False);
+            Assert.That(AdsSdk.SecondsSinceDisplay(AdFormat.Interstitial), Is.Null);
         }
         [Test] public async Task NoConfiguredMediationIsSkippedWithoutReadiness() {
             var settings = ScriptableObject.CreateInstance<AdsSettings>();
