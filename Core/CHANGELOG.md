@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 - **Breaking:** remove `DefaultAdsManager.ReturnAdBlocked`. Payment sheets, sign-in, consent and permission prompts of the RiseOn packs no longer cause an App Open ad; for your own screens use `PlannedLeave` from `RiseOn.Core`.
+- Undefined ad formats and NaN pacing or plan weights throw `ArgumentException`.
+- The link to Bootstrap is the shared one, in the same place on every settings page.
 
 ## [10.0.16] - 2026-12-21
 

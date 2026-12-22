@@ -16,7 +16,7 @@ Package `com.riseon.ads.admob.native` , namespace `RiseOn.Ads.AdMob.Native` . Pa
   - [Create placements](#create-placements)
   - [Half screen: height and slide](#half-screen-height-and-slide)
   - [Pause](#pause)
-  - [The callback arrives on the native thread](#the-callback-arrives-on-the-native-thread)
+  - [Callback thread](#callback-thread)
   - [Rectangular box](#rectangular-box)
   - [In the Editor](#in-the-editor)
 - [Class order](#class-order)
@@ -187,9 +187,11 @@ collapsible.Hide(slideOut: true);         // hidden by code
 
 Full-screen ads behave like any advertising SDK: on Android it is an Activity so the system pauses itself in Unity; on iOS it calls `UnityPause(1)` when visible and `UnityPause(0)` when closed. `UnityPause` is a flag, not a count, so if anything else wants to keep the game paused through the ad, it must hold its own pause and reset it after the ad closes. Editor preview **doesn't change `Time.timeScale` . The ad has half the screen and the rectangular box doesn't pause at all.
 
-### The callback arrives on the native thread
+### Callback thread
 
-Events on the machine retain the native callback thread and are **not transferred** to the Unity thread; preview called directly on the Editor thread. Anything that touches Unity in the handler must be sent to the main thread ( `UniTask.Post` , `SynchronizationContext` ...). The value to be read in the callback is pre-calculated, do not let it be written through a post command to the main thread.
+Events and `onDisplayed` callbacks arrive on Unity's main thread, in the order native reported them. Unity is paused behind a full-screen ad, so they arrive once it resumes.
+
+Set `RaisesEventsOnNativeThread = true` on a placement only to act while Unity is still paused. All of its events and callbacks then arrive on the native thread, where the handler must not touch Unity.
 
 ### Rectangular box
 

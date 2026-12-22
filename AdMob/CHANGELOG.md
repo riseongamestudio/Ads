@@ -1,5 +1,9 @@
 # Change log
 
+## [Unreleased]
+
+- Keep native placements' callbacks on the native thread, which the chain needs while Unity is paused.
+
 ## [3.0.33] - 2026-12-19
 
 - Align AdMob with served Ads Core 10.0.15 and native 6.0.27.

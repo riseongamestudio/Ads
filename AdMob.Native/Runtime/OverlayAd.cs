@@ -202,13 +202,11 @@ namespace RiseOn.Ads.AdMob.Native {
         void IOverlayAdCallbacks.OnShowNotReady() {}
 
         void IOverlayAdCallbacks.OnDisplayed() {
-            DispatchFromNative(() => {
-                InvokeSafely(OnAdDisplayed);
-                // The replacement starts the moment this ad reaches the
-                // screen, so the next placement finds one waiting instead
-                // of a load that only began when this ad closed.
-                Load();
-            });
+            DispatchFromNative(() => InvokeSafely(OnAdDisplayed));
+            // The replacement starts the moment this ad reaches the screen, so
+            // the next placement finds one waiting instead of a load that only
+            // began when this ad closed.
+            Load();
         }
 
         void IOverlayAdCallbacks.OnDisplayFailed(int errorCode, string errorMessage) {
@@ -222,13 +220,15 @@ namespace RiseOn.Ads.AdMob.Native {
           , int cachedCount) {
             if (!TryTakeShow(this, showId, cachedCount)) return;
 
-            // Listeners must fully return before the consumed ad starts its
-            // automatic replacement load.
-            if (string.IsNullOrEmpty(errorMessage)) {
-                InvokeSafely(OnAdHidden);
-            } else {
-                RaiseDisplayFailed(ShowRejectedCode, errorMessage);
-            }
+            // A handler on the native thread returns before the consumed ad starts
+            // its replacement load; one on Unity's thread may run much later.
+            Deliver(() => {
+                if (string.IsNullOrEmpty(errorMessage)) {
+                    InvokeSafely(OnAdHidden);
+                } else {
+                    RaiseDisplayFailed(ShowRejectedCode, errorMessage);
+                }
+            });
             if (adConsumed) Load();
 
             // Both halves of readiness settle here, together, under one lock.
@@ -256,11 +256,11 @@ namespace RiseOn.Ads.AdMob.Native {
         }
 
         private void RaiseDisplayFailed(int errorCode, string errorMessage) {
-            var handler = OnAdDisplayFailed;
-            if (handler == null) return;
-
             AdError error = new(errorCode, errorMessage);
-            InvokeSafely(() => handler(error));
+            Deliver(() => {
+                var handler = OnAdDisplayFailed;
+                if (handler != null) InvokeSafely(() => handler(error));
+            });
         }
     }
 }

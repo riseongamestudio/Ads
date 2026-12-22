@@ -60,7 +60,7 @@ namespace RiseOn.Ads {
         /// The format's priority list names a mediation on this platform, so it is not off: the page's list until Remote Config fetched, then the one a key named in its place; whether the mediation started does not count.<br/>
         /// For the game's own choices, such as hiding a button of a format no mediation serves.
         /// </summary>
-        public static bool Serves(AdFormat format) => Host.Serves(format);
+        public static bool Serves(AdFormat format) => Host.Serves(Defined(format));
 
         /// <summary>This launch of the game on the device, 1 for the first, counted by the pack.</summary>
         public static int Launches { get; private set; }
@@ -69,7 +69,7 @@ namespace RiseOn.Ads {
         /// Seconds since the format last displayed, from any chain; for the native collapsible, since the first ad of its last chain; none before its first.<br/>
         /// What <see cref="AdPacing"/> counts from.
         /// </summary>
-        public static double? SecondsSinceDisplay(AdFormat format) => Host.SecondsSinceDisplay(format);
+        public static double? SecondsSinceDisplay(AdFormat format) => Host.SecondsSinceDisplay(Defined(format));
 
         #endregion
 
@@ -250,10 +250,13 @@ namespace RiseOn.Ads {
         /// Not saved: the game sets it at every launch from its own source, such as the IAP ownership or its save, as early as it can; callable before the pack starts.
         /// </summary>
         public static void SetSuppressed(AdFormat format, bool on) {
+            Defined(format);
             if (on ? suppressed.Add(format) : suppressed.Remove(format)) host?.ApplySuppressed(format);
         }
 
-        public static bool IsSuppressed(AdFormat format) => suppressed.Contains(format);
+        public static bool IsSuppressed(AdFormat format) => suppressed.Contains(Defined(format));
+
+        private static AdFormat Defined(AdFormat format) => Enum.IsDefined(typeof(AdFormat), format) ? format : throw new ArgumentException($"Undefined ad format {format}.", nameof(format));
 
         #endregion
 

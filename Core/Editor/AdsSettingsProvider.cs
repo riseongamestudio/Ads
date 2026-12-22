@@ -73,9 +73,7 @@ namespace RiseOn.Ads.Editor {
             if (created.Length > 0) IssueDescriptor.Draw(new[] { new IssueDescriptor("ads/manager/created", "ads.manager.created", IssueSeverity.Info, false, "all", $"Created {created}. Update callers named by RISEONADS006 compiler errors to this manager; Create Own changes no caller or string.\n" + SessionState.GetString("RiseOn.Ads.ManagerCallers", ""), fixes: new[] { new IssueFix("ads.issue.dismiss-created", IssueFixKind.ExternalStep) }) });
 
             if (!pageActive || lifetime != pageLifetime) return;
-            using (var related = new Section("Related settings")) {
-                if (GUILayout.Button("Open Bootstrap")) { SettingsService.OpenProjectSettings("Project/RiseOn/Bootstrap"); GUIUtility.ExitGUI(); }
-            }
+            RiseOn.Bootstrap.Editor.BootSettingsNavigation.DrawLink(AdsSdk.Boot);
             if (settings != null && EditorUtility.GetDirtyCount(settings) != sourceDirtyCount) InvalidatePageDiagnostics();
             if (draft == null || sourceAsset != settings) {
                 tree.Dispose();
