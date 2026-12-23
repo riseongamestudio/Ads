@@ -1,6 +1,7 @@
 ﻿using System;
 using UnityEngine;
 #if ADS_SUPPORT_REMOTECONFIG
+using RiseOn.Bootstrap;
 using RiseOn.RemoteConfig;
 #endif
 
@@ -28,7 +29,7 @@ namespace RiseOn.Ads {
             get {
 #if ADS_SUPPORT_REMOTECONFIG
                 // The page reports a key removed from Remote Config, or of another type, and stops the build.
-                if (key.Id != 0 && (RemoteConfigSdk.IsReady || RemoteConfigSdk.IsUnsupported)) return ((RemoteKey) key.Id).Get<T>().Value;
+                if (key.Id != 0 && (RemoteConfigSdk.IsReady || RemoteConfigSdk.Boot.Result?.Outcome is BootOutcome.NotApplicable)) return ((RemoteKey) key.Id).Get<T>().Value;
 #endif
                 return value;
             }
