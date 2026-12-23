@@ -58,7 +58,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads": "11.0.1"
+    "com.riseon.ads": "12.0.0"
   }
 }
 ```
@@ -74,7 +74,7 @@ Each adapter needs the registry of its SDK. Copy the block from the adapter's RE
 
 - Developer uses `AdsSdk.Boot` to initialize the mediation SDK; step requires Consent, and requires RemoteConfig when installing optional packs. The step is completed when the SDK is initialized, without waiting for the ad to load; mediations initialize in parallel.
 - `AdsSdk.IsReady` is true once Boot started ads; `await AdsSdk.Boot.WhenReady(token)` waits for it. Until then the `Show...Async` calls and chains show nothing at once, as with no ad loaded; `CanShow`, `CanShowCollapsible` and `Serves` are `false` and `SecondsSinceDisplay` is `null`; `ShowBanner` and `ShowMRec` are kept and applied at the start; the native block handles throw `InvalidOperationException`.
-- Developers handle `Succeeded` when the SDKs have been initialized, `Degraded` has source when only part of the SDK fails, `Failed` holds the original exception when all SDKs fail, `Skipped` has a reason when consent does not allow advertising or has not configured the format, and `NotApplicable` on players other than Android/iOS. Developer uses Bootstrap's Retry to rerun the step. Pack only updates the consent of the running SDK when privacy changes, does not initialize the SDK itself.
+- Developers handle `Succeeded` when the SDKs have been initialized, `Degraded` has source when only part of the SDK fails, `Failed` holds the original exception when all SDKs fail, `Skipped` has a reason when consent does not allow advertising or has not configured the format, and `NotApplicable` on players other than Android/iOS. **On failure** in the Ads step on **Project Settings > RiseOn > Bootstrap** decides what follows a failure: by default the player is asked to try again and may go on without ads from the third failure. Pack only updates the consent of the running SDK when privacy changes, does not initialize the SDK itself.
 - **Manager class**: each project has a maximum of one class `partial` that installs `IAdsManager` , the place for the game's advertising rules. The class's fields appear in the Manager section of the page; pack creates instance in `AdsSdk.Boot` and calls `Started` after mediation is ready. Without a separate class, the pack runs `DefaultAdsManager` , which rules most studio games run (see " `DefaultAdsManager` "); If the game needs another rule, then copy it into a separate class.
 - **Tools for game rules**: `AdPacing` (spacing a format, field of manager), `AdCollapsiblePlan` and `AdCollapsiblePlan.Pick` (how to run collapsible, loading by weight), `AdsSdk.SetSuppressed` (block format, like when a player buys remove-ads), `AdsSdk.Launches` (how many times a game is opened on the device), `AdsSdk.SecondsSinceDisplay` (number of seconds since last format), `AdRemoteSetting<T>` (value on page, can be replaced by Remote Config key).
 - **Mediation**: an advertising SDK, a pure C# class that implements the format interfaces it serves ( `IAdMediationBanner` , `IAdMediationFullScreen` , `IAdMediationNativeCollapsible` ...). Every mediation class in the project has an entry in the page's Mediations list.

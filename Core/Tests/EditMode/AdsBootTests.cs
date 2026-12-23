@@ -12,8 +12,8 @@ using UnityEngine.TestTools;
 
 namespace RiseOn.Ads.Tests {
     public sealed class AdsBootTests {
-        [Test] public void StartupDefaultsToBackgroundAndRequiresConsent() {
-            Assert.That(AdsSdk.Boot.CreateDefaults().Background, Is.True);
+        [Test] public void StartupBlocksAndRequiresConsent() {
+            Assert.That(AdsSdk.Boot.CreateDefaults().Background, Is.False);
             var declaration = new BootDeclaration();
             AdsSdk.Boot.Declare(declaration);
             var required = (IEnumerable<BootStep>)typeof(BootDeclaration).GetField("required", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(declaration);

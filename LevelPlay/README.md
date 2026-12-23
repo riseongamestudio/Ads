@@ -45,7 +45,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads.levelplay": "4.0.0"
+    "com.riseon.ads.levelplay": "5.0.0"
   }
 }
 ```
@@ -83,7 +83,7 @@ This adapter needs no code. To check that it works, add it to a format under **F
 - LevelPlay revenue is reported in USD.
 - Test Suite: LevelPlay opens it only when `SetMetaData("is_test_suite", "enable")` runs before `LevelPlay.Init` . The Test Suite node in [ `AdsDebugger` ](https://github.com/riseongamestudio/Ads/blob/main/Core/Runtime/Debugger/README.md) for the first time on a machine only stores the `RiseOn.Ads.LevelPlay.TestSuite` flag in `PlayerPrefs` ; Next time you open the app, pack puts that metadata before `Init` and the Test Suite open button.
 
-Developer received LevelPlay initialization error via `AdsSdk.Boot` , including original code and message. Developers use Bootstrap's Retry after editing the app key or connecting; The adapter did not complete successfully when the SDK reported an initialization error.
+Developer received LevelPlay initialization error via `AdsSdk.Boot` , including original code and message. **On failure** in the Ads boot step decides what follows; The adapter did not complete successfully when the SDK reported an initialization error.
 
 ## Setting of SDK
 

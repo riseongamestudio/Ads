@@ -1,5 +1,9 @@
 # Change log
 
+## [8.0.0] - 2026-12-23
+
+- **Breaking:** needs RiseOn.Ads 12, and with it RiseOn.Bootstrap 9.
+
 ## [7.0.1] - 2026-12-23
 
 - Declare the dependency on `com.unity.ugui`.

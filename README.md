@@ -38,7 +38,7 @@ Dev uses remote key to install `com.riseon.remoteconfig`; Core itself recognizes
 
 ## Release
 
-Tag has package name prefix: `com.riseon.ads/1.0.0` , `com.riseon.ads.admob/1.0.0` ...
+Tag has package name prefix: `com.riseon.ads/12.0.0` , `com.riseon.ads.admob/5.0.0` ...
 
 ## License
 

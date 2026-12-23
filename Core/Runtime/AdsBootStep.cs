@@ -11,7 +11,13 @@ namespace RiseOn.Ads {
     internal enum AdsBootStage { Initialize }
 
     internal sealed class AdsBootStep : BootStep {
-        public override BootStepSettings CreateDefaults() { return new() { Background = true, Stages = { new("Initialize", "Starting advertising services") }, FailureTitle = "Ads unavailable", FailureMessage = "Advertising services could not start." }; }
+        public override BootStepSettings CreateDefaults() {
+            // Ads pay for the game, so it waits for them. After the third failure the player may go on: a broken setup is not the player's to fix.
+            return new() {
+                Stages  = { new("Initialize", "Starting advertising services") },
+                Options = new BootFailureOptions { OnFailure = BootFailureAction.AskPlayer, Title = "Can't connect", ContinueFromAttempt = 3 }
+            };
+        }
         public override string Name => "Ads";
         public override bool CanRetry => true;
         public override void Declare(BootDeclaration declaration) {
@@ -32,12 +38,8 @@ namespace RiseOn.Ads {
                 return BootResult.Canceled("Ads startup canceled.");
             } catch (Exception error) {
                 AdsSdk.StopStartup();
-                return BootResult.Failed(new BootFailure("RiseOn.Ads", error.GetType().Name, "Initialize", CreateDefaults().FailureTitle, CreateDefaults().FailureMessage, new[] { BootAction.Retry }, exception: error));
+                return BootResult.Failed(new BootFailure("RiseOn.Ads", error.GetType().Name, "Initialize", "Ads could not start", string.IsNullOrWhiteSpace(error.Message) ? error.GetType().Name : error.Message, exception: error));
             }
-        }
-        public override UniTask<BootResult> RecoverAsync(BootAction action, BootContext context, CancellationToken token) {
-            if (action is not BootAction.Retry) throw new InvalidOperationException("Ads startup only supports Retry.");
-            return ExecuteAsync(context, token);
         }
     }
 }

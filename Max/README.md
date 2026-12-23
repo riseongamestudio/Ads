@@ -46,7 +46,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "AppLovin MAX", "url": "https://unity.packages.applovin.com/", "scopes": ["com.applovin"] }
   ],
   "dependencies": {
-    "com.riseon.ads.max": "4.0.0"
+    "com.riseon.ads.max": "5.0.0"
   }
 }
 ```
