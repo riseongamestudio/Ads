@@ -1,5 +1,11 @@
 # Change log
 
+## [11.0.1] - 2026-12-23
+
+- Ads start when Remote Config does not load: each format uses the settings page's priorities and the manager the page's values. Before, the ad step failed and there were no ads.
+- Needs RiseOn.Bootstrap 8.
+- Declare the dependencies on `com.unity.ugui` and `com.unity.nuget.newtonsoft-json`.
+
 ## [11.0.0] - 2026-12-23
 
 - `ads.settings.priority.set` rejects a mediation id that Ads settings does not have. Before, a typing mistake was saved and the format showed no ads. The previews of the settings actions list the asset they change.

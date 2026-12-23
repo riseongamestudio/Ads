@@ -33,6 +33,7 @@ Package `com.riseon.ads.admob.native` , namespace `RiseOn.Ads.AdMob.Native` . Pa
 | [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Editor controls; every RiseOn package requires it |
 | `com.google.ads.mobile` | Automatic, OpenUPM registry | Google Mobile Ads SDK |
 | `com.riseon.ads` | Automatic, RiseOn registry | Shared preview renderer |
+| `com.unity.ugui` | Automatic, built into Unity | Editor preview |
 | `com.unity.modules.androidjni` | Automatic, built into Unity | Android bridge |
 | `com.unity.modules.uielements` | Automatic, built into Unity | Preview and debugger |
 | `com.unity.modules.imgui` | Automatic, built into Unity | Editor settings pages |
@@ -49,7 +50,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "7.0.0"
+    "com.riseon.ads.admob.native": "7.0.1"
   }
 }
 ```

@@ -17,7 +17,7 @@ namespace RiseOn.Ads {
         public override void Declare(BootDeclaration declaration) {
             declaration.Requires(ConsentSdk.Boot);
 #if ADS_SUPPORT_REMOTECONFIG
-            declaration.Requires(RemoteConfigSdk.Boot);
+            declaration.After(RemoteConfigSdk.Boot);
 #endif
             declaration.Stages<AdsBootStage>();
         }

@@ -23,12 +23,12 @@ namespace RiseOn.Ads {
             this.value = value;
         }
 
-        /// <summary>The key's value once one is picked, Remote Config's in-app default until that pack completes; else the page's.</summary>
+        /// <summary>The key's value once one is picked and Remote Config has loaded; else the page's.</summary>
         public T Value {
             get {
 #if ADS_SUPPORT_REMOTECONFIG
                 // The page reports a key removed from Remote Config, or of another type, and stops the build.
-                if (key.Id != 0) return ((RemoteKey) key.Id).Get<T>().Value;
+                if (key.Id != 0 && (RemoteConfigSdk.IsReady || RemoteConfigSdk.IsUnsupported)) return ((RemoteKey) key.Id).Get<T>().Value;
 #endif
                 return value;
             }

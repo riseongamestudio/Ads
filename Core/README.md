@@ -34,6 +34,8 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 | `com.riseon.serialization` | Automatic, RiseOn registry | Format and mediation settings |
 | `com.cysharp.unitask` | Automatic, OpenUPM registry | Async API |
 | `com.riseon.bootstrap` | Automatic, RiseOn registry | Initializes ads through `AdsSdk.Boot` |
+| `com.unity.ugui` | Automatic, built into Unity | Layout previews and safe-area helpers |
+| `com.unity.nuget.newtonsoft-json` | Automatic, Unity registry | CLI action input |
 | `com.unity.modules.uielements` | Automatic, built into Unity | Ad debugger |
 | `com.unity.modules.screencapture` | Automatic, built into Unity | Mock ad background in the Editor |
 | `com.unity.modules.audio` | Automatic, built into Unity | Sound of the mock ad |
@@ -56,7 +58,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads": "11.0.0"
+    "com.riseon.ads": "11.0.1"
   }
 }
 ```
@@ -79,7 +81,7 @@ Each adapter needs the registry of its SDK. Copy the block from the adapter's RE
 - ** `AdFullScreenFormat` **: full-screen formats, same value as `AdFormat` ; The function only serves full-screen ads ( `AdChain.Then` , `AdsSdk.ShowAsync` , `AdsSdk.CanShow` , event `Displayed` ) that receives this type, so it cannot transmit the wrong banner; collapsible has its own function ( `AdsSdk.CanShowCollapsible` ...). `ToFormat()` changed to `AdFormat` ; With a `AdFormat` , `IsFullScreen()` checks if it is full-screen before the dev chooses which `AdFullScreenFormat` to use.
 - **Preference list**: each format has a list of mediation ids, best first, common for Android and iOS, or separate for each platform when each platform uses a different mediation. An empty list disables that formatting. Latch order before mediation starts and holds throughout opening; Each mediation only loads formats that have its name. Mediation that is not on any list will not start. Try full-screen ads one by one and take the first mediation that has an available ad; banner, MRec and the native box get the first mediation that has been started, so mediations that do not have a platform's unit id do not appear in that platform's list.
 - **Formatting settings**: how the formatting appears (banner position and style, MRec position, native close button...) set once on the page, common to both platforms; Any mediation that serves that format will follow suit. The color of native ad depends on the device's light or dark theme, there is no setting.
-- **Key Remote Config**: any format that selects the Remote Config key at the end of the mediation row on its bar (see below) will read the list from that key, instead of the list on the page, before mediation starts.
+- **Key Remote Config**: any format that selects the Remote Config key at the end of the mediation row on its bar (see below) will read the list from that key, instead of the list on the page, before mediation starts. If Remote Config does not load, ads start with the list on the page.
 - **Consent**: pack [Consent](https://github.com/riseongamestudio/Consent) runs UMP + ATT via `ConsentSdk.Boot` . The pack gives `ConsentState` to each mediation before starting, and gives it back when the player changes their selection in the privacy form.
 - ** `AdChain` **: one or more full-screen ads connected together (interstitial then end card...). The black native full-screen cover is located under the ads of the chain: where the ad is not covered (rabbit ears...) and the space between the two ads is black, the game is not exposed, and the game stops until the last ad closes. Ads that the SDK reports closing via Unity's player loop (rewarded by AdMob on iOS) have no cover and no following steps. The chain has only one App Open ad with no curtain, the game is exposed around the ad; banner, MRec, and native tiles leave the screen during their display (see [Chain ](Runtime/Chain/README.md) ).
 - ** `AdCollapsibleChain` **: native collapsibles connected; The first ad slides in, the last ad slides out, there's no sliding between ads. Half-screen cover, panel background color according to the device's theme, only shown below the ad, not at the end. `AdsSdk.ShowCollapsibleAsync(plan)` builds a sequence according to the steps of a plan.

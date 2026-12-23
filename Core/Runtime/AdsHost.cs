@@ -270,7 +270,10 @@ namespace RiseOn.Ads {
                     var remote = await RemoteConfigSdk.Boot.WhenReady(token);
                     // Where Remote Config does not run, no ad SDK does either.
                     if (remote.Outcome is BootOutcome.NotApplicable) return;
-                    if (!RemoteConfigSdk.IsReady) throw new InvalidOperationException("Remote Config did not load, so the ad priorities are unknown. Check the result of RemoteConfigSdk.Boot.", remote.Failure?.Exception);
+                    if (!RemoteConfigSdk.IsReady) {
+                        Debug.LogWarning($"{nameof(AdsSdk)}: Remote Config did not load ({remote}), so ads start with the settings page's priorities");
+                        return;
+                    }
                 }
 
                 foreach (var (format, key) in context.settings.RemoteKeys) {

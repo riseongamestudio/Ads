@@ -1,5 +1,9 @@
 # Change log
 
+## [7.0.1] - 2026-12-23
+
+- Declare the dependency on `com.unity.ugui`.
+
 ## [7.0.0] - 2026-12-23
 
 - **Breaking:** ad events and callbacks now arrive on Unity's main thread; `RaisesEventsOnNativeThread` keeps a placement on the native thread.
