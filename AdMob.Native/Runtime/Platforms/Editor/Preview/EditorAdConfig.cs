@@ -59,7 +59,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                       , FullScreenLayout.EndCard => "Native End Card"
                       , _                        => "Native Interstitial"
                     }
-              , 0
               , default
               , default
               , true
