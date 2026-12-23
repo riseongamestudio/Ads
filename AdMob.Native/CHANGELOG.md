@@ -3,6 +3,7 @@
 ## [8.0.0] - 2026-12-23
 
 - **Breaking:** needs RiseOn.Ads 12, and with it RiseOn.Bootstrap 9.
+- **Breaking:** the events drop their `On` prefix like every other pack: `Loaded`, `LoadFailed`, `Paid`, `Displayed`, `DisplayFailed` (also on `RectAd`) and `Hidden`.
 
 ## [7.0.1] - 2026-12-23
 

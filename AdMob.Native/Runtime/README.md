@@ -18,13 +18,13 @@ Dev keeps placeholder under rect because `Show` can wait for ad. `Hide` returned
 
 | Result received by dev | Meaning and what devs do |
 |---|---|
-| `OnAdLoaded` | Loaded successfully; Use the cache number in `LoadedAdInfo` if status is needed. |
-| `OnAdLoadFailed`, SDK code other than 0 | Keep SDK code; Read `Message` to see the original error, pool status, and retry schedule. Don't consider every error a no-fill. |
-| `OnAdLoadFailed`, code -1 | Internal load error or SDK error code 0; SDK error keeps root code/domain if any and message in details. |
-|  `OnDisplayFailed` / `OnAdDisplayFailed` , code -2 or -1 | Presentation native failed or show request was denied; Read messages, check readiness and display before making new requests. |
+| `Loaded` | Loaded successfully; Use the cache number in `LoadedAdInfo` if status is needed. |
+| `LoadFailed`, SDK code other than 0 | Keep SDK code; Read `Message` to see the original error, pool status, and retry schedule. Don't consider every error a no-fill. |
+| `LoadFailed`, code -1 | Internal load error or SDK error code 0; SDK error keeps root code/domain if any and message in details. |
+|  `DisplayFailed` , code -2 or -1 | Presentation native failed or show request was denied; Read messages, check readiness and display before making new requests. |
 | `AdError.PoolStalled` (-3) | Five consecutive ads did not fit the positions they were applying for; dev edits size or media type. The pool tries again when there is an untried size. |
 
-Dev reads `AdInfo` from `OnAdPaid` to record source, unit, placement, value and currency; constructor is internal to the package. iOS sends the value in monetary units, Android converts micros to monetary units before calling back to the game.
+Dev reads `AdInfo` from `Paid` to record source, unit, placement, value and currency; constructor is internal to the package. iOS sends the value in monetary units, Android converts micros to monetary units before calling back to the game.
 
 ## Build and initialize
 
@@ -36,7 +36,7 @@ Dev creates ad after bootstrap `SubsystemRegistration` and after Google SDK init
 
 Dev coordinates the views of packs according to [class table ](../README.md#class-order) . Android adds a window that covers half the screen before the ad, then just hides/shows to keep the order. iOS uses level `layer.name` ; The editor places the game's canvas under the numbers `NativeAdEditorLayers` .
 
-Android full-screen ads use Activity to let the operating system pause Unity; iOS uses `UnityPause(1/0)` . Dev automatically pauses the game because `UnityPause` doesn't count owners. Preview unchanged `Time.timeScale` ; panel and rect do not pause. `OnAdDisplayed` of the panel will slide until the panel has finished sliding before it plays, then cooldown begins. RedirectOnClose is hidden immediately when switching to the SDK screen; The dev waits for the event instead of figuring out when to switch from the touch operation. The pack does not call itself click behavior that the SDK does not support.
+Android full-screen ads use Activity to let the operating system pause Unity; iOS uses `UnityPause(1/0)` . Dev automatically pauses the game because `UnityPause` doesn't count owners. Preview unchanged `Time.timeScale` ; panel and rect do not pause. `Displayed` of the panel will slide until the panel has finished sliding before it plays, then cooldown begins. RedirectOnClose is hidden immediately when switching to the SDK screen; The dev waits for the event instead of figuring out when to switch from the touch operation. The pack does not call itself click behavior that the SDK does not support.
 
 ## A11. Integration
 
@@ -50,16 +50,16 @@ Pack only takes care of loading and displaying ads. All game policies — ad rem
 | Collapsible (bottom half of curtain) | `HalfScreenAd` |  `HeightRatio` is the part of the screen that is covered |
 | List slot, MRec | `RectAd` | one instance per cell, size set to `SetSize`  |
 
--  `Format` is the placement name set by the game itself; It comes with `OnAdPaid` for the game to record revenue according to placement.
+-  `Format` is the placement name set by the game itself; It comes with `Paid` for the game to record revenue according to placement.
 - Any placement that displays the second ad right after the first ad closes (ad string) should be set to `CacheSize` 2; If the screen displays multiple cells at the same time, the cell's `CacheSize` is equal to the number of cells.
 - Overlay: call `Load()` once after creation; pack will reload and retry automatically. The box automatically loads from the moment it is created - created early so the ad can warm up before the box appears. Placements with the same ad unit id and mute mode share the same pool.
--  `Show()` when `IsReady()` ; Results returned via `OnAdDisplayed` / `OnAdDisplayFailed` / `OnAdHidden` .
+-  `Show()` when `IsReady()` ; Results returned via `Displayed` / `DisplayFailed` / `Hidden` .
 
 **Callback thread.** All pack events arrive on Unity's main thread unless the placement sets `RaisesEventsOnNativeThread`.
 
 **The thing behind the ad half the screen** . Any layer that must fit tightly to the edge of the panel (for example, a smooth screen to hold the place when the ad string changes ad) gets `HalfScreenAd.PanelHeight` the entire base unit, don't calculate it yourself. On Android that class must be window `TYPE_APPLICATION_SUB_PANEL` **added before** `Show` of ad, on the same side of the calling thread (so that the two post commands maintain order), and from there just hide/show; on iOS set the `1000` level according to the table.
 
-**Slip** . `Show(slideIn: true, ...)` : `OnAdDisplayed` fires when it misses, so anything you want to change when the admin *actually* goes on screen must wait for that event.
+**Slip** . `Show(slideIn: true, ...)` : `Displayed` fires when it misses, so anything you want to change when the admin *actually* goes on screen must wait for that event.
 
 **Um from uGUI.**
 - Each place is a `RectAd` : `SetSize(sizePx, roundCornerPx)` when the cell has been measured (recalled when the cell is resized), then `SetPosition(positionPx)` and `Show(onDisplayed)` ; `Hide()` when the cell leaves the screen or the screen containing it closes, `Dispose()` when the cell no longer exists.

@@ -127,11 +127,11 @@ public sealed class InterstitialExample : MonoBehaviour {
     private void Start() {
         var interstitial = new FullScreenAd(new FullScreenAd.Settings {
             AdUnitId = "ca-app-pub-xxxxxxxx/yyyyyyyy",   // your ad unit
-            Format   = "interstitial",                   // placement name, included with every OnAdPaid
+            Format   = "interstitial",                   // placement name, included with every Paid
             Close    = new CloseSettings { Cooldown = 3 },
         });
-        interstitial.OnAdPaid   += info => Debug.Log($"{info.Format}: {info.Value} {info.Currency}");
-        interstitial.OnAdHidden += () => Debug.Log("closed");
+        interstitial.Paid   += info => Debug.Log($"{info.Format}: {info.Value} {info.Currency}");
+        interstitial.Hidden += () => Debug.Log("closed");
         interstitial.Load();      // call once; the pack refills by itself
 
         // when needed
@@ -140,8 +140,8 @@ public sealed class InterstitialExample : MonoBehaviour {
 }
 ```
 
-- Results are displayed via `OnAdDisplayed` , `OnAdDisplayFailed` , `OnAdHidden` .
--  `OnAdLoadFailed` with `AdError.PoolStalled` (-3): 5 consecutive ads of a unit that does not fit anywhere that is asking for an ad, so the pack stops loading that unit. The error log records the sizes tried. Loosen the box or panel to make enough room; If the unit sends a video where the ad display is under 120dp, set the Media type of the ad unit to Image on AdMob. The pack is refilled when there is room, please ad in a size that has not been tried.
+- Results are displayed via `Displayed` , `DisplayFailed` , `Hidden` .
+-  `LoadFailed` with `AdError.PoolStalled` (-3): 5 consecutive ads of a unit that does not fit anywhere that is asking for an ad, so the pack stops loading that unit. The error log records the sizes tried. Loosen the box or panel to make enough room; If the unit sends a video where the ad display is under 120dp, set the Media type of the ad unit to Image on AdMob. The pack is refilled when there is room, please ad in a size that has not been tried.
 - Colors cannot be set: background, text and buttons according to the light and dark theme of the device; If the app card is open, the game will be behind. Rectangular panels and half-screen panels also carry the theme's face color.
 - For any placement that shows the second ad as soon as the first ad closes, set `CacheSize = 2` .
 -  `CloseSettings` determines the close button: timeout ( `Cooldown` ), button placement edge ( `CloseSide` ), clock position ( `TimerSide` ), whether clicking close opens an ad ( `RedirectOnClose` ); Can be changed later with `SetClose` .
@@ -171,8 +171,8 @@ public sealed class PanelExample : MonoBehaviour {
 
 - Dev uses `PanelHeight` to place content tightly behind the panel, according to **platform units**: pixels on Android, points on iOS, pixels `Screen` in Editor. Get this number right: height does not depend on creativity. When comparing by dp/pt, the dev uses `min(screenHeight, max(requestedSafeHeight + bottomInset, 15 + bottomInset, 32))` , with `requestedSafeHeight = normalizedRatio * screenHeight` and `bottomInset` as the bottom safe inset. Dev normalizes `HeightRatio` before multiplication: finite values ​​are clamped to `[0,1]` , while `NaN` or infinity uses `0.5` as `normalizedRatio` . Distinguish between safe height floor 15 dp/pt ( `NativeLayout.PanelFloor` ) and full view floor 32 dp/pt ( `NativeLayout.AdMin` ). When reconciling pixels, take into account that Android rounds the requested height to the nearest pixel and that Android/Editor rounds each floor level to the pixel.
 - Dev checks the panel at the resolved height when the creative is rendered. If the full view height lift platform requires a pre-limited step according to the screen, read the warning via `Log.w` on Android, `NSLog` on iOS or `Debug.LogWarning` in Editor. For example, with a safe height request of 20 pt and bottom inset of 20 pt, the dev receives `PanelHeight` 40 pt when the screen is high enough and there is no floor warning. Calculations with a normalized ratio that matches the most recent alarm ratio do not repeat the alarm; Another normalized ratio that generates warnings will allow the first ratio to warn again. Dev checks log with screen height 800 dp/pt, bottom inset 0, density/scale 1 and no warning ratio: string `0 -> 0.01 -> 0` gives `PanelHeight` 32 all three times and raises three warnings. Dev uses the nearest warning ratio rule when counting logs; The host does not save the set of all ratios reported during the session. The video does not fit these minimum heights so the panel is not displayed; dev increase `HeightRatio` to have enough room for at least 120 dp/pt media and content, or set the ad unit's Media type to Image on AdMob.
--  `slideIn` : panel slides up from the bottom edge. `OnAdDisplayed` fires when the slide is finished, the close button's timer starts counting from that moment; While sliding, every touch on the panel is swallowed.
--  `slideOutOnClose` : When the player presses close, the panel slides down. After sliding, the player fires `OnAdHidden` . Close style `RedirectOnClose` always hides immediately, does not slide.
+-  `slideIn` : panel slides up from the bottom edge. `Displayed` fires when the slide is finished, the close button's timer starts counting from that moment; While sliding, every touch on the panel is swallowed.
+-  `slideOutOnClose` : When the player presses close, the panel slides down. After sliding, the player fires `Hidden` . Close style `RedirectOnClose` always hides immediately, does not slide.
 - The panel does not change size when sliding, only the content is translated; The edge of the screen cuts off the exposed part.
 
 ### Pause
@@ -195,7 +195,7 @@ public sealed class RectExample : MonoBehaviour {
     public void Place(int widthPx, int heightPx, int xPx, int yPxFromTop) {
         var cell = new RectAd(new RectAd.Settings {
             AdUnitId  = "ca-app-pub-xxxxxxxx/zzzzzzzz",   // your ad unit
-            Format    = "in_feed",                        // placement name, included with every OnAdPaid
+            Format    = "in_feed",                        // placement name, included with every Paid
             CacheSize = 2,                                // ads kept ready
         });
 

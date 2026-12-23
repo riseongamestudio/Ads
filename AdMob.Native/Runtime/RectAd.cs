@@ -20,7 +20,7 @@ namespace RiseOn.Ads.AdMob.Native {
             public int CacheSize;
         }
 
-        public event Action<AdError> OnDisplayFailed;
+        public event Action<AdError> DisplayFailed;
 
         private bool          sized;
         private bool          visibleRequested;
@@ -135,7 +135,7 @@ namespace RiseOn.Ads.AdMob.Native {
                 lock (nativeAdStateLock) {
                     if (releasedManaged || !visibleRequested || generation != showGeneration) return;
                 }
-                var handler = OnDisplayFailed;
+                var handler = DisplayFailed;
                 if (handler == null) return;
 
                 AdError error = new(errorCode, errorMessage);

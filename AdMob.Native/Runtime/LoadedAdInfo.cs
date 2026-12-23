@@ -1,7 +1,7 @@
 ﻿namespace RiseOn.Ads.AdMob.Native {
     /// <summary>
     /// What a successful load has to say for itself.<br/>
-    /// It arrives with <c>OnAdLoaded</c> so a caller can log or measure the fill without asking the ad anything afterwards - by then the numbers have already moved on, because a load that leaves room in the cache starts the next one immediately.<br/>
+    /// It arrives with <c>Loaded</c> so a caller can log or measure the fill without asking the ad anything afterwards - by then the numbers have already moved on, because a load that leaves room in the cache starts the next one immediately.<br/>
     /// The load is the unit's pool's, shared by every format on the same ad unit id and mute policy: each of them hears it, and any of them may take the ad.
     /// </summary>
     public readonly struct LoadedAdInfo {

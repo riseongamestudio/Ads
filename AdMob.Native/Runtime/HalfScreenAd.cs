@@ -60,9 +60,9 @@ namespace RiseOn.Ads.AdMob.Native {
         public float PanelHeight => ResolvePanelHeight();
 
         /// <summary>
-        /// <paramref name="slideIn"/> brings the panel up from the bottom edge; OnAdDisplayed then fires once it has arrived, and the close countdown starts at that moment.<br/>
+        /// <paramref name="slideIn"/> brings the panel up from the bottom edge; Displayed then fires once it has arrived, and the close countdown starts at that moment.<br/>
         /// Touches on the panel are swallowed while it moves.<br/>
-        /// <paramref name="slideOutOnClose"/> sends it back down when the player closes it, and OnAdHidden fires once it has left.<br/>
+        /// <paramref name="slideOutOnClose"/> sends it back down when the player closes it, and Hidden fires once it has left.<br/>
         /// A close under RedirectOnClose never slides: the redirect is already taking the screen.
         /// </summary>
         public void Show(bool slideIn, bool slideOutOnClose) {

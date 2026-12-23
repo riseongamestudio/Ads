@@ -17,9 +17,9 @@ namespace RiseOn.Ads.AdMob.Native {
         // it earns, it goes away. Every list about an ad follows this - the
         // events here, the subscriptions, the handlers - so the order is
         // learned once.
-        public event Action<LoadedAdInfo> OnAdLoaded;
-        public event Action<AdError> OnAdLoadFailed;
-        public event Action<AdInfo> OnAdPaid;
+        public event Action<LoadedAdInfo> Loaded;
+        public event Action<AdError> LoadFailed;
+        public event Action<AdInfo> Paid;
 
         /// <summary>
         /// Where the game puts this placement.<br/>
@@ -66,7 +66,7 @@ namespace RiseOn.Ads.AdMob.Native {
           , int cachedCount
           , int cacheSize) {
             if (errorCode is LoadSuccessCode) {
-                var loaded = OnAdLoaded;
+                var loaded = Loaded;
                 if (loaded == null) return;
 
                 LoadedAdInfo info = new(cachedCount, cacheSize);
@@ -74,7 +74,7 @@ namespace RiseOn.Ads.AdMob.Native {
                 return;
             }
 
-            var handler = OnAdLoadFailed;
+            var handler = LoadFailed;
             if (handler == null) return;
 
             AdError error = new(errorCode, errorMessage);
@@ -86,7 +86,7 @@ namespace RiseOn.Ads.AdMob.Native {
           , string adUnitId
           , double value
           , string currencyCode) {
-            var handler = OnAdPaid;
+            var handler = Paid;
             if (handler == null) return;
 
             // Native reports the money and the network; only this side knows

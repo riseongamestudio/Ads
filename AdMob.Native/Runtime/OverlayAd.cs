@@ -16,9 +16,9 @@ namespace RiseOn.Ads.AdMob.Native {
         private const int ShowRejectedCode = -1;
 
         /// <summary>Presentation-side events of this placement.</summary>
-        public event Action OnAdDisplayed;
-        public event Action<AdError> OnAdDisplayFailed;
-        public event Action OnAdHidden;
+        public event Action Displayed;
+        public event Action<AdError> DisplayFailed;
+        public event Action Hidden;
 
         private IOverlayAdClient client;
         private bool showPendingOrActive;
@@ -202,7 +202,7 @@ namespace RiseOn.Ads.AdMob.Native {
         void IOverlayAdCallbacks.OnShowNotReady() {}
 
         void IOverlayAdCallbacks.OnDisplayed() {
-            DispatchFromNative(() => InvokeSafely(OnAdDisplayed));
+            DispatchFromNative(() => InvokeSafely(Displayed));
             // The replacement starts the moment this ad reaches the screen, so
             // the next placement finds one waiting instead of a load that only
             // began when this ad closed.
@@ -224,7 +224,7 @@ namespace RiseOn.Ads.AdMob.Native {
             // its replacement load; one on Unity's thread may run much later.
             Deliver(() => {
                 if (string.IsNullOrEmpty(errorMessage)) {
-                    InvokeSafely(OnAdHidden);
+                    InvokeSafely(Hidden);
                 } else {
                     RaiseDisplayFailed(ShowRejectedCode, errorMessage);
                 }
@@ -258,7 +258,7 @@ namespace RiseOn.Ads.AdMob.Native {
         private void RaiseDisplayFailed(int errorCode, string errorMessage) {
             AdError error = new(errorCode, errorMessage);
             Deliver(() => {
-                var handler = OnAdDisplayFailed;
+                var handler = DisplayFailed;
                 if (handler != null) InvokeSafely(() => handler(error));
             });
         }
