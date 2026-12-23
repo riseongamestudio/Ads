@@ -3,7 +3,7 @@
 ## [12.0.0] - 2026-12-23
 
 - **Breaking:** needs RiseOn.Bootstrap 9. What happens when the step fails is now chosen in the step's own settings on the Bootstrap page. By default the player is asked to try again, and may go on without ads from the third failure.
-- **Breaking:** the boot step no longer runs in the background: the game waits until ads have started. Turn on **Background** in the step to get the old behavior.
+- **Breaking:** a new boot step does not run in the background: the game waits until ads have started. A step already saved in the project keeps its choice, so turn off **Background** in it to get the new behavior.
 
 ## [11.0.1] - 2026-12-23
 
