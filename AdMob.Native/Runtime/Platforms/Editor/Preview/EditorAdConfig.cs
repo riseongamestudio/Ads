@@ -12,8 +12,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         internal float                     HeightRatio       { get; }
         /// <summary>The format's name, written on the creative.</summary>
         internal string                    FormatName        { get; }
-        /// <summary>Rect ads only: the cell's corner radius in pixels.</summary>
-        internal int                       RoundCornerPx     { get; }
         internal Vector2Int                PositionPx        { get; private set; }
         internal Vector2Int                SizePx            { get; }
         internal bool                      AllowsVideo       { get; }
@@ -26,7 +24,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
           , in CloseSettings controls
           , float heightRatio
           , string formatName
-          , int roundCornerPx
           , Vector2Int positionPx
           , Vector2Int sizePx
           , bool allowsVideo
@@ -36,7 +33,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             Close = controls;
             HeightRatio     = heightRatio;
             FormatName      = formatName;
-            RoundCornerPx   = Mathf.Max(0, roundCornerPx);
             PositionPx      = positionPx;
             SizePx          = sizePx;
             AllowsVideo     = allowsVideo;
@@ -74,15 +70,13 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             string adUnitId
           , Vector2Int positionPx
           , Vector2Int sizePx
-          , string format
-          , int roundCornerPx) {
+          , string format) {
             return new(
                 adUnitId
               , EditorAdMode.RectAd
               , default
               , default
               , format == "NATIVE_MREC" ? "Native MRec" : "Native In-Feed"
-              , roundCornerPx
               , positionPx
               , sizePx
               , true
@@ -104,7 +98,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
               , Close
               , HeightRatio
               , FormatName
-              , RoundCornerPx
               , PositionPx
               , SizePx
               , AllowsVideo

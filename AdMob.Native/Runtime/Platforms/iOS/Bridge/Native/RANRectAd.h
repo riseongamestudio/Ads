@@ -36,7 +36,6 @@ typedef struct {
                      y:(CGFloat)yPt
                  width:(CGFloat)widthPt
                 height:(CGFloat)heightPt
-           roundCorner:(CGFloat)roundCornerPt
             generation:(int32_t)generation;
 - (void)show:(int32_t)generation;
 - (void)hide:(int32_t)generation;

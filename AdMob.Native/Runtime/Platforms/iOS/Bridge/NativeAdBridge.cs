@@ -61,7 +61,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
           , int yPx
           , int widthPx
           , int heightPx
-          , int roundCornerPx
           , int generation);
         [DllImport("__Internal")]
         internal static extern void RANRectAdShow(IntPtr handle, int generation);

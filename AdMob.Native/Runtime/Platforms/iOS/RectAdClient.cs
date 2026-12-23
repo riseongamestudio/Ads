@@ -29,7 +29,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
               , NativeAdBridge.onRectAdPresentationFailedCallback);
         }
 
-        public void SetSize(Vector2Int sizePx, int roundCornerPx, int generation) {
+        public void SetSize(Vector2Int sizePx, int generation) {
             if (handle == IntPtr.Zero) return;
 
             NativeAdBridge.RANRectAdConfigure(
@@ -38,7 +38,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
               , positionPx.y
               , sizePx.x
               , sizePx.y
-              , roundCornerPx
               , generation);
         }
 

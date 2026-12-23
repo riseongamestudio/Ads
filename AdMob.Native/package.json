@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "com.google.ads.mobile": "11.5.0",
-    "com.riseon.ads": "12.0.0",
+    "com.riseon.ads": "13.0.0",
     "com.unity.ugui": "2.7.0",
     "com.unity.modules.androidjni": "1.0.0",
     "com.unity.modules.uielements": "1.0.0",

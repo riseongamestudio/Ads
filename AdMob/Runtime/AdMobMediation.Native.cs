@@ -181,17 +181,17 @@ namespace RiseOn.Ads.AdMob {
 
         // ---- In-feed and MRec
 
-        public INativeRect CreateInFeed(Vector2Int sizePx, int roundCornerPx) =>
-            CreateRectCell(AdFormat.NativeInFeed, nativeInFeed, inFeedCacheSize, sizePx, roundCornerPx);
+        public INativeRect CreateInFeed(Vector2Int sizePx) =>
+            CreateRectCell(AdFormat.NativeInFeed, nativeInFeed, inFeedCacheSize, sizePx);
 
-        public INativeRect CreateNativeMRec(Vector2Int sizePx, int roundCornerPx) =>
-            CreateRectCell(AdFormat.NativeMRec, nativeMRec, mRecCacheSize, sizePx, roundCornerPx);
+        public INativeRect CreateNativeMRec(Vector2Int sizePx) =>
+            CreateRectCell(AdFormat.NativeMRec, nativeMRec, mRecCacheSize, sizePx);
 
-        private INativeRect CreateRectCell(AdFormat format, AdUnitId unitId, int cacheSize, Vector2Int sizePx, int roundCornerPx) {
+        private INativeRect CreateRectCell(AdFormat format, AdUnitId unitId, int cacheSize, Vector2Int sizePx) {
             if (unitId.IsEmpty) return null;
 
             var ad = NewRectAd(format, unitId, cacheSize);
-            ad.SetSize(sizePx, roundCornerPx);
+            ad.SetSize(sizePx);
             ad.Paid        += info => ReportNativePaid(format, info);
             ad.DisplayFailed += error => LogDisplayFailed(format, error);
 

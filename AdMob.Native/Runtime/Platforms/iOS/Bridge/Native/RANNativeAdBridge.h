@@ -93,7 +93,6 @@ void RANRectAdConfigure(
       , int32_t yPx
       , int32_t widthPx
       , int32_t heightPx
-      , int32_t roundCornerPx
       , int32_t generation);
 void RANRectAdShow(void* handle, int32_t generation);
 void RANRectAdHide(void* handle, int32_t generation);

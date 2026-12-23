@@ -22,10 +22,9 @@ namespace RiseOn.Ads {
         private Action<NativeRectHandle> disposed;
         private INativeRect              cell;
 
-        internal NativeRectHandle(AdFormat format, Vector2Int sizePx, int roundCornerPx, Func<bool> canShow, Action<NativeRectHandle> disposed = null) {
+        internal NativeRectHandle(AdFormat format, Vector2Int sizePx, Func<bool> canShow, Action<NativeRectHandle> disposed = null) {
             Format        = format;
             SizePx        = sizePx;
-            RoundCornerPx = roundCornerPx;
             this.canShow  = canShow;
             this.disposed = disposed;
         }
@@ -33,7 +32,6 @@ namespace RiseOn.Ads {
         // What the cell is made with once a mediation serving the format started.
         internal AdFormat Format { get; }
         internal Vector2Int SizePx { get; }
-        internal int RoundCornerPx { get; }
         internal bool IsDisposed { get; private set; }
 
         /// <summary>A mediation's cell backs the handle; false until one serving the format started, and for good while the format is off.</summary>

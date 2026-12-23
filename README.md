@@ -38,7 +38,7 @@ To use Remote Config keys, install `com.riseon.remoteconfig`; Core detects it, b
 
 ## Release
 
-Tags are prefixed with the package name: `com.riseon.ads/12.0.0`, `com.riseon.ads.admob/5.0.0` ...
+Tags are prefixed with the package name: `com.riseon.ads/13.0.0`, `com.riseon.ads.admob/5.0.0` ...
 
 ## License
 

@@ -22,14 +22,13 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             format          = settings.Format;
         }
 
-        public void SetSize(Vector2Int sizePx, int roundCornerPx, int generation) {
+        public void SetSize(Vector2Int sizePx, int generation) {
             ReleasePreview();
             config = EditorAdConfig.CreateRectAd(
                 adUnitId
               , positionPx
               , sizePx
-              , format
-              , roundCornerPx);
+              , format);
         }
 
         public void SetPosition(Vector2Int newPositionPx) {

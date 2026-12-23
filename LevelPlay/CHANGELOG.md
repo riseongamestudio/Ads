@@ -2,7 +2,7 @@
 
 ## [5.0.0] - 2026-12-23
 
-- **Breaking:** needs RiseOn.Ads 12, and with it RiseOn.Bootstrap 9.
+- **Breaking:** needs RiseOn.Ads 13, and with it RiseOn.Bootstrap 9.
 
 ## [4.0.0] - 2026-12-23
 

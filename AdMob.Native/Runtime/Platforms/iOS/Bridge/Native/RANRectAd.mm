@@ -76,7 +76,6 @@ NSTimeInterval RANRectAdBackoffDelay(
                      y:(CGFloat)yPt
                  width:(CGFloat)widthPt
                 height:(CGFloat)heightPt
-           roundCorner:(CGFloat)roundCornerPt
             generation:(int32_t)generation {
     [RANBaseAd runOnMainThread:^{
         if (self.released) {
@@ -92,8 +91,7 @@ NSTimeInterval RANRectAdBackoffDelay(
         [self->_slot configureWithX:xPt
                                   y:yPt
                               width:widthPt
-                             height:heightPt
-                        roundCorner:roundCornerPt];
+                             height:heightPt];
     }];
 }
 

@@ -31,7 +31,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Android {
               , new object[] { listener });
         }
 
-        public void SetSize(Vector2Int sizePx, int roundCornerPx, int generation) {
+        public void SetSize(Vector2Int sizePx, int generation) {
             javaObject?.Call(
                 JavaConfigureMethod
               , AndroidApplication.currentActivity
@@ -39,7 +39,6 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Android {
               , positionPx.y
               , sizePx.x
               , sizePx.y
-              , roundCornerPx
               , generation);
         }
 

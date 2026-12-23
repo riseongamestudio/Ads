@@ -41,16 +41,15 @@ namespace RiseOn.Ads.AdMob.Native {
         }
 
         /// <summary>
-        /// Sizes the rect in pixels. The shared native layout recipe controls its 12 dp/pt frame radius.<br/>
-        /// The <paramref name="roundCornerPx"/> argument does not override the native recipe.
+        /// Sizes the rect in pixels. The shared native layout recipe fixes its 12 dp/pt frame radius.
         /// </summary>
-        public void SetSize(Vector2Int sizePx, int roundCornerPx = 0) {
+        public void SetSize(Vector2Int sizePx) {
             lock (nativeAdStateLock) {
                 if (releasedManaged) return;
 
                 pendingOnDisplayed = null;
                 visibleRequested = false;
-                client?.SetSize(sizePx, Mathf.Max(0, roundCornerPx), ++showGeneration);
+                client?.SetSize(sizePx, ++showGeneration);
                 sized = true;
             }
         }

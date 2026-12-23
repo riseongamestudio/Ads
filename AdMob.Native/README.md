@@ -212,7 +212,7 @@ public sealed class RectExample : MonoBehaviour {
 - A hidden slot keeps no ad it has not displayed: `Hide` returns it to the stock for another slot. An ad that was on screen for less than 4 seconds stays for the next time this slot shows.
 - Call `SetSize` before `SetPosition` and `Show`. Calling `SetSize` again hides the slot; call `Show` again to display it at the new size. `Hide`, `SetSize` and `Dispose` cancel a pending `onDisplayed`; a callback from an old show never completes a new one.
 - Show a slot only when it is fully inside the viewport. The pack draws nothing without an ad, so keep your own placeholder under the slot.
-- To measure a uGUI slot and convert it to pixels, see [Integration](Runtime/README.md#integration). The corner radius is fixed at 12 dp/pt by the in-feed layout; `roundCornerPx` does not change it.
+- To measure a uGUI slot and convert it to pixels, see [Integration](Runtime/README.md#integration). The corner radius is fixed at 12 dp/pt by the in-feed layout.
 
 ### In the Editor
 

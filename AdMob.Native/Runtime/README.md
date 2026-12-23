@@ -64,7 +64,7 @@ The pack only loads and shows ads. All game rules (remove-ads purchase, frequenc
 **From uGUI.**
 - One `RectAd` per slot: call `SetSize(sizePx)` once the slot is measured (and again when it resizes), then `SetPosition(positionPx)` and `Show(onDisplayed)`; `Hide()` when the slot leaves the screen or its screen closes, `Dispose()` when the slot is gone.
 - Measure the slot after `Canvas.ForceUpdateCanvases()`. On a Screen Space Overlay canvas, the world coordinates of a `RectTransform` are screen pixels: multiply the corners of the rect (minus padding) by `localToWorldMatrix`. The pack takes a **top-left origin**, so `y = Screen.height − top`.
-- `roundCornerPx` has no effect: the corner radius is fixed at 12 dp/pt.
+- The corner radius is fixed at 12 dp/pt.
 - Show only when the slot is **entirely** in the viewport; if it is clipped, hide it.
 - The pack draws nothing without an ad, so keep a placeholder of your own under the slot.
 

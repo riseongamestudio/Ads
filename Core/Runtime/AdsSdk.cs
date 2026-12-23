@@ -264,10 +264,10 @@ namespace RiseOn.Ads {
         /// Call after AdsSdk.Boot reports ready; the handle binds to the best initialized mediation.<br/>
         /// While the format is suppressed the block stays off, and comes back once that is lifted.
         /// </summary>
-        public static NativeRectHandle CreateNativeMRec(Vector2Int sizePx, int roundCornerPx = 0) => Host.CreateNativeRect(AdFormat.NativeMRec, sizePx, roundCornerPx);
+        public static NativeRectHandle CreateNativeMRec(Vector2Int sizePx) => Host.CreateNativeRect(AdFormat.NativeMRec, sizePx);
 
         /// <summary>As <see cref="CreateNativeMRec"/>, an in-feed cell.</summary>
-        public static NativeRectHandle CreateNativeInFeed(Vector2Int sizePx, int roundCornerPx = 0) => Host.CreateNativeRect(AdFormat.NativeInFeed, sizePx, roundCornerPx);
+        public static NativeRectHandle CreateNativeInFeed(Vector2Int sizePx) => Host.CreateNativeRect(AdFormat.NativeInFeed, sizePx);
 
         #endregion
 

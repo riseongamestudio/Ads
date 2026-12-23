@@ -616,8 +616,8 @@ namespace RiseOn.Ads {
             shownMRec = null;
         }
 
-        public NativeRectHandle CreateNativeRect(AdFormat format, Vector2Int sizePx, int roundCornerPx) {
-            var handle = new NativeRectHandle(format, sizePx, roundCornerPx, () => rectAdsHidden == 0 && !AdsSdk.IsSuppressed(format), disposed => handles.Remove(disposed));
+        public NativeRectHandle CreateNativeRect(AdFormat format, Vector2Int sizePx) {
+            var handle = new NativeRectHandle(format, sizePx, () => rectAdsHidden == 0 && !AdsSdk.IsSuppressed(format), disposed => handles.Remove(disposed));
             handles.Add(handle);
             if (!TryBind(handle)) unbound.Add(handle);
             return handle;
@@ -648,8 +648,8 @@ namespace RiseOn.Ads {
             if (!IsInitialized) return false;
 
             var cell = handle.Format is AdFormat.NativeMRec
-                ? First<IAdMediationNativeMRec>(handle.Format)?.CreateNativeMRec(handle.SizePx, handle.RoundCornerPx)
-                : First<IAdMediationNativeInFeed>(handle.Format)?.CreateInFeed(handle.SizePx, handle.RoundCornerPx);
+                ? First<IAdMediationNativeMRec>(handle.Format)?.CreateNativeMRec(handle.SizePx)
+                : First<IAdMediationNativeInFeed>(handle.Format)?.CreateInFeed(handle.SizePx);
             if (cell == null) return false;
 
             handle.Bind(cell);

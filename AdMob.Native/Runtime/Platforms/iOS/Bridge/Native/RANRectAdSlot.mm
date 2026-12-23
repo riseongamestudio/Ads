@@ -31,7 +31,6 @@ static const NSTimeInterval kRANNoTimestamp = -1;
 @property (nonatomic) CGFloat y;
 @property (nonatomic) CGFloat width;
 @property (nonatomic) CGFloat height;
-@property (nonatomic) CGFloat roundCorner;
 @end
 
 @implementation RANRectAdSlotRect
@@ -112,22 +111,19 @@ static NSTimeInterval RANNow(void) {
 - (void)configureWithX:(CGFloat)xPt
                      y:(CGFloat)yPt
                  width:(CGFloat)widthPt
-                height:(CGFloat)heightPt
-           roundCorner:(CGFloat)roundCornerPt {
+                height:(CGFloat)heightPt {
     RANRectAdSlotRect *newRect = [[RANRectAdSlotRect alloc] init];
     newRect.x = xPt;
     newRect.y = yPt;
     newRect.width = MAX(1, widthPt);
     newRect.height = MAX(1, heightPt);
-    newRect.roundCorner = MAX(0, roundCornerPt);
     RANRectAdSlotRect *oldRect = _rect;
     BOOL rectChanged = _configured
             && (oldRect == nil
                     || oldRect.x != newRect.x
                     || oldRect.y != newRect.y
                     || oldRect.width != newRect.width
-                    || oldRect.height != newRect.height
-                    || oldRect.roundCorner != newRect.roundCorner);
+                    || oldRect.height != newRect.height);
 
     _visibleRequested = NO;
     [_refreshTimer invalidate];
@@ -367,7 +363,6 @@ static NSTimeInterval RANNow(void) {
                                          width:_rect.width
                                         height:_rect.height
                                backgroundColor:(int32_t)RANThemeSurface()
-                                   roundCorner:_rect.roundCorner
                                       listener:self];
     entry.presentation = presentation;
     _materializingEntry = entry;

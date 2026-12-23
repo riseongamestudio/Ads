@@ -10,7 +10,7 @@
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.ads": "12.0.0",
+    "com.riseon.ads": "13.0.0",
     "com.riseon.core": "8.1.0",
     "com.applovin.mediation.ads": "8.6.5",
     "com.riseon.consent": "9.0.0",

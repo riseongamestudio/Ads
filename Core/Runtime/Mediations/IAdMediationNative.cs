@@ -4,7 +4,7 @@ using UnityEngine;
 namespace RiseOn.Ads {
     public interface IAdMediationNativeInFeed : IAdMediation {
         /// <summary>A cell the game places in pixels from the screen's top-left corner; it holds an ad only while shown.</summary>
-        INativeRect CreateInFeed(Vector2Int sizePx, int roundCornerPx);
+        INativeRect CreateInFeed(Vector2Int sizePx);
     }
 
     /// <summary>A native ad in a rect the game places, from <see cref="IAdMediationNativeInFeed"/> or <see cref="IAdMediationNativeMRec"/>.</summary>
@@ -18,7 +18,7 @@ namespace RiseOn.Ads {
     /// <summary>The native MRec: native ad blocks the game places, each of its own size, on the format's own ad unit.</summary>
     public interface IAdMediationNativeMRec : IAdMediation {
         /// <summary>A block the game places in pixels from the screen's top-left corner; it holds an ad only while shown.</summary>
-        INativeRect CreateNativeMRec(Vector2Int sizePx, int roundCornerPx);
+        INativeRect CreateNativeMRec(Vector2Int sizePx);
     }
 
     /// <summary>The collapsible: a native ad over the bottom part of the screen that slides in and out.</summary>

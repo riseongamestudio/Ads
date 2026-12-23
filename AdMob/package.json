@@ -10,7 +10,7 @@
     "name": "RiseOn"
   },
   "dependencies": {
-    "com.riseon.ads": "12.0.0",
+    "com.riseon.ads": "13.0.0",
     "com.riseon.ads.admob.native": "8.0.0",
     "com.riseon.core": "8.1.0",
     "com.google.ads.mobile": "11.5.0",

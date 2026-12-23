@@ -79,7 +79,6 @@ void RANRectAdConfigure(
       , int32_t yPx
       , int32_t widthPx
       , int32_t heightPx
-      , int32_t roundCornerPx
       , int32_t generation) {
     if (handle == NULL) return;
     RANRectAd *ad = (__bridge RANRectAd *)handle;
@@ -87,7 +86,6 @@ void RANRectAdConfigure(
                      y:RANPointsFromPixels(yPx)
                  width:RANPointsFromPixels(widthPx)
                 height:RANPointsFromPixels(heightPx)
-           roundCorner:RANPointsFromPixels(roundCornerPx)
             generation:generation];
 }
 

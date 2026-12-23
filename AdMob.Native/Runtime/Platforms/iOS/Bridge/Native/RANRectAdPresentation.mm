@@ -36,7 +36,6 @@ static void *kRANRootBoundsContext = &kRANRootBoundsContext;
     CGFloat _requestedWidth;
     CGFloat _requestedHeight;
     int32_t _backgroundColor;
-    CGFloat _roundCorner;
     __weak id<RANRectAdPresentationListener> _listener;
 
     RANNativeAdSurface *_surface;
@@ -69,7 +68,6 @@ static void *kRANRootBoundsContext = &kRANRootBoundsContext;
                                      width:(CGFloat)widthPt
                                     height:(CGFloat)heightPt
                            backgroundColor:(int32_t)backgroundColor
-                               roundCorner:(CGFloat)roundCornerPt
                                   listener:(id<RANRectAdPresentationListener>)listener {
     self = [super initWithFrame:CGRectZero];
     if (self == nil) return nil;
@@ -81,11 +79,6 @@ static void *kRANRootBoundsContext = &kRANRootBoundsContext;
     _requestedWidth = MAX(1, widthPt);
     _requestedHeight = MAX(1, heightPt);
     _backgroundColor = backgroundColor;
-    // A radius past half the short side is a pill that no longer has
-    // straight edges to inset from; the cell caps it there.
-    _roundCorner = MAX(
-            0
-          , MIN(roundCornerPt, MIN(_requestedWidth, _requestedHeight) / 2));
     _listener = listener;
     _visibleRequested = YES;
     self.backgroundColor=UIColor.clearColor;

@@ -81,7 +81,6 @@ final class RectAdPresentation extends FrameLayout
           , int yPx
           , int widthPx
           , int heightPx
-          , int roundCornerPx
           , NativeAdPresentation.Listener listener) {
         super(activity);
         this.activity = activity;

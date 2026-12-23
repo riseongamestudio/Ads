@@ -78,7 +78,6 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
           , int yPx
           , int widthPx
           , int heightPx
-          , int roundCornerPx
           , int generation) {
         main.post(() -> {
             if (released) {
@@ -94,7 +93,7 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
 
             AdoptActivity(currentActivity);
             showGeneration = generation;
-            slot.Configure(xPx, yPx, widthPx, heightPx, roundCornerPx);
+            slot.Configure(xPx, yPx, widthPx, heightPx);
         });
     }
 

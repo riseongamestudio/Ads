@@ -41,24 +41,21 @@ final class RectAdSlot {
         final int yPx;
         final int widthPx;
         final int heightPx;
-        final int roundCornerPx;
 
         SlotRect(
                 int xPx
               , int yPx
               , int widthPx
-              , int heightPx
-              , int roundCornerPx) {
+              , int heightPx) {
             this.xPx = xPx;
             this.yPx = yPx;
             this.widthPx = Math.max(1, widthPx);
             this.heightPx = Math.max(1, heightPx);
-            this.roundCornerPx = Math.max(0, roundCornerPx);
         }
 
         SlotRect WithPosition(int newXPx, int newYPx) {
             return new SlotRect(
-                    newXPx, newYPx, widthPx, heightPx, roundCornerPx);
+                    newXPx, newYPx, widthPx, heightPx);
         }
     }
 
@@ -111,10 +108,9 @@ final class RectAdSlot {
             int xPx
           , int yPx
           , int widthPx
-          , int heightPx
-          , int roundCornerPx) {
+          , int heightPx) {
         SlotRect newRect = new SlotRect(
-                xPx, yPx, widthPx, heightPx, roundCornerPx);
+                xPx, yPx, widthPx, heightPx);
         boolean rectChanged = configured && !HasSameRect(rect, newRect);
 
         visibleRequested = false;
@@ -352,7 +348,6 @@ final class RectAdSlot {
                       , rect.yPx
                       , rect.widthPx
                       , rect.heightPx
-                      , rect.roundCornerPx
                       , new NativeAdPresentation.Listener() {
                             @Override
                             public void OnReady() {
@@ -932,8 +927,7 @@ final class RectAdSlot {
                 && first.xPx == second.xPx
                 && first.yPx == second.yPx
                 && first.widthPx == second.widthPx
-                && first.heightPx == second.heightPx
-                && first.roundCornerPx == second.roundCornerPx;
+                && first.heightPx == second.heightPx;
     }
 
     private static String Describe(DisplayEntry entry) {

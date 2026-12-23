@@ -2,8 +2,9 @@
 
 ## [8.0.0] - 2026-12-23
 
-- **Breaking:** needs RiseOn.Ads 12, and with it RiseOn.Bootstrap 9.
+- **Breaking:** needs RiseOn.Ads 13, and with it RiseOn.Bootstrap 9.
 - **Breaking:** the events drop their `On` prefix like every other pack: `Loaded`, `LoadFailed`, `Paid`, `Displayed`, `DisplayFailed` (also on `RectAd`) and `Hidden`.
+- **Breaking:** `RectAd.SetSize` takes only the size. `roundCornerPx` changed nothing: the corner is always 12 dp/pt.
 
 ## [7.0.1] - 2026-12-23
 

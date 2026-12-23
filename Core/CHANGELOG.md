@@ -1,5 +1,11 @@
 # Change log
 
+## [13.0.0] - 2026-12-23
+
+- **Breaking:** `AdsSdk.CreateNativeMRec` and `CreateNativeInFeed` take only the size. The `roundCornerPx` parameter changed nothing: native slots always have a 12 dp/pt corner. `IAdMediationNativeMRec.CreateNativeMRec` and `IAdMediationNativeInFeed.CreateInFeed` lose it too.
+- The error about the Editor ad layers names the field as the page does, **Editor Previews**.
+- The README is rewritten and matches the code: the issue boxes' button is **Fix**, and a call made before ads are ready is remembered.
+
 ## [12.0.0] - 2026-12-23
 
 - **Breaking:** needs RiseOn.Bootstrap 9. What happens when the step fails is now chosen in the step's own settings on the Bootstrap page. By default the player is asked to try again, and may go on without ads from the third failure.

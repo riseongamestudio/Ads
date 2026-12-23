@@ -27,8 +27,7 @@ NSTimeInterval RANRectAdBackoffDelay(
 - (void)configureWithX:(CGFloat)xPt
                      y:(CGFloat)yPt
                  width:(CGFloat)widthPt
-                height:(CGFloat)heightPt
-           roundCorner:(CGFloat)roundCornerPt;
+                height:(CGFloat)heightPt;
 - (void)show;
 - (void)hide;
 - (void)setPositionX:(CGFloat)xPt y:(CGFloat)yPt;
