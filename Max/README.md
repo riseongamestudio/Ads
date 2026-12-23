@@ -1,6 +1,6 @@
 # RiseOn.Ads.Max
 
-Mediation AppLovin MAX for `com.riseon.ads`.
+AppLovin MAX mediation for `com.riseon.ads`.
 
 Package `com.riseon.ads.max`, namespace `RiseOn.Ads.Max`, mediation id `max`.
 
@@ -12,7 +12,7 @@ Package `com.riseon.ads.max`, namespace `RiseOn.Ads.Max`, mediation id `max`.
 - [Quick start](#quick-start)
 - [Format](#format)
 - [Things to know](#things-to-know)
-- [Setting of SDK](#setting-of-sdk)
+- [SDK settings](#sdk-settings)
 - [Network](#network)
 - [Components](#components)
 - [Change log](#change-log)
@@ -58,66 +58,62 @@ Local: set the dependency to a `file:` path, `"com.riseon.ads.max": "file:D:/pat
 
 ## Overview
 
-Integrating developers use this adapter via Ads Core: Core waits for consent, selects mediation according to the order of each format and starts the Ads manager. Dev maintains the adapter and fixes configuration transitions and SDK callbacks in Runtime.
+You use this adapter through Ads Core: Core waits for consent, picks a mediation in the order you set for each format, and starts the Ads manager. Maintainers change the settings conversion and SDK callbacks in Runtime.
 
 ## Quick start
 
-Open **RiseOn > Ads** and configure the **SDK Key** in the embedded AppLovin settings, plus Android and iOS ad unit IDs for each required format. The SDK Key is stored in AppLovin's settings; the ad unit IDs are configured per platform.
+Open **RiseOn > Ads** and enter the **SDK Key** in the AppLovin settings shown there, plus the Android and iOS ad unit IDs for each format you need. The SDK Key is stored in AppLovin's settings; ad unit IDs are set per platform.
 
-In **Formats**, choose the mediation order for each required format; an empty list disables that format. Fix the configuration errors shown at the top of the Ads page before building. Use the Ads manager described in the [Ads Core guide](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) to request ads.
+In **Formats**, choose the mediation order for each format you need; an empty list turns that format off. Fix the errors shown at the top of the Ads page before you build. Request ads through the Ads manager described in the [Ads Core guide](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md).
 
-This adapter's ad unit fields do not expose the per-platform **Test** toggle used by fields with vendor test-unit IDs, such as AdMob's. Open MAX's **Mediation Debugger** through `AdsDebugger` to inspect the SDK integration; this is separate from selecting a test ad unit.
+These ad unit fields have no per-platform **Test** toggle like the ones with vendor test units (for example AdMob's). Open MAX's **Mediation Debugger** through `AdsDebugger` to inspect the SDK integration; that does not select a test ad unit.
 
 This adapter needs no code. To check that it works, add it to a format under **Formats**, build to a device and show that format from **AdsDebugger**.
 
 ## Format
 
- `Banner` , `MRec` , `Interstitial` , `Rewarded` , `AppOpen` . Each format has its own ad unit id for Android and iOS.
+`Banner`, `MRec`, `Interstitial`, `Rewarded`, `AppOpen`. Each format has its own ad unit ID for Android and iOS.
 
 ## Things to know
 
-- The SDK's event arrives on the SDK's thread ( `InvokeEventsOnUnityMainThread = false` ), so ad MAX is headed by a `AdChain` . MAX only calls the API on the Unity thread, so it doesn't come after any other step.
-- Consent: `SetHasUserConsent` and `SetDoNotSell` according to general status.
-- Game for children (Child Directed in RiseOn > Consent): Ads page reports an error with a button to open Consent and block building when the target uses MAX; The runtime also does not start and logs errors, because AppLovin's terms prohibit creating SDKs for children. Remove MAX from that game's priority list.
-- MAX revenue is reported in USD.
-- The game placement transmitted when displaying a full-screen ad goes into `MaxSdk.Show…` , so the MAX dashboard separates data according to that placement.
+- SDK events arrive on the SDK thread (`InvokeEventsOnUnityMainThread = false`), so a MAX ad can be the first step of an `AdChain`. MAX must be called from Unity's thread, so it cannot be a later step.
+- Consent: the adapter sets `SetHasUserConsent` and `SetDoNotSell` from the consent result.
+- Child-directed games (Child Directed in RiseOn > Consent): AppLovin's terms forbid starting its SDK for children. The Ads page shows an error, a build that uses MAX fails, and the adapter does not start and logs the error. Remove MAX from that game's priority lists.
+- MAX reports revenue in USD.
+- The placement you pass for a full-screen ad goes into `MaxSdk.Show…`, so the MAX dashboard splits data by that placement.
 
-## Setting of SDK
+## SDK settings
 
-Under mediation on the **RiseOn > Ads** page show, read and write directly to the SDK file `AppLovinSettings` :
+The mediation section on the **RiseOn > Ads** page reads and writes the SDK file `AppLovinSettings` directly:
 
 | Item | Meaning |
 |---|---|
-| SDK Key | Get it from MAX dashboard: Account > General > Keys |
-| Ad Review | "Enable MAX Ad Review" by AppLovin |
-| AdMob App ID | App id AdMob that MAX's Google adapter needs. It's the box on page **RiseOn > Consent**: every edit is the same, and the Consent pack records it in `AppLovinSettings`  |
+| SDK Key | From the MAX dashboard: Account > General > Keys |
+| Ad Review | AppLovin's "Enable MAX Ad Review" |
+| AdMob App ID | The AdMob app ID that MAX's Google adapter needs. It is the same box as on the **RiseOn > Consent** page, and Consent writes it into `AppLovinSettings` |
 
-**MAX's Consent flow must be turned off** (Integration Manager > Privacy Settings), because it displays the ATT form and popup again. When it's on, the **RiseOn > Consent** page shows an error with a **Turn it off** button, and the build stops.
+**Turn off MAX's consent flow** (Integration Manager > Privacy Settings), or the ATT form and popup appear twice. While it is on, the **RiseOn > Consent** page shows an error with a **Turn it off** button, and the build stops.
 
-**Build iOS pulls libraries through CocoaPods.** Many AppLovin adapters write versions of Swift packages that External Dependency Manager cannot read, such as `8.2.1.0.0` and `{IOS_ADAPTER_VERSION}` . When EDM enabled Swift Package Manager (Assets > External Dependency Manager > iOS Resolver > Settings), its resolve step failed after export, and the Xcode project was missing iOS libraries. At that time, the top of the **RiseOn > Ads** page had an error with the names of those packages and the **Use CocoaPods** button (turn off EDM's Swift Package Manager), and the iOS build stopped.
+**Build iOS libraries through CocoaPods.** Many AppLovin adapters name Swift package versions that External Dependency Manager cannot read, such as `8.2.1.0.0` and `{IOS_ADAPTER_VERSION}`. If EDM has Swift Package Manager on (Assets > External Dependency Manager > iOS Resolver > Settings), its resolve step fails after export and the Xcode project lacks the iOS libraries. The **RiseOn > Ads** page then shows an error naming those packages, and the iOS build stops until you turn EDM's Swift Package Manager off.
 
 ## Network
 
-The **Networks** subsection of mediation (pre-folded) is the network list in AppLovin's Integration Manager. If the Ads page is open without a list, the pack will be read immediately from AppLovin's server, even if the item is still folded. Unity compile loses the list; pack reads again when the page opens or when the Networks bar appears on the page. ↻ button on the readback bar.
+The **Networks** section of the mediation (folded by default) lists the networks from AppLovin's Integration Manager.
 
-- Each line: network name; The adapter version in the project depends on each platform, for example `Android 25.5.0.0, iOS 13.13.0.6` , or **Not installed**; When AppLovin reports a newer version, add an arrow to that version. The name has a tooltip when AppLovin reports that the adapter is not running with the MAX plugin in the project.
-- Button at the end of the line: **Install** when not installed, **Update** when a newer version is available, **Uninstall** when installed. **Update All** on the bar updates all old adapters one by one, like **Upgrade All** of Integration Manager; dimmed when there are no old adapters.
-- Select multiple lines: click on an empty line to select that line alone, click again to deselect; Ctrl (macOS: Cmd) adds or removes each line; Shift selects the entire range from the previous line, Ctrl+Shift adds that range to the currently selected lines. When the item is open and has two or more lines selected, the bar replaces **Update All** with buttons for them: **Install n** (line not installed), **Update n** (line with newer version), **Uninstall n** (line uninstalled), each button appears only when there is a matching line; tooltip lists names. Install and update to the latest version. Install and update run one after another as **Update All**; remove all lines in a request when the plugin is a package. After clicking, deselect.
-- Installing and updating calls the Integration Manager installation function. The MAX plugin is in `Assets` , then that function loads and imports the adapter into `Assets` . MAX plugin is a package, the function writes the adapter's packages into the manifest, then the package sends a Package Manager request with those packages, to know when it is completed and the reason for the error.
-- Uninstalling: plugins in `Assets` calls the Integration Manager's uninstall function; If a plugin is a package, pack sends a request to remove network packages that the manifest records directly (AppLovin's remove function removes their beta version, pack does not). Plugin is a package that if the network does not have any package in the manifest, its line does not have **Uninstall**.
-- A plugin is a package, so while AppLovin's installation function resolves, the Editor does not respond (measured on a test project, installing Moloco: about 14 seconds); The button just pressed has been rotated before.
-- AppLovin's package does not have a signature, so after installing Unity, the **Missing Signature** box appears. That's Unity's box, not the pack's.
-- While waiting, the button just clicked rotates in place (hover the mouse over to record the running job) and all install and uninstall buttons on the page fade out. If a plugin is a package, if the request has an error, the Console reports `<operation> failed: …` , like `Installing Pangle failed: …` .
-- Unable to select version: Integration Manager only brings the latest version of each adapter.
-- If you can't read the list, it says check your network connection.
+- Opening the Ads page reads the list from AppLovin's server, even with the section folded. A Unity compile drops it; it is read again when the page shows the Networks bar. The ↻ button reads it again too. If it cannot be read, you are told to check your connection.
+- Each row: network name and the adapter version per platform, for example `Android 25.5.0.0, iOS 13.13.0.6`, or **Not installed**, with an arrow to a newer version when AppLovin reports one. A tooltip on the name appears when AppLovin reports that the adapter does not work with the MAX plugin in the project.
+- **Install**, **Update**, **Uninstall**, **Update All** and the buttons for selected rows do not change packages themselves: each opens AppLovin's Integration Manager, where you install, update or remove adapters.
+- Selecting rows: click a row to select only it, click again to deselect; Ctrl (macOS: Cmd) adds or removes one row; Shift selects the range from the last clicked row, Ctrl+Shift adds that range.
+- AppLovin packages are unsigned, so after an install Unity shows its **Missing Signature** box. It is Unity's, not the pack's.
+- You cannot choose a version here: the Integration Manager offers only the latest of each adapter.
 
 ## Components
 
-| Component | Audience |
+| Component | For |
 |---|---|
-| [Runtime](Runtime) | Dev maintains adapter and callback SDK |
-| [Editor](Editor) | Dev configures SDK, network and errors before build |
-| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev integrates manager, format and ad chain |
+| [Runtime](Runtime) | Maintainers: the adapter and SDK callbacks |
+| [Editor](Editor) | SDK settings, networks and pre-build errors |
+| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | You, to use the manager, formats and ad chain |
 
 ## Change log
 
@@ -125,7 +121,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in the Bootstrap profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+You set when Ads initializes in the Bootstrap profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. After you start boot, await `AdsSdk.Boot.WhenReady()` to read the overall result.
 
 ## License
 

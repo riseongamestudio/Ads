@@ -1,6 +1,6 @@
 # RiseOn.Ads.AdMob
 
-Mediation Google AdMob for `com.riseon.ads`.
+Google AdMob mediation for `com.riseon.ads`.
 
 Package `com.riseon.ads.admob`, namespace `RiseOn.Ads.AdMob`, mediation id `admob`.
 
@@ -12,7 +12,7 @@ Package `com.riseon.ads.admob`, namespace `RiseOn.Ads.AdMob`, mediation id `admo
 - [Quick start](#quick-start)
 - [Format](#format)
 - [Things to know](#things-to-know)
-- [Setting of SDK](#setting-of-sdk)
+- [SDK settings](#sdk-settings)
 - [Network](#network)
 - [Components](#components)
 - [Change log](#change-log)
@@ -57,76 +57,76 @@ Local: set the dependency to a `file:` path, `"com.riseon.ads.admob": "file:D:/p
 
 ## Overview
 
-Integrating developers use this adapter via Ads Core: Core waits for consent, selects mediation according to the order of each format and starts the Ads manager. Dev maintains the adapter and fixes configuration transitions and SDK callbacks in Runtime.
+You use this adapter through Ads Core: Core waits for consent, picks a mediation in the order you set for each format, and starts the Ads manager. Maintainers change the settings conversion and SDK callbacks in Runtime.
 
 ## Quick start
 
-Open **RiseOn > Ads** and configure AdMob's Android and iOS **App ID** fields, backed by the project's Consent settings, plus the ad unit IDs for the formats you use. AdMob does not use an SDK key in this adapter.
+Open **RiseOn > Ads** and enter the Android and iOS **App ID** (stored in the project's Consent settings) and the ad unit IDs for the formats you use. This adapter does not use an SDK key.
 
-In **Formats**, choose the mediation order for each required format; an empty list disables that format. Fix the configuration errors shown at the top of the Ads page before building. Use the Ads manager described in the [Ads Core guide](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) to request ads.
+In **Formats**, choose the mediation order for each format you need; an empty list turns that format off. Fix the errors shown at the top of the Ads page before you build. Request ads through the Ads manager described in the [Ads Core guide](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md).
 
-For test ads, enable **Test** beside each platform's ad unit ID where the field provides it. This selects Google's test ad unit for that platform instead of the entered production unit ID; it does not run SDK unit tests or replace the App ID.
+For test ads, turn on **Test** beside each platform's ad unit ID. That platform then uses Google's test unit instead of your production unit; it does not run SDK unit tests or replace the App ID.
 
 This adapter needs no code. To check that it works, turn on **Test** for one ad unit, add the adapter to that format under **Formats**, then enter Play mode on a device and show the format from **AdsDebugger**.
 
 ## Format
 
-| `AdFormat` | How to show |
+| `AdFormat` | How it is shown |
 |---|---|
-| `Banner` |  `BannerView` anchored adaptive or 320x50 |
+| `Banner` | `BannerView`, anchored adaptive or 320x50 |
 | `MRec` | `BannerView` 300x250 |
 | `Interstitial`, `Rewarded`, `RewardedInterstitial`, `AppOpen` | Google full-screen format |
-| `NativeInterstitial`, `NativeAppOpen`, `NativeEndCard` |  `FullScreenAd` of `com.riseon.ads.admob.native`  |
-| `NativeCollapsible` |  `HalfScreenAd` of `com.riseon.ads.admob.native`  |
-| `NativeInFeed`, `NativeMRec` |  `RectAd` of `com.riseon.ads.admob.native`  |
+| `NativeInterstitial`, `NativeAppOpen`, `NativeEndCard` | `FullScreenAd` of `com.riseon.ads.admob.native` |
+| `NativeCollapsible` | `HalfScreenAd` of `com.riseon.ads.admob.native` |
+| `NativeInFeed`, `NativeMRec` | `RectAd` of `com.riseon.ads.admob.native` |
 
-Each format has its own ad unit id for Android and iOS. If the box is empty on any platform, that format will not load on that platform (there is an error log). The location, banner style and native close button are located in the **Formats** section of the page (README `com.riseon.ads` ); AdMob's **Formats** section holds the unit id of each format, the native format has an additional **Cache Size**.
+Each format has its own ad unit ID for Android and iOS. If the box is empty for a platform, the format does not load there (an error is logged). Position, banner style and the native close button are set in the **Formats** section of the page (see the `com.riseon.ads` README). AdMob's **Formats** section holds each format's unit ID, plus a **Cache Size** for native formats.
 
 ## Things to know
 
-- SDK events arrive on the SDK thread ( `RaiseAdEventsOnUnityMainThread` off), so that the AdMob interstitial connects to the native end card in `AdChain` .
-- iOS: mediation calls `MobileAds.SetiOSAppPauseOnBackground(true)` , so that Unity stops under a full-screen ad like on Android (where the ad's Activity gets focus and Unity stops).
-- Rewarded and rewarded interstitial on iOS: plugin brings the reward event to the Unity thread, sometimes after the closing event. Mediation waits for a frame after closing before reporting completion, and on iOS these formats do not have the following step in `AdChain` .
-- Google's full-screen ad is overdue (1 hour, app open 4 hours), then `IsReady` returns `false` and downloads a new ad.
-- Native MRec and in-feed: each game box created is a separate `RectAd` , on that format's repository. The disabled cell does not keep the ad that has not appeared: that ad is stored in another cell; The ad has just appeared for less than 4 seconds, then stays until the next pop-up of that same cell. Each format adds a `RectAd` that is never displayed, created at startup, so that the inventory has ads available before the game creates the first box.
-- Each native format has a **Cache Size** box in its section: the number of ad formats kept by the repository. Default 1; collapsible 2, because the collapsible chain needs an ad for each step; in-feed increases when a screen displays many cells at the same time.
-- All native formats with the same ad unit id and the same mute mode share the same loaded ad store, keeping the largest number in their **Cache Size**: ads that do not fit in one box are still available for another box or format (see [Native AdMob Cache and errors ](https://github.com/riseongamestudio/Ads/blob/main/AdMob.Native/Runtime/README.md#cache-and-errors) ).
-- Consent: children → `AgeRestrictedTreatment.Child` ; Do not allow data to be sold → extra `rdp=1` . The SDK personalization section reads itself from the saved TCF UMP string.
-- The **Test** button of each unit id box uses the demo unit Google announced ([Android ](https://developers.google.com/admob/android/test-ads) , [iOS ](https://developers.google.com/admob/ios/test-ads) ): banner uses anchored adaptive units, MRec uses fixed unit banners, all native formats use native unit images. Do not use Google's native video unit: on a real iPhone, if the in-feed box cannot contain MediaView 120, the unit stops filling (see [Cache and errors of Native AdMob ](https://github.com/riseongamestudio/Ads/blob/main/AdMob.Native/Runtime/README.md#cache-and-errors) ). Demo unit can run with the app's real App ID.
+- SDK events arrive on the SDK thread (`RaiseAdEventsOnUnityMainThread` off), so an AdMob interstitial can be followed by a native end card in an `AdChain`.
+- On iOS the adapter calls `MobileAds.SetiOSAppPauseOnBackground(true)`, so Unity stops under a full-screen ad as on Android (where the ad Activity takes focus).
+- On iOS, the plugin delivers the rewarded and rewarded interstitial reward on Unity's thread, sometimes after the close. The adapter waits one frame after the close before it reports the end, and these formats cannot have a later step in an `AdChain` there.
+- A Google full-screen ad that is too old (1 hour; app open 4 hours) makes `IsReady` return `false` and load a new one.
+- Native MRec and in-feed: each slot your game creates is its own `RectAd` on that format's pool. A hidden slot keeps no ad that was not displayed: the ad goes to another slot; an ad shown for less than 4 seconds stays for the next show of the same slot. Each of these formats also creates one `RectAd` at startup that is never shown, so ads are ready before the first slot.
+- Each native format has a **Cache Size**: the number of ads its pool keeps. Default 1; collapsible 2, because a collapsible chain needs one ad per step. Raise it for in-feed when a screen shows many slots at once.
+- Native formats with the same ad unit ID and mute mode share one pool of loaded ads, which keeps the largest **Cache Size** among them: an ad that does not fit one slot stays available to another slot or format (see [Cache and errors](https://github.com/riseongamestudio/Ads/blob/main/AdMob.Native/Runtime/README.md#cache-and-errors)).
+- Consent: child-directed sets `AgeRestrictedTreatment.Child`; do-not-sell adds the extra `rdp=1`. The SDK reads the saved TCF string from UMP for personalization by itself.
+- The **Test** toggle uses Google's published demo units ([Android](https://developers.google.com/admob/android/test-ads), [iOS](https://developers.google.com/admob/ios/test-ads)): the anchored adaptive unit for banner, the fixed-size banner unit for MRec, the native image unit for every native format. Do not use Google's native video unit: on a real iPhone, if an in-feed slot cannot hold a 120 media view, the unit stops filling (see [Cache and errors](https://github.com/riseongamestudio/Ads/blob/main/AdMob.Native/Runtime/README.md#cache-and-errors)). A demo unit works with your real App ID.
 
-## Setting of SDK
+## SDK settings
 
-Under mediation on the **RiseOn > Ads** page shows:
+The mediation section on the **RiseOn > Ads** page shows:
 
 | Item | Meaning |
 |---|---|
-| App ID | App id AdMob of the project, Android and iOS. It's the box on the **RiseOn > Consent** page (pack `com.riseon.consent` ): every edit is the same, and the Consent pack records it in the settings file of Google Mobile Ads |
+| App ID | The project's AdMob app ID for Android and iOS. It is the same box as on the **RiseOn > Consent** page (pack `com.riseon.consent`), and Consent writes it into the Google Mobile Ads settings file |
 | Next-Gen SDK | Google's "Upgrade to the GMA Next-Gen SDK", Android only |
-| Background Init, Background Loading | Contrast with Google's "Disable initialization optimization" and "Disable ad loading optimization". |
-| Gradle Fixes, Coroutines Fix | "Enable Gradle build pre-processor" and "Enable kotlinx.coroutines packaging option" from Google |
+| Background Init, Background Loading | The opposite of Google's "Disable initialization optimization" and "Disable ad loading optimization" |
+| Gradle Fixes, Coroutines Fix | Google's "Enable Gradle build pre-processor" and "Enable kotlinx.coroutines packaging option" |
 
-These boxes read and write directly to the Google Mobile Ads settings file (Assets > Google Mobile Ads > Settings), there is no separate version. The file's request for tracking box does not appear: that sentence is written by the Consent pack, and that box must be empty; The Consent page has a **Clear it** button, and the iOS build stops without clearing it.
+These boxes read and write the Google Mobile Ads settings file (Assets > Google Mobile Ads > Settings) directly; there is no second copy. The file's tracking-message box is not shown: Consent writes that message, so the box must stay empty. The Consent page has a **Clear it** button, and the iOS build stops until it is cleared.
 
 ## Network
 
-The **Networks** subsection of mediation (pre-folded) lists Google's mediation adapters. Each network is a package `com.google.ads.mobile.mediation.*` on OpenUPM.
+The **Networks** section of the mediation (folded by default) lists Google's mediation adapters, one `com.google.ads.mobile.mediation.*` package on OpenUPM each.
 
-- If the Ads page opens without a list, pack will immediately find those packages in every manifest registry, even if the item is still folded. Unity compile loses the list; pack is found again when the page opens or when the Networks bar appears on the page. ↻ button on the search bar again. Manifest must have OpenUPM with scope `com.google` (the Requirements section already needs it); If not, the registry entry is missing.
-- Each line: network name; version in project, or **Not installed**; When a newer version is available, add an arrow to that version, for example `7.2.2 → 7.3.0` .
-- Button at the end of the line: **Install** when not installed, **Update** when there is a newer version, **Uninstall** when the manifest records that package directly. **Update All** on the bar updates all old adapters in one request; dimmed when there are no old adapters.
-- Select multiple lines: click on an empty line to select that line alone, click again to deselect; Ctrl (macOS: Cmd) adds or removes each line; Shift selects the entire range from the previous line, Ctrl+Shift adds that range to the currently selected lines. When an item is open and has two or more lines selected, the bar replaces **Update All** with buttons for them: **Install n** (line not installed), **Update n** (line with newer version), **Uninstall n** (line uninstalled), each button appears only when there is a matching line; tooltip lists names. Install and update to the latest version. Each node sends a request for every row. After clicking, deselect.
-- Select version: **Install** opens a list (with search box) of all Unity-compatible versions of the project that the registry has, newest on top and pre-selected; If you choose a version, install the correct version. If the adapter has been installed, click on the word version (with a ▾ mark) to open the same list and change to another, older version; While changing, the version text rotates in place (hover over the running text, like **Changing Pangle to 7.2.1**), and the current version in the project appears in the list. If the adapter is installed but cannot be found (for example offline), the word version does not have ▾.
-- Install, update and uninstall via Package Manager. While waiting, the button just clicked rotates in place (hover the mouse over to record a running action, like **Installing Pangle**), and all the install and uninstall buttons on the page fade; Once done, Unity compiles again. Error, Console reports `<operation> failed: …` , like `Updating Pangle failed: …` .
-- OpenUPM's package does not have a signature, so after installing Unity, the **Missing Signature** box appears. That's Unity's box, not the pack's.
-- If the registry cannot be found (e.g. offline), the entry shows an error and only the installed adapters remain, not the new version.
+- Opening the Ads page reads the list from all manifest registries, even with the section folded. A Unity compile drops it; it is read again when the page shows the Networks bar. The ↻ button reads it again too. The manifest needs OpenUPM with the scope `com.google` (the Requirements already need it).
+- Each row: network name, version in the project or **Not installed**, and an arrow to the newer version when there is one, for example `7.2.2 → 7.3.0`.
+- Row buttons: **Install** when not installed, **Update** when a newer version exists, **Uninstall** when the manifest lists the package directly. **Update All** on the bar updates all outdated adapters in one request and is grayed out when there are none.
+- Selecting rows: click a row to select only it, click again to deselect; Ctrl (macOS: Cmd) adds or removes one row; Shift selects the range from the last clicked row, Ctrl+Shift adds that range. With two or more rows selected and the section open, **Update All** is replaced by **Install n** (not installed), **Update n** (outdated) and **Uninstall n** (installed); each appears only when it applies, and its tooltip lists the names. Install and update use the newest version. Each button sends one request for all its rows, then deselects.
+- Choosing a version: **Install** opens a searchable list of every version the registry offers this Unity project, newest first and preselected. For an installed adapter, click its version (marked ▾) to switch to another, older or newer. An adapter that cannot be found (for example when offline) has no ▾.
+- Install, update and uninstall go through Package Manager. While one runs, the pressed button spins (hover to see what runs) and the other install and uninstall buttons are disabled; then Unity compiles. On failure the Console logs `Change AdMob mediation network packages failed: …`.
+- OpenUPM packages are unsigned, so after an install Unity shows its **Missing Signature** box. It is Unity's, not the pack's.
+- Without a registry (for example offline), the section shows an error and lists only the installed adapters, without newer versions.
 
 ## Components
 
-| Component | Audience |
+| Component | For |
 |---|---|
-| [Runtime](Runtime) | Dev maintains adapter and callback SDK |
-| [Editor](Editor) | Dev configures SDK, network and errors before build |
-| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev integrates manager, format and ad chain |
+| [Runtime](Runtime) | Maintainers: the adapter and SDK callbacks |
+| [Editor](Editor) | SDK settings, networks and pre-build errors |
+| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | You, to use the manager, formats and ad chain |
 
 ## Change log
 
@@ -134,7 +134,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in the Bootstrap profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+You set when Ads initializes in the Bootstrap profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. After you start boot, await `AdsSdk.Boot.WhenReady()` to read the overall result.
 
 ## License
 

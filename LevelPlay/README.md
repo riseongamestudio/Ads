@@ -1,6 +1,6 @@
 # RiseOn.Ads.LevelPlay
 
-Mediation Unity LevelPlay for `com.riseon.ads`.
+Unity LevelPlay mediation for `com.riseon.ads`.
 
 Package `com.riseon.ads.levelplay`, namespace `RiseOn.Ads.LevelPlay`, mediation id `levelplay`.
 
@@ -12,7 +12,7 @@ Package `com.riseon.ads.levelplay`, namespace `RiseOn.Ads.LevelPlay`, mediation 
 - [Quick start](#quick-start)
 - [Format](#format)
 - [Things to know](#things-to-know)
-- [Setting of SDK](#setting-of-sdk)
+- [SDK settings](#sdk-settings)
 - [Network](#network)
 - [Components](#components)
 - [Change log](#change-log)
@@ -57,57 +57,57 @@ Local: set the dependency to a `file:` path, `"com.riseon.ads.levelplay": "file:
 
 ## Overview
 
-Integrating developers use this adapter via Ads Core: Core waits for consent, selects mediation according to the order of each format and starts the Ads manager. Dev maintains the adapter and fixes configuration transitions and SDK callbacks in Runtime.
+You use this adapter through Ads Core: Core waits for consent, picks a mediation in the order you set for each format, and starts the Ads manager. Maintainers change the settings conversion and SDK callbacks in Runtime.
 
 ## Quick start
 
-Open **RiseOn > Ads** and configure LevelPlay's Android and iOS **App Key** and per-format ad unit IDs. The adapter passes the selected platform's App Key to `LevelPlay.Init`; it does not use a MAX-style SDK key.
+Open **RiseOn > Ads** and enter LevelPlay's Android and iOS **App Key** and the ad unit IDs for each format. The adapter passes the current platform's App Key to `LevelPlay.Init`; there is no MAX-style SDK key.
 
-In **Formats**, choose the mediation order for each required format; an empty list disables that format. Fix the configuration errors shown at the top of the Ads page before building. Use the Ads manager described in the [Ads Core guide](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) to request ads.
+In **Formats**, choose the mediation order for each format you need; an empty list turns that format off. Fix the errors shown at the top of the Ads page before you build. Request ads through the Ads manager described in the [Ads Core guide](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md).
 
-This adapter's App Key and ad unit fields do not expose the per-platform **Test** toggle used by fields with vendor test-unit IDs, such as AdMob's. For LevelPlay testing, open **Test Suite** through `AdsDebugger`. The first request enables the suite for the next app launch; fully close and reopen the app, then open the suite again.
+The App Key and ad unit fields have no per-platform **Test** toggle like the ones with vendor test units (for example AdMob's). To test LevelPlay, open **Test Suite** through `AdsDebugger`. The first request only enables it for the next launch: close the app fully, reopen it, then open the suite again.
 
 This adapter needs no code. To check that it works, add it to a format under **Formats**, build to a device and show that format from **AdsDebugger**.
 
 ## Format
 
- `Banner` (adaptive or 320x50), `MRec` (banner size 300x250), `Interstitial` , `Rewarded` . Separate app key and ad unit id for Android and iOS.
+`Banner` (adaptive or 320x50), `MRec` (300x250 banner), `Interstitial`, `Rewarded`. The app key and ad unit IDs are set separately for Android and iOS.
 
 ## Things to know
 
-- Unity's LevelPlay API routes all events through the player loop, but the screen below the full-screen ad stops the player loop. Interstitial and rewarded on Android and iOS therefore go through the pack's bridge to LevelPlay's native API ( `Plugins/Android/RiseOnAdsLevelPlay.androidlib` , `Plugins/iOS/ROLevelPlayFullScreenAd.m` ): events arrive in order on the bridge's own thread (iOS: sequential queue), so the ad has a cover and is connected to the other steps in `AdChain` . Banner and MRec still use Unity's API.
-- Placement game transfer when currently ad only comes with `AdImpression.Placement` ; pack shows ads with LevelPlay's default placement. Other placements on the LevelPlay dashboard (and their capping) do not apply; The capping set for the default placement still applies, so leave it blank so that the spacing is only decided by the manager class.
-- LevelPlay does not guarantee rewards to arrive before the closing event. The bridge holds the rewarded close event for up to 1 second waiting for the reward.
-- Unity stops under interstitial and is rewarded thanks to the pack's cover. The `LevelPlay.SetPauseGame` flag is deprecated: LevelPlay only reads it in the Unity API delegate, which the bridge replaces that delegate.
-- Consent: `SetGDPRConsent` when GDPR applies, `SetCCPA` according to do-not-sell, `SetCOPPA` according to child settings, all before `LevelPlay.Init` . LevelPlay also reads the saved TCF UMP string itself.
-- LevelPlay revenue is reported in USD.
-- Test Suite: LevelPlay opens it only when `SetMetaData("is_test_suite", "enable")` runs before `LevelPlay.Init` . The Test Suite node in [ `AdsDebugger` ](https://github.com/riseongamestudio/Ads/blob/main/Core/Runtime/Debugger/README.md) for the first time on a machine only stores the `RiseOn.Ads.LevelPlay.TestSuite` flag in `PlayerPrefs` ; Next time you open the app, pack puts that metadata before `Init` and the Test Suite open button.
+- LevelPlay's Unity API delivers events through the player loop, which the cover under a full-screen ad stops. So on Android and iOS, interstitial and rewarded go through the pack's bridge to LevelPlay's native API (`Plugins/Android/RiseOnAdsLevelPlay.androidlib`, `Plugins/iOS/ROLevelPlayFullScreenAd.m`): events arrive in order on the bridge's own thread (a serial queue on iOS), so these ads can use the cover and join an `AdChain`. Banner and MRec use Unity's API.
+- Your placement name only goes into `AdImpression.Placement`; the pack shows ads with LevelPlay's default placement. Other placements on the LevelPlay dashboard, and their capping, do not apply. Capping on the default placement still applies, so leave it empty if only your manager should control spacing.
+- LevelPlay does not guarantee the reward arrives before the close. The bridge holds a rewarded close for up to 1 second to wait for the reward.
+- Unity stops under interstitial and rewarded ads because of the pack's cover. The adapter does not call `LevelPlay.SetPauseGame`: LevelPlay reads it only in its Unity API delegate, which the bridge replaces.
+- Consent, all set before `LevelPlay.Init`: `SetGDPRConsent` when GDPR applies, `SetCCPA` from do-not-sell, `SetCOPPA` from the child setting. LevelPlay also reads the saved TCF string from UMP itself.
+- LevelPlay reports revenue in USD.
+- Test Suite: LevelPlay opens it only if `SetMetaData("is_test_suite", "enable")` ran before `LevelPlay.Init`. The first time on a device, the Test Suite entry in [`AdsDebugger`](https://github.com/riseongamestudio/Ads/blob/main/Core/Runtime/Debugger/README.md) only stores the `RiseOn.Ads.LevelPlay.TestSuite` flag in `PlayerPrefs`; on the next launch the pack sets the metadata before `Init` and the button opens the Test Suite.
 
-Developer received LevelPlay initialization error via `AdsSdk.Boot` , including original code and message. **On failure** in the Ads boot step decides what follows; The adapter did not complete successfully when the SDK reported an initialization error.
+A LevelPlay initialization error, with its code and message, reaches you through `AdsSdk.Boot`; **On failure** in the Ads boot step decides what happens next. The adapter does not count as initialized when the SDK reports an error.
 
-## Setting of SDK
+## SDK settings
 
-Under mediation on the **RiseOn > Ads** page appear, read and write directly to two LevelPlay settings files:
+The mediation section on the **RiseOn > Ads** page reads and writes LevelPlay's two settings files directly:
 
 | Item | Meaning |
 |---|---|
-| AD_ID Permission | Add AD_ID permission to Android manifest; Without it, Android 13 and above will not allow advertising id |
-| Adapter Debug, Integration Helper | "Enable Adapter Debug" and "Enable Integration Helper" of LevelPlay |
-| AdMob Network | LevelPlay mediates AdMob ("AdMob Integration"). When turned on, the **AdMob App ID** is displayed: it is the box on the **RiseOn > Consent** page, every edit is the same, and the Consent pack records it in LevelPlay's file |
+| AD_ID Permission | Adds the AD_ID permission to the Android manifest; without it, Android 13 and later give no advertising ID |
+| Adapter Debug, Integration Helper | LevelPlay's "Enable Adapter Debug" and "Enable Integration Helper" |
+| AdMob Network | LevelPlay mediates AdMob ("AdMob Integration"). When on, **AdMob App ID** appears: the same box as on the **RiseOn > Consent** page, and Consent writes it into LevelPlay's file |
 
-LevelPlay's initialization and its app key are not shown, because the mediation initializes LevelPlay with the mediation's app key.
+LevelPlay's own initialization setting and app key are not shown, because the adapter initializes LevelPlay with its own app key.
 
 ## Network
 
-The **Networks** subsection of mediation (pre-folded) has a ↗ button on the bar, which opens LevelPlay's Network Manager (**Ads Mediation > Network Manager**). Installing and updating LevelPlay's adapter is done in that window: LevelPlay does not allow other packages to call its adapter installation.
+The **Networks** section of the mediation (folded by default) has a ↗ button that opens LevelPlay's Network Manager (**Ads Mediation > Network Manager**). Install and update LevelPlay adapters there; the pack cannot do it for you.
 
 ## Components
 
-| Component | Audience |
+| Component | For |
 |---|---|
-| [Runtime](Runtime) | Dev maintains adapter and callback SDK |
-| [Editor](Editor) | Dev configures SDK, network and errors before build |
-| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | Dev integrates manager, format and ad chain |
+| [Runtime](Runtime) | Maintainers: the adapter and SDK callbacks |
+| [Editor](Editor) | SDK settings, networks and pre-build errors |
+| [Core](https://github.com/riseongamestudio/Ads/blob/main/Core/README.md) | You, to use the manager, formats and ad chain |
 
 ## Change log
 
@@ -115,7 +115,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Startup profile
 
-Dev configures Ads initialization schedule in the Bootstrap profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. Dev waits for `AdsSdk.Boot.WhenReady()` after activating boot to read the general results.
+You set when Ads initializes in the Bootstrap profile. This adapter keeps its own mediation and SDK configuration; Core's Ads step initializes the selected mediations. After you start boot, await `AdsSdk.Boot.WhenReady()` to read the overall result.
 
 ## License
 

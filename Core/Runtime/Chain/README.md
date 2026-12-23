@@ -1,51 +1,51 @@
 # Chain
 
-Integration Dev see [RiseOn Ads ](../../README.md) for general installation and configuration.
+For installation and setup, see [RiseOn Ads](../../README.md).
 
-Things that are not immediately apparent when reading each file.
+Things that are not obvious from reading each file.
 
 ## Why is there a thread rule?
 
-The full-screen cover completely stops the Unity engine (including sound) so that the game does not run under the ad and nothing but packs interfere on top of it. As a result: between the two ads of the chain, Unity's player loop is not running, so the "ad closed" callback of the previous step must come on the SDK thread, and the next step must be visible from that same thread.
+The full-screen cover stops the Unity engine (sound included), so the game does not run under the ad and only the packs put anything on top of it. So between two ads of a chain, Unity's player loop does not run: the previous step's "ad closed" callback must arrive on the SDK's thread, and the next step must be shown from that same thread.
 
-So mediation declares two things for each format:
+A mediation therefore declares two things for each format:
 
 | | Meaning | Who needs it? |
 |---|---|---|
-| `CallsBackOffLoop` | The listener is called directly on the SDK thread, without waiting for the player loop | Every step has a next step |
-| `ShowsFromAnyThread` |  `IsReady` and `Show` can run on any thread | Every step is not the first step |
+| `CallsBackOffLoop` | The listener is called directly on the SDK thread, without waiting for the player loop | Every step that has a next step |
+| `ShowsFromAnyThread` | `IsReady` and `Show` can run on any thread | Every step but the first |
 
 | Mediation | Format | `CallsBackOffLoop` | `ShowsFromAnyThread` |
 |---|---|---|---|
-| AdMob | Google format (except rewarded on iOS) | yes | no |
+| AdMob | Google formats (except rewarded on iOS) | yes | no |
 | AdMob | Rewarded, rewarded interstitial on iOS | no | no |
 | AdMob | Native (`com.riseon.ads.admob.native`) | yes | yes |
 | MAX | all | yes | no |
 | LevelPlay | Interstitial, rewarded on Android, iOS | yes | yes |
 | Fake ads in Editor | all | yes | yes |
 
-AdMob's Rewarded on iOS does not have the following step: from GMA 11.1 the plugin sends the reward event to the Unity thread, so under the hood it only comes after the thread has ended.
+AdMob rewarded on iOS cannot be followed by another step: since GMA 11.1 the plugin sends the reward event to the Unity thread, so under the cover it only arrives after the ad has ended.
 
-Unity's LevelPlay API passes all events through the player loop. LevelPlay's intermediate and rewarded thus go through the pack's own bridge to LevelPlay's native API ( `RiseOnAdsLevelPlay.androidlib` , `ROLevelPlayFullScreenAd.m` ): the events arrive in the correct order on the bridge's own thread (iOS: sequential queue), and the bridge keeps the event closed for up to 1 second waiting for the network's reward event to report the reward after closing.
+Unity's LevelPlay API sends every event through the player loop. So LevelPlay interstitial and rewarded go through the pack's own bridge to LevelPlay's native API (`RiseOnAdsLevelPlay.androidlib`, `ROLevelPlayFullScreenAd.m`): events arrive in order on the bridge's own thread (on iOS, a serial queue), and the bridge holds the close event for up to 1 second, waiting for the network to report a reward that comes after the close.
 
-The chain automatically discards anything that cannot run: if the first step is not `CallsBackOffLoop` , the following steps will be abandoned (with log); If the following step does not meet two requirements, that mediation is skipped and the next mediation sequence is tried in the priority list. For example, interstitial AdMob and then end card native run enough; AdMob on iOS only shows rewarded.
+The chain drops whatever cannot run. If the first step is not `CallsBackOffLoop`, the following steps are dropped (with a log). If a later step's mediation does not meet both requirements, it is skipped and the next mediation in the priority list is tried. For example, an AdMob interstitial followed by a native end card runs in full; AdMob on iOS shows only the rewarded ad.
 
 ## Covers
 
-The initial step `CallsBackOffLoop` turns on the curtain before the first step, including the one-step sequence ( `Show(format)` ), and is always removed after the last step, even if any step fails or throws an exception. Initially without `CallsBackOffLoop` there is no curtain: the SDK automatically stops the game as usual.
+If the first step is `CallsBackOffLoop`, the cover goes up before it, also for a one-step chain (`ShowAsync(format)`), and always comes down after the last step, even when a step fails or throws. Without `CallsBackOffLoop` there is no cover: the SDK stops the game as usual.
 
-The sequence has only one App Open ad that also has no cover: that ad has no background, the game is exposed around it. While it's active, the banner, MRec, and native tiles leave the screen, then return as the game requests when it closes.
+A chain with only one App Open ad has no cover either: that ad has no background, so the game shows around it. While it is up, the banner, MRec and native slots leave the screen, and come back as your game wants them when it closes.
 
 ## Result
 
- `AdChainResult.Skip` is `NotReady` when the initial step is not ready: the string shows nothing. If the next step is not ready, it will be skipped and the chain will continue to run. `Rewarded` is true when any rewarded step pays a reward.
+`AdChainResult.Skip` is `NotReady` when the first step is not ready: the chain shows nothing. A later step that is not ready is skipped and the chain continues. `Rewarded` is true when any rewarded step pays a reward.
 
-The string taken from `AdsSdk.Chain()` is skipped at the moment of insertion when its format is being suppressed ( `AdsSdk.SetSuppressed` ). There are no more steps then `Skip` is `Suppressed` if there are blocked steps, `NoStep` if the sequence has no steps. If the bonus step is blocked, `Rewarded` is still correct: blocking takes away the ads, not the rewards.
+A chain from `AdsSdk.Chain()` leaves out a step, when you add it, if its format is suppressed (`AdsSdk.SetSuppressed`). If no step is left, `Skip` is `Suppressed` when a step was blocked, or `NoStep` when the chain had no steps. A blocked rewarded step still sets `Rewarded`: blocking takes away the ad, not the reward.
 
 ## How to close ad native
 
-Each native step has its own `AdCloseSettings` (countdown, close button, redirect), taken when calling `Then` : `AdChain.Then(format, close)` and `AdCollapsibleChain.Then(close)` use `close` to pass in; `AdChain.Then(format)` and `AdCollapsibleChain.Then()` use the **Close** of format in the Formats section of the page. Non-native formats ignore `close` .
+Each native step has its own `AdCloseSettings` (countdown, close button, redirect), taken when you call `Then`: `AdChain.Then(format, close)` and `AdCollapsibleChain.Then(close)` use the `close` you pass; `AdChain.Then(format)` and `AdCollapsibleChain.Then()` use the format's **Close** in the Formats section. Non-native formats ignore `close`.
 
 ## Collapsible
 
- `AdCollapsibleChain` takes the first mediation in the priority list that has an available ad and displays the entire string on that mediation. Ad head slides in; `onDisplayed` of the incoming step after sliding is complete. The last ad slides out when the player closes it. Closing with a redirect doesn't slide. The half-screen cover only appears under the last ad, allowing the next ad to take its place without the game being exposed. `Run()` returns the displayed ad number. `AdsSdk.HideCollapsible()` cuts the running thread.
+`AdCollapsibleChain` takes the first mediation in the priority list that has an ad ready and shows the whole chain with it. The first ad slides in, and its `onDisplayed` comes after the slide finishes. The last ad slides out when the player closes it; closing with a redirect does not slide. The half-screen cover appears only under an ad that another one will replace, so the next ad takes its place without showing the game. `Run()` returns the number of ads shown. `AdsSdk.HideCollapsible()` ends the running chain.

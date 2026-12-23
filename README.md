@@ -1,22 +1,22 @@
 # RiseOn Ads
 
-RiseOn's advertising package for Unity. Each folder is a separate UPM package, installed and versioned independently.
+RiseOn's advertising packages for Unity. Each folder is a separate UPM package, installed and versioned on its own.
 
 | Directory | Package | Content |
 |---|---|---|
-| [Core](Core/README.md) | `com.riseon.ads` | Developer configures `AdsSdk.Boot` in Bootstrapper to initialize according to Project Settings, game manager class ( `IAdsManager` ), if not then `DefaultAdsManager` , interface mediation, priority list (local or from Remote Config), launch after consent stream of `com.riseon.consent` , full-screen sequence, collapsible sequence, native screen, fake ad in Editor |
-| [AdMob](AdMob/README.md) | `com.riseon.ads.admob` | Mediation AdMob: banner, MRec, interstitial, rewarded, rewarded interstitial, app open and native ads of `com.riseon.ads.admob.native`  |
-| [AdMob.Native](AdMob.Native/README.md) | `com.riseon.ads.admob.native` | AdMob's native ads: full-screen, half-screen (collapsible), game reservation rectangular box (in-feed, MRec). Private placement API; preview uses renderer from Core |
-| [Max](Max/README.md) | `com.riseon.ads.max` | Mediation AppLovin MAX: banner, MRec, interstitial, rewarded, app open |
-| [LevelPlay](LevelPlay/README.md) | `com.riseon.ads.levelplay` | Mediation Unity LevelPlay: banner, MRec, interstitial, rewarded |
+| [Core](Core/README.md) | `com.riseon.ads` | The base pack: `AdsSdk.Boot` started by Bootstrap after the consent flow of `com.riseon.consent`, settings in Project Settings, your game's manager class (`IAdsManager`, or `DefaultAdsManager` if you have none), the mediation interfaces, priority lists (local or from Remote Config), full-screen and collapsible chains, the native full-screen cover and fake ads in the Editor |
+| [AdMob](AdMob/README.md) | `com.riseon.ads.admob` | AdMob mediation: banner, MRec, interstitial, rewarded, rewarded interstitial, app open, and the native ads of `com.riseon.ads.admob.native` |
+| [AdMob.Native](AdMob.Native/README.md) | `com.riseon.ads.admob.native` | AdMob native ads: full-screen, half-screen (collapsible) and slots your game places (in-feed, MRec). Also has a placement API you can use directly; the Editor preview uses the renderer from Core |
+| [Max](Max/README.md) | `com.riseon.ads.max` | AppLovin MAX mediation: banner, MRec, interstitial, rewarded, app open |
+| [LevelPlay](LevelPlay/README.md) | `com.riseon.ads.levelplay` | Unity LevelPlay mediation: banner, MRec, interstitial, rewarded |
 
-The game installs `com.riseon.ads` and the adapters of the networks it uses. Installing the adapter means pulling that network's SDK according to `package.json` .
+Install `com.riseon.ads` and the adapters of the networks you use. Installing an adapter also installs that network's SDK, as its `package.json` lists.
 
 ## Dependency
 
-Developers who install any package in the table must install [Odin Inspector ](https://odininspector.com) into the project first.
+Install [Odin Inspector](https://odininspector.com) in your project before any package in the table.
 
-| Package | Resolved automatically from `package.json`  | Install manually |
+| Package | Main dependencies, resolved automatically from `package.json` | Install manually |
 |---|---|---|
 | `com.riseon.ads` | `com.riseon.bootstrap`, `com.riseon.consent`, `com.riseon.core`, `com.riseon.serialization`, `com.cysharp.unitask`, `com.unity.ugui`, `com.unity.modules.uielements` | [Odin Inspector](https://odininspector.com) |
 | `com.riseon.ads.admob` | `com.riseon.ads`, `com.riseon.ads.admob.native`, `com.riseon.core`, `com.google.ads.mobile` | |
@@ -24,9 +24,9 @@ Developers who install any package in the table must install [Odin Inspector ](h
 | `com.riseon.ads.max` | `com.riseon.ads`, `com.riseon.core`, `com.applovin.mediation.ads`, `com.riseon.consent` | |
 | `com.riseon.ads.levelplay` | `com.riseon.ads`, `com.riseon.core`, `com.unity.services.levelplay` | |
 
-Developers see the minimum version table and the purpose of each dependency in the README of [Core ](Core/README.md#requirements) or the corresponding adapter in the table above.
+For minimum versions and what each dependency does, see the [Core README](Core/README.md#requirements) or the adapter's README.
 
-Scoped registry needs:
+Scoped registries you need:
 
 | Registry | URL | Scope |
 |---|---|---|
@@ -34,11 +34,11 @@ Scoped registry needs:
 | OpenUPM | `https://package.openupm.com` | `com.google`, `com.cysharp` |
 | AppLovin MAX (only when using MAX) | `https://unity.packages.applovin.com/` | `com.applovin` |
 
-Dev uses remote key to install `com.riseon.remoteconfig`; Core itself recognizes this package for both picker and runtime. Dev build desktop or WebGL retains Ads packages without configuring mobile ID; Core and Native AdMob packs each log an error when initializing and not running the ad SDK on unsupported players.
+To use Remote Config keys, install `com.riseon.remoteconfig`; Core detects it, both in the settings page and at runtime. Desktop and WebGL builds can keep the Ads packages without any mobile ID: on an unsupported platform, Core and the native AdMob pack each log an error when they initialize, and no ad SDK runs.
 
 ## Release
 
-Tag has package name prefix: `com.riseon.ads/12.0.0` , `com.riseon.ads.admob/5.0.0` ...
+Tags are prefixed with the package name: `com.riseon.ads/12.0.0`, `com.riseon.ads.admob/5.0.0` ...
 
 ## License
 

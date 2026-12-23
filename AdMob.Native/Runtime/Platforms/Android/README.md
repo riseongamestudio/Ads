@@ -1,14 +1,14 @@
 # AdMob.Native on Android
 
-[← Integrated Contract ](../../README.md) · [← Main README ](../../../README.md)
+[← Integration contract](../../README.md) · [← Main README](../../../README.md)
 
-Dev build Android select **Standard** in Assets > Google Mobile Ads > Settings. Bridge uses the native-ad class of Google Mobile Ads classic; Check the build to block Next-Gen before exporting. `androidlib` is Java source, does not include Google SDK: project receives SDK from Google Mobile Ads plugin.
+For an Android build, select **Standard** in Assets > Google Mobile Ads > Settings. The bridge uses the classic Google Mobile Ads native ad classes; a build check rejects Next-Gen. The `androidlib` is Java source and does not include the Google SDK: the project gets the SDK from the Google Mobile Ads plugin.
 
 ## Threads and lifecycle
 
-The maintainer holds the view command on the main Handler and the C# event on HandlerThread `RiseOnAdMobNativeEvents` . Unity is paused under ad Activity still needs to receive completion; Calling a C# listener right on the UI thread can block the UI. The event value, including the rect's generation, is captured before being placed into the queue. Java interface name/signature and `AndroidJavaProxy` C# must match; The maintainer checks the listener in the minified build.
+View commands run on the main Handler, and C# events on the HandlerThread `RiseOnAdMobNativeEvents`. Unity is paused under an ad Activity and still needs the completion; calling a C# listener on the UI thread can block the UI. Event values, including the rect's generation, are captured before they are queued. The Java interface names and signatures must match the C# `AndroidJavaProxy`; check the listeners in a minified build.
 
-Dev keeps the game's orientation; Full screen ad uses Activity according to host. Activity manages navigation/back and restore presentation when the player returns from the SDK screen; pack does not call `UnityPlayer.pause()` directly.
+The ad keeps your game's orientation. The full-screen Activity handles navigation and Back and restores the ad when the player returns from an SDK screen. The pack does not call `UnityPlayer.pause()` directly.
 
 ## Layering
 
@@ -18,8 +18,8 @@ Dev keeps the game's orientation; Full screen ad uses Activity according to host
 | Half screen | Dialog `TYPE_APPLICATION_SUB_PANEL` |
 | Full screen | Activity |
 
-Dev adds a screen covering half the screen with type SUB_PANEL before calling ad's `Show` and keeps that window in the tree, only changing visibility. Do not infer subwindow order from the type value. Window uses the same edge-to-edge surface as the game; Native content is fitted in a safe area, background/blur overlaid below insets. Rect coordinates are pixels from the upper left corner of the screen. `HalfScreenAd.PanelHeight` returns Android pixel; dev uses an integer to place the layer next to the panel.
+A cover behind a half screen ad must be a `SUB_PANEL` window added before the ad's `Show`, stay in the window tree, and only change visibility. Do not infer the order of subwindows from their type values. Windows use the same edge-to-edge surface as the game; native content fits the safe area and the background or blur extends under the insets. Rect coordinates are pixels from the top-left corner of the screen. `HalfScreenAd.PanelHeight` returns Android pixels; use it as an integer to place a layer next to the panel.
 
 ## When repairing bridges
 
-The maintainer checks for old callbacks after Hide/Show or resize, metadata size does not fit across multiple consumers, and code load error 0. Error 0 from SDK is changed to -1, with SDK code and message in details. Layout/creative has its own test on the device; javac or compile C# does not validate video delivery, SDK interaction or safe area on the device.
+Check for stale callbacks after Hide/Show or a resize, for ads that do not fit and are passed between consumers, and for load error code 0. An SDK error 0 is changed to -1, with the SDK code and message in the details. Compiling Java or C# does not verify video, SDK interaction, layout or safe area on a device.

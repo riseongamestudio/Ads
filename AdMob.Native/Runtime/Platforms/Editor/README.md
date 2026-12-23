@@ -1,29 +1,29 @@
 # Preview AdMob.Native in the Editor
 
-[← Integrated Contract ](../../README.md) · [← Main README ](../../../README.md)
+[← Integration contract](../../README.md) · [← Main README](../../../README.md)
 
-Dev uses preview in Play mode to see form, text, theme and location in the game. UIDocument/UI Toolkit receives interactions; uGUI only draws, has no Button or GraphicRaycaster and does not need the game's EventSystem. The close button, CTA, creative, icon, AdChoices and app return bar keep the position to receive clicks according to the part being drawn, even when the panel slides, hides/re-shows, changes size or safe area. Preview creates synthetic creative right after the show; Does not simulate network, dwell, retry or ad rotation. Dev checks real network creative and video on separate devices. Forms that respond to screen/cell sizes like [interface description ](../../../README.md#the-interface-the-player-sees) ; The two native transports are still independent implementations, and do not take preview pixels as native certification.
+Use the preview in Play mode to see the form, text, theme and position in your game. UIDocument/UI Toolkit takes the input; uGUI only draws: the canvas has no GraphicRaycaster, so no EventSystem of your game is needed. The close button, CTA, AdChoices and app return bar stay clickable where they are drawn, even while the panel slides, hides and shows again, or the size or safe area changes. The creative and icon do not react. The preview shows made-up creative as soon as you call show; it does not simulate network, dwell, retry or ad rotation. Check real creatives and video on devices. The forms adapt to screen and slot size as in [The interface the player sees](../../../README.md#the-interface-the-player-sees). The two native transports are separate implementations, so preview pixels do not certify native rendering.
 
 ## Assembly and threads
 
-The maintainer holds the preview as the runtime assembly with the constraints `UNITY_EDITOR` and `ODIN_INSPECTOR_4_1` , `includePlatforms` empty. Unity needs assembly runtime to attach MonoBehaviour uGUI using AddComponent; constraint removes preview from player. Bootstrap only installs when running the Editor. Callback runs directly on the Editor thread.
+The preview is a runtime assembly constrained to `UNITY_EDITOR` and `ODIN_INSPECTOR_4_1`, with an empty `includePlatforms`. Unity needs a runtime assembly to add uGUI MonoBehaviours with AddComponent; the constraint keeps the preview out of player builds. The bootstrap installs only in the Editor. Callbacks run directly on the Editor thread.
 
 ## Layering
 
-Dev sets the game's canvas under the smallest number in `NativeAdEditorLayers` , or proactively resets the three fields before creating the ad according to the application's canvas order:
+Keep your game canvases below the smallest value in `NativeAdEditorLayers`, or set the three fields before you create the ad (values from 30000 to 32762):
 
-| Floor | Field | Default |
+| Layer | Field | Default |
 |---|---|---|
-| Full-screen | `FullScreen` | `30000` |
+| Full screen | `FullScreen` | `30000` |
 | Half screen | `HalfScreen` | `30000` |
 | Rect | `RectAd` | `30000` |
 
-Dev uses the default to receive previews in the OS range, under Consent 31000 and fake store IAP 32000. PanelSettings receives input using canvas order +0.5. The AdMob adapter sets these numbers using the corresponding sorting order stub of Ads Core, without adding offset. Preview unchanged `Time.timeScale` ; The game dispatcher class automatically pauses. The sliding panel only moves the position, keeping the size; The callback is displayed and the cooldown begins when the slide in is completed.
+With the defaults the preview sits in the OS range, below Consent (31000) and the fake store IAP (32000). The input PanelSettings uses the canvas order +0.5. The AdMob adapter sets these fields from Ads Core's layers, without adding offsets. The preview does not change `Time.timeScale`; if your game must pause, it pauses itself. A sliding panel only moves and keeps its size; `Displayed` fires and the cooldown starts when the slide-in ends.
 
 ## Visuals and controls
 
-Developers view colors according to Editor theme, Android square marks or iOS rounded corners according to build target. Creative composite featuring gradients, bright discs and lettering; blur taken from the same image, keeping the brightness. The safe area only contains the content, while the background/blur covers the outside. Standard CTAs and narrow rows use the same priority order of headline → advertiser/star → body as native forms. Icon identity appears in square/rounded box and lower row; The small cell does not hold the tiny media slot. Multi-line text only displays complete lines, single-line text scrolls in the frame when there is no new line space. The timer expires to clear the space for content; markers/controls avoid each other.
+Colors follow the Editor theme. The Ad badge is square; the app icon on the return bar has rounded corners for an iOS build target and is round otherwise. The made-up creative has gradients, bright discs and lettering; the blur comes from the same image and keeps its brightness. Only the content stays inside the safe area; the background or blur covers the outside. The CTA and narrow rows use the same order as the native forms: headline, then advertiser or star rating, then body. The app icon appears in a square or rounded box and in the compact row; a small slot has no tiny media area. Multi-line text shows only whole lines; single-line text scrolls in its box when there is no room for another line. When the timer ends, its space is given back to the content; marks and controls do not overlap.
 
-Dev clicks creative, icon or CTA to open the AdMob page, click AdChoices to open the explanation page. Backgrounds and empty spaces do not trigger ads. When the panel is sliding in/out, the part of the panel that is still visible is kept touching so that the game UI below does not receive operations; Advertising actions only work after sliding in. When the panel is hidden, the touch hold area is removed. Dev changes the direction of the full-screen preview to receive a new input area according to the newly reconstructed card; control and app return bar keep their own lifecycle. This is an operation to check Editor integration and not create real advertising impressions.
+Click the CTA to open the AdMob page, and AdChoices to open its explanation page. The background and empty space do nothing. While the panel slides in or out, its visible part blocks touches so your UI underneath does not get them; ad actions work only after the slide-in. A hidden panel blocks nothing. When you rotate a full-screen preview, the card is rebuilt with new click areas; the control and app return bar keep their own lifecycle. All of this checks Editor integration and creates no real ad impressions.
 
-The maintainer keeps the themed round control on all forms, even on blur. Control only holds the place while it is active; When the timer expires, the content will be rearranged in that frame. Preview the position on the blur first, reserve a strip of 42 units when controlling the asset; The trace step does not drag the control back to creative. Icon media aspect-fit according to slot and geometry, not limited by number of bitmap pixels. Scrim dim all panels.
+The round close control looks the same on every form, including over blur. It takes space only while active; when the timer ends, the content is laid out again in that space. If the control would overlap the creative in a stacked layout, a strip of 46 units is reserved for it, and it never moves onto the creative. The icon is aspect-fitted to its slot and is not limited by its bitmap size. When a still image is the background, a scrim dims the whole panel.

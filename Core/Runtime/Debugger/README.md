@@ -1,32 +1,32 @@
 # Debugger
 
-Integration Dev see [RiseOn Ads ](../../README.md) for general installation and configuration.
+For installation and setup, see [RiseOn Ads](../../README.md).
 
-Pack debug window for test build. The dev reader attaches it to the game's cheat menu and the tester uses it on the computer.
+The pack's debug window for test builds. Add it to your game's cheat menu; testers use it on the device.
 
 ## Open the window
 
 | Method | Behavior |
 |---|---|
-| `AdsDebugger.Show()` | Open the window. While it's open, it doesn't do anything |
-| `AdsDebugger.Hide()` | Close the window (the **Close** button in the window also calls this function) |
-| `AdsDebugger.IsShowing` | The window is open |
+| `AdsDebugger.Show()` | Opens the window. Does nothing if it is already open |
+| `AdsDebugger.Hide()` | Closes the window (the window's **Close** button calls this too) |
+| `AdsDebugger.IsShowing` | Whether the window is open |
 
-- Call only on Unity thread.
-- Pack does not open the window itself and has no floating button: only `AdsDebugger.Show()` opens it. The game calls this function from its cheat menu, so the store version has no way to open the window.
+- Call these on the Unity thread only.
+- The pack never opens the window itself and has no floating button: only `AdsDebugger.Show()` opens it. Call it from your cheat menu, which the store build does not have, so players cannot open the window.
 
 ## In the window
 
-- **Advertising ID** of the device: GAID on Android, IDFA on iOS, with **Copy** button. Testers register this ID on AdMob and LevelPlay so that the machine can receive test ads without having to change the unit id or rebuild:
-  - AdMob: paste into Settings → Test devices on the AdMob website. The machine receives test ads from real units.
-  - LevelPlay: paste into Settings → Test devices, then select the ad source to test and click **Test ads**. The machine only receives advertisements from that network, and LevelPlay automatically returns the configuration to the same within an hour ([Unity, Integration testing ](https://docs.unity.com/en-us/grow/levelplay/sdk/unity/integration-testing) ).
+- The device's **advertising ID** (GAID on Android, IDFA on iOS) with a **Copy** button. Testers register this ID on AdMob and LevelPlay to get test ads without changing unit ids or rebuilding:
+  - AdMob: paste it into Settings → Test devices on the AdMob website. The device then gets test ads from real units.
+  - LevelPlay: paste it into Settings → Test devices, choose the ad source to test and click **Test ads**. The device then gets ads from that network only, and LevelPlay restores the normal setup within an hour ([Unity, Integration testing](https://docs.unity.com/en-us/grow/levelplay/sdk/unity/integration-testing)).
 
-  MAX does not need this ID: tester enables test ads in Mediation Debugger (button below) ([AppLovin, Test Mode ](https://support.applovin.com/en/max/unity/testing-networks/test-mode/) ).
-- If the ID cannot be read, the window writes the reason instead of the ID:
-  - Android: user has deleted advertising ID (Settings → Privacy → Ads), or Google Play services error (error window it returns).
-  - iOS: app is not allowed to track (ATT), so IDFA is all 0. The **Tracking (ATT)** line records the status. The status `Denied` has an additional button to open the app's Settings to turn it back on. `Restricted` , Screen Time or device management is blocking this permission, the app's Settings do not have a switch to turn it on.
-  - Editor and other platforms: no advertising ID.
-- Each running mediation has a button that opens the debug tool for that SDK:
+  MAX does not need this ID: turn on test ads in Mediation Debugger (button below) ([AppLovin, Test Mode](https://support.applovin.com/en/max/unity/testing-networks/test-mode/)).
+- If the ID cannot be read, the window shows the reason instead:
+  - Android: the user deleted the advertising ID (Settings → Privacy → Ads), or Google Play services returned an error (shown in the window).
+  - iOS: the app is not allowed to track (ATT), so the IDFA is all zeros. The **Tracking (ATT)** line shows the status. `Denied` adds a button that opens the app's Settings so you can allow tracking. `Restricted` means Screen Time or device management blocks it, and the app's Settings have no switch for it.
+  - Editor and other platforms: there is no advertising ID.
+- Each running mediation has a button that opens its SDK's debug tool:
 
   | Mediation | Tools |
   |---|---|
@@ -34,11 +34,11 @@ Pack debug window for test build. The dev reader attaches it to the game's cheat
   | MAX | Mediation Debugger |
   | LevelPlay | Test Suite |
 
-  If the tool cannot be opened, the text below the button says what to do. On Android the tool is a separate Activity, the game is paused; When the window is open, that pause does not count as the player leaving the game, so return without turning on the open ad app. LevelPlay only opens Test Suite when prompted at initialization: the first click on a machine only saves the flag to `PlayerPrefs` ( `RiseOn.Ads.LevelPlay.TestSuite` ). The tester completely closes the app and then reopens it, from there the button opens the Test Suite. The flag stays on the device until app data is deleted.
+  If the tool cannot open, the text under the button says what to do. On Android the tool is a separate Activity and the game is paused; because the window is open, that pause does not count as the player leaving, so no app open ad shows on return. LevelPlay only opens the Test Suite if it was requested at initialization: the first click on a device only saves a flag in `PlayerPrefs` (`RiseOn.Ads.LevelPlay.TestSuite`). Close the app completely and reopen it, then the button opens the Test Suite. The flag stays until the app data is deleted.
 
 ## Layer and touch
 
-- Developer opens debugger using UIDocument/UI Toolkit, no need for EventSystem; The game owns the EventSystem and the game's input module. Pack does not create or delete them.
-- Developer adjusts **Debugger Order** on Project Settings > RiseOn > Ads page; default 25000 in tool range 20000–29999. UIDocument has a blurred background that covers the screen, receiving the UI Toolkit pointer on the window.
-- Developers automatically bypass gameplay input reading directly from `Input` /Input System when `AdsDebugger.IsShowing` ; UI Toolkit callbacks do not block those input paths.
-- Tester hides the banner, MRec and native before opening the debugger on the device: the platform view is above the Unity content, touching the ad still activates the ad.
+- The window uses UIDocument/UI Toolkit and needs no EventSystem. Your game owns its EventSystem and input module; the pack does not create or delete them.
+- Set **Debugger Order** on Project Settings > RiseOn > Ads (default 25000, range 20000–29999). The window dims the whole screen and receives the UI Toolkit pointer.
+- If your gameplay reads input directly from `Input` or the Input System, skip it while `AdsDebugger.IsShowing`: UI Toolkit callbacks do not block those paths.
+- Hide the banner, MRec and native ads before opening the window on a device: the platform views are above Unity content, so touching an ad still activates it.

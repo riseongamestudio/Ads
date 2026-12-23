@@ -4,7 +4,7 @@ using System.ComponentModel;
 namespace RiseOn.Ads {
     /// <summary>
     /// Where the Editor draws each ad layer: every layer is a Screen Space Overlay canvas above the game.<br/>
-    /// Every layer uses the page's Editor Sorting Order in the OS range, without adding offsets.<br/>
+    /// Every layer uses the page's Editor Previews order in the OS range, without adding offsets.<br/>
     /// For mediations whose preview draws a layer of its own.
     /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
