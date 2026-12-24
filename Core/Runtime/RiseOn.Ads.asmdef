@@ -9,7 +9,8 @@
     "RiseOn.RemoteConfig",
     "UnityEngine.UI",
     "RiseOn.Bootstrap",
-    "RiseOn.Core.Pause"
+    "RiseOn.Core.Pause",
+    "RiseOn.Platform"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
@@ -18,8 +19,8 @@
   "precompiledReferences": [],
   "autoReferenced": true,
   "defineConstraints": [
-  "ODIN_INSPECTOR_4_1"
-],
+    "ODIN_INSPECTOR_4_1"
+  ],
   "versionDefines": [
     {
       "name": "com.riseon.remoteconfig",

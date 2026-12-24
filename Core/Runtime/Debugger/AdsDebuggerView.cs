@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using RiseOn.Consent;
+using RiseOn.Platform;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -71,7 +72,7 @@ namespace RiseOn.Ads {
             if (Application.platform is RuntimePlatform.IPhonePlayer) {
                 var tracking = ConsentSdk.State?.TrackingStatus;
                 AddText(scroll, $"Tracking (ATT): {(tracking.HasValue ? tracking.Value.ToString() : "not asked yet")}");
-                if (tracking is TrackingStatus.Denied) AddButton(scroll, "Allow tracking in Settings", () => Application.OpenURL("app-settings:"));
+                if (tracking is TrackingStatus.Denied) AddButton(scroll, "Allow tracking in Settings", () => PlatformSdk.LeaveAsync(() => Application.OpenURL("app-settings:")).Forget());
             }
             var mediations = AdsSdk.RunningMediations;
             if (mediations.Count is 0) AddText(scroll, "No mediation is running. Check Ads startup and consent in Bootstrap.");

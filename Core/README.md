@@ -31,6 +31,7 @@ Package `com.riseon.ads`, namespace `RiseOn.Ads`.
 | [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Editor controls; every RiseOn package requires it |
 | `com.riseon.consent` | Automatic, RiseOn registry | UMP and ATT that mediation waits for |
 | `com.riseon.core` | Automatic, RiseOn registry | Settings pages and shared utilities |
+| `com.riseon.platform` | Automatic, RiseOn registry | Tells when the player really left the game |
 | `com.riseon.serialization` | Automatic, RiseOn registry | Format and mediation settings |
 | `com.cysharp.unitask` | Automatic, OpenUPM registry | Async API |
 | `com.riseon.bootstrap` | Automatic, RiseOn registry | Initializes ads through `AdsSdk.Boot` |
@@ -58,7 +59,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads": "13.0.0"
+    "com.riseon.ads": "13.1.0"
   }
 }
 ```
@@ -295,7 +296,7 @@ The end card follows the previous ad with its own spacing: until that has passed
 | `Opportunity` | Event `(format, placement)` when a show passes the rules (not blocked, spacing and From Level allow it), even if no ad is ready: what analytics counts as an ad opportunity, like a game's "interstitial triggered" event |
 | `SetAdsRemoved(removed)`, `AdsRemoved` | Blocks or unblocks the formats ticked in **Remove Ads**. Call it as ownership of the remove-ads product changes (`IapSdk.Owns` at the start, then `IapSdk.OwnershipChanged` of `com.riseon.iap`), and when a temporary no-ads expires. `Owns` is `false` until the store answers, so until then a buyer still sees the banner and the launch ad. To avoid that, turn off **Banner: Auto Show** and **App Open: On Launch**, wait for `IapSdk.Boot.WhenReady()`, read ownership with `IapSdk.Owns`, then call `ShowBanner` yourself. For the launch ad, wait for `AdsSdk.Boot.WhenReady()` and until `ReturnFormat` is not `null` (the ad has loaded), then call `ShowReturnAdAsync("launch")`, which returns `false` without showing anything when no ad is ready |
 | `AdsOff` | A tester's switch: when on, no ad of any format shows and rewarding formats still give the reward; when off, Remove Ads stays as set. Both block in the same place, so neither unblocks the other |
-| `PlannedLeave` (`RiseOn.Core`) | Payment sheets, sign-in, consent and permission prompts of the RiseOn packs never cause an App Open ad. For a screen your game opens itself, call `PlannedLeave.Next()` right before `Application.OpenURL`, or hold `using var leave = PlannedLeave.Begin();` while a third-party SDK shows its own screen. |
+| `PlannedLeave` (`RiseOn.Core`) | Payment sheets, sign-in, consent and permission prompts of the RiseOn packs never cause an App Open ad. For a screen your game opens itself, use `PlatformSdk.OpenWebPageAsync` or `PlatformSdk.LeaveAsync(() => Application.OpenURL(…))` of `com.riseon.platform`, or hold `using var leave = PlannedLeave.Begin();` while a third-party SDK shows its own screen. |
 | `ReturnFormat`, `ShowReturnAdAsync(placement)` | The format the ad on return would show now, and a call that shows it, for example over your loading screen. `ReturnFormat` is `null` when Format is **None**, From Launch is not reached, the format is blocked (Remove Ads, `AdsOff`), App Open spacing does not allow it, or no ad is ready |
 | `ShowCollapsibleAsync(onDisplayed)` | Shows nothing when the collapsible is blocked or its spacing does not allow it; otherwise picks a plan by weight and shows its steps in a row. If no plan can be picked (empty list, or none with steps and a weight above 0), shows one collapsible closing as **Close** of Native Collapsible in the Formats section. Returns the number of ads shown |
 | `CanShowCollapsible` | Spacing allows it and an ad is ready |

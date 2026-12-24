@@ -1,14 +1,11 @@
 ﻿using System;
 using Cysharp.Threading.Tasks;
+using RiseOn.Platform;
 
 namespace RiseOn.Ads {
     // Native clocks continue while the Unity player is suspended. Always process a
     // departure and its return in order, even if both arrive before the next frame.
     internal sealed class AdAppVisibility : IDisposable {
-        private static Func<Action<bool, long>, IDisposable> subscribe;
-
-        internal static void Install(Func<Action<bool, long>, IDisposable> observer) => subscribe = observer;
-
         private readonly Func<bool> blocked;
         private readonly Action<bool, long, bool> changed;
         private IDisposable subscription;
@@ -17,7 +14,7 @@ namespace RiseOn.Ads {
         internal AdAppVisibility(Func<bool> blocked, Action<bool, long, bool> changed) {
             this.blocked = blocked;
             this.changed = changed;
-            subscription = subscribe?.Invoke(Enqueue);
+            subscription = PlatformSdk.ObservePlayer(Enqueue);
         }
 
         private void Enqueue(bool away, long milliseconds) {

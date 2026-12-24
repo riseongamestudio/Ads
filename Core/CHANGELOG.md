@@ -1,5 +1,9 @@
 # Change log
 
+## [13.1.0] - 2026-12-24
+
+- The detector of a real leave, which App Open ads use, moved to `com.riseon.platform`. When App Open ads show has not changed.
+
 ## [13.0.0] - 2026-12-23
 
 - **Breaking:** `AdsSdk.CreateNativeMRec` and `CreateNativeInFeed` take only the size. The `roundCornerPx` parameter changed nothing: native slots always have a 12 dp/pt corner. `IAdMediationNativeMRec.CreateNativeMRec` and `IAdMediationNativeInFeed.CreateInFeed` lose it too.
