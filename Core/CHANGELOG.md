@@ -1,5 +1,11 @@
 # Change log
 
+## [13.2.0] - 2026-12-25
+
+- Ad break: pass `AdBreakOptions` to `ShowInterstitialAsync` or `ShowNativeInterstitialAsync` and a popup announces the ad, in the look of iOS or Android and in the device's light or dark mode. The settings page has its texts and takes the game's own popup; `DefaultAdsManager` has its own on/off and pacing for it.
+- The same popup before a rewarded interstitial, with a button to skip the ad, as Google requires for that format: `ShowRewardedInterstitialAsync(new AdBreakOptions { … })`.
+- Without internet the Ads step now fails at startup, and the popup offers only Retry. Before, the SDKs started offline and the player played without ads. A game with its own **On failure** choice keeps it.
+
 ## [13.1.0] - 2026-12-24
 
 - The detector of a real leave, which App Open ads use, moved to `com.riseon.platform`. When App Open ads show has not changed.

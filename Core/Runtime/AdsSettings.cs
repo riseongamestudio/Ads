@@ -36,6 +36,9 @@ namespace RiseOn.Ads {
         [SerializeField, HideLabel]
         internal AdFormatSetup formats = new();
 
+        [SerializeField, SectionGroup("Ad Break", Foldable = true, Closed = true, Tooltip = "The notice before an interstitial, for the calls that pass AdBreakOptions."), InlineProperty, HideLabel]
+        internal AdBreakSettings adBreak = new();
+
         /// <summary>The game's manager with the fields the page edited; the pack runs it.</summary>
         public IAdsManager Manager => manager;
 

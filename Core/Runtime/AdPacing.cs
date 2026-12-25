@@ -51,7 +51,20 @@ namespace RiseOn.Ads {
             var since = Latest(AdsSdk.SecondsSinceDisplay(format), AdsSdk.SecondsSinceDisplay(sharing));
             return since is { } seconds ? seconds >= MinIntervalSeconds : Time.realtimeSinceStartupAsDouble >= FirstSeconds;
 
-            static double? Latest(double? a, double? b) => a is null ? b : b is null ? a : Math.Min(a.Value, b.Value);
         }
+
+        /// <summary>As <see cref="Allows(AdFormat)"/>, with Min Interval counted from the last full-screen ad of any format but the end card: for a moment that must not follow another ad too soon, such as an ad break.</summary>
+        public bool AllowsAfterAnyAd() {
+            if (AdsSdk.SecondsSinceDisplay(AdFormat.Rewarded) is { } sinceRewarded && sinceRewarded < Math.Max(AfterRewardedSeconds, MinIntervalSeconds)) return false;
+
+            double? since = null;
+            foreach (var format in anyAd) since = Latest(since, AdsSdk.SecondsSinceDisplay(format));
+            return since is { } seconds ? seconds >= MinIntervalSeconds : Time.realtimeSinceStartupAsDouble >= FirstSeconds;
+        }
+
+        // The end card follows one of these, so it adds nothing but its own few seconds.
+        private static readonly AdFormat[] anyAd = { AdFormat.Interstitial, AdFormat.NativeInterstitial, AdFormat.RewardedInterstitial, AdFormat.AppOpen, AdFormat.NativeAppOpen };
+
+        private static double? Latest(double? a, double? b) => a is null ? b : b is null ? a : Math.Min(a.Value, b.Value);
     }
 }

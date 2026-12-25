@@ -17,6 +17,9 @@ namespace RiseOn.Ads {
 
         /// <summary>Another full-screen chain owns the host.</summary>
       , Busy
+
+        /// <summary>The player skipped the ad at its notice.</summary>
+      , Declined
     }
 
     public readonly struct AdChainResult {
@@ -46,6 +49,12 @@ namespace RiseOn.Ads {
 
         /// <summary>How the format's ad offers to close when the show brings no close: the page's, for a native format.</summary>
         AdCloseSettings Close(AdFormat format);
+
+        /// <summary>The popup of an ad break, the game's own or the pack's.</summary>
+        AdBreakView BreakView { get; }
+
+        /// <summary>The call's options over the page's.</summary>
+        AdBreakNotice BreakNotice(AdBreakOptions options, bool rewarding);
 
         /// <summary>Any thread.</summary>
         bool TryBeginFullScreen(Action stop);
@@ -123,6 +132,28 @@ namespace RiseOn.Ads {
             if (host == null && steps.Count > 0) return UniTask.FromResult(new AdChainResult(0, rewardedWithoutAd, AdChainSkip.NotReady));
 
             return new Runner(host, steps, rewardedWithoutAd).Start(skipped);
+        }
+
+        /// <summary>
+        /// As <see cref="Run()"/>, with a notice before the first ad. There is no notice when the first step has nothing to show.<br/>
+        /// The game is paused from the notice until the last ad is gone. Before a rewarding ad the player may skip it, which shows none: <see cref="AdChainSkip.Declined"/>.
+        /// </summary>
+        public UniTask<AdChainResult> Run(AdBreakOptions notice) {
+            if (notice == null) throw new ArgumentNullException(nameof(notice));
+            var rewarding = steps.Count > 0 && steps[0].Format is AdFormat.RewardedInterstitial;
+            if (steps.Count > 0 && !rewarding && steps[0].Format is not (AdFormat.Interstitial or AdFormat.NativeInterstitial)) throw new InvalidOperationException($"A notice goes before an interstitial or a rewarded interstitial, not {steps[0].Format}.");
+            if (rewarding && string.IsNullOrWhiteSpace(notice.Message)) throw new ArgumentException("Say in Message what the player gets: Google requires it before a rewarded interstitial.", nameof(notice));
+            if (ran || host == null || steps.Count == 0 || !IsReady(steps[0].Format)) return Run();
+
+            return AdBreak.RunAsync(host, host.BreakNotice(notice, rewarding), Run);
+
+            bool IsReady(AdFormat format) {
+                foreach (var mediation in host.FullScreenCandidates(format)) {
+                    if (mediation.IsInitialized && mediation.IsReady(format)) return true;
+                }
+
+                return false;
+            }
         }
 
         private readonly struct Step {

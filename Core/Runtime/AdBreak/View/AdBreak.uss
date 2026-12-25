@@ -1,0 +1,223 @@
+/* The root has riseon-ios or riseon-android, and riseon-light or riseon-dark. */
+.riseon-ios {
+    --scrim: rgba(0, 0, 0, 0.2);
+    --card: rgb(247, 247, 250);
+    --ink: rgb(0, 0, 0);
+    --muted: rgb(111, 111, 113);
+    --track: rgb(224, 224, 228);
+    --accent: rgb(0, 121, 225);
+    --on-accent: rgb(255, 255, 255);
+    --on-badge: rgb(255, 255, 255);
+    --button: rgb(232, 232, 235);
+    --button-ink: rgb(0, 0, 0);
+}
+.riseon-ios.riseon-dark {
+    --scrim: rgba(0, 0, 0, 0.48);
+    --card: rgb(31, 31, 33);
+    --ink: rgb(255, 255, 255);
+    --muted: rgb(165, 165, 168);
+    --track: rgb(58, 58, 62);
+    --accent: rgb(41, 180, 255);
+    --button: rgb(49, 49, 52);
+    --button-ink: rgb(255, 255, 255);
+}
+.riseon-android {
+    --scrim: rgba(0, 0, 0, 0.6);
+    --card: rgb(247, 247, 250);
+    --ink: rgb(32, 33, 36);
+    --muted: rgb(95, 99, 104);
+    --track: rgb(218, 220, 224);
+    --accent: rgb(74, 92, 140);
+    --on-accent: rgb(74, 92, 140);
+    --on-badge: rgb(255, 255, 255);
+    --button: rgba(0, 0, 0, 0);
+    --button-ink: rgb(74, 92, 140);
+}
+.riseon-android.riseon-dark {
+    --card: rgb(31, 31, 33);
+    --ink: rgb(232, 234, 237);
+    --muted: rgb(154, 160, 166);
+    --track: rgb(70, 72, 78);
+    --accent: rgb(181, 196, 255);
+    --on-accent: rgb(181, 196, 255);
+    --on-badge: rgb(31, 31, 33);
+    --button-ink: rgb(181, 196, 255);
+}
+
+.riseon-ios, .riseon-android {
+    align-items: center;
+    justify-content: center;
+}
+#scrim {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--scrim);
+}
+#panel {
+    background-color: var(--card);
+    margin: 16px;
+    flex-shrink: 1;
+}
+#panel Label, #panel Button {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+#hero {
+    align-self: center;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+#countdown {
+    width: 72px;
+    height: 72px;
+    margin-bottom: 14px;
+    align-items: center;
+    justify-content: center;
+}
+#ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    color: var(--accent);
+    border-color: var(--track);
+    --ring-width: 5;
+}
+#seconds {
+    color: var(--ink);
+    font-size: 30px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+#icon {
+    width: 88px;
+    height: 88px;
+    margin-bottom: 12px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+/* With a picture, the ring runs around it and the seconds sit on its edge. */
+.riseon-icon.riseon-countdown #hero {
+    width: 112px;
+    height: 112px;
+    margin-bottom: 18px;
+}
+.riseon-icon.riseon-countdown #icon {
+    width: 94px;
+    height: 94px;
+    margin-bottom: 0;
+    --fit-circle: true;
+}
+.riseon-icon.riseon-countdown #countdown {
+    position: absolute;
+    width: 112px;
+    height: 112px;
+    margin-bottom: 0;
+}
+.riseon-icon.riseon-countdown #seconds {
+    position: absolute;
+    bottom: -8px;
+    min-width: 32px;
+    height: 28px;
+    border-radius: 14px;
+    background-color: var(--accent);
+    color: var(--on-badge);
+    font-size: 16px;
+}
+#title {
+    color: var(--ink);
+    -unity-font-style: bold;
+    -unity-text-align: upper-center;
+    letter-spacing: -7px;
+    flex-shrink: 0;
+}
+#scroll {
+    flex-shrink: 1;
+    margin-top: 6px;
+}
+#message {
+    color: var(--muted);
+    -unity-text-align: upper-center;
+}
+/* Keeps the text off the edge when no button follows. */
+#buttons {
+    flex-direction: row;
+    flex-shrink: 0;
+    min-height: 8px;
+    margin-top: 12px;
+}
+#buttons Button {
+    min-height: 48px;
+    border-width: 0;
+    border-radius: 24px;
+    background-color: var(--button);
+    color: var(--button-ink);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    letter-spacing: -7px;
+}
+#buttons Button:active {
+    opacity: 0.6;
+}
+
+.riseon-ios #panel {
+    width: 320px;
+    padding: 24px 16px 16px 16px;
+    border-radius: 36px;
+}
+.riseon-ios #title, .riseon-ios #scroll {
+    margin-left: 14px;
+    margin-right: 14px;
+}
+.riseon-ios #title, .riseon-ios #buttons Button {
+    font-size: 17px;
+}
+.riseon-ios #message {
+    font-size: 15px;
+}
+/* As in the system's alert, buttons that do not fit side by side go one under another, the main one on top. */
+.riseon-ios #buttons {
+    flex-wrap: wrap-reverse;
+    margin-top: 8px;
+}
+.riseon-ios #buttons Button {
+    flex-grow: 1;
+    min-width: 45%;
+    margin: 8px 4px 0 4px;
+    padding: 0 12px;
+}
+.riseon-ios #buttons #start {
+    background-color: var(--accent);
+    color: var(--on-accent);
+}
+
+.riseon-android #panel {
+    width: 350px;
+    padding: 24px 16px 16px 16px;
+    border-radius: 28px;
+}
+.riseon-android #title, .riseon-android #scroll {
+    margin-left: 8px;
+    margin-right: 8px;
+}
+.riseon-android #title {
+    font-size: 20px;
+}
+.riseon-android #message {
+    font-size: 16px;
+}
+.riseon-android #buttons {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+.riseon-android #buttons Button {
+    font-size: 14px;
+    padding: 0 12px;
+}

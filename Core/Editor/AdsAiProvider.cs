@@ -27,6 +27,7 @@ namespace RiseOn.Ads.Editor {
             ProviderRegistry.Register<EmptyActionInput>(new AdsExternalAction("ads.admob.use-standard", AdsSettingsProvider.Open), actions);
             ProviderRegistry.Register<EmptyActionInput>(new AdsAction("ads.manager.adopt"), actions);
             ProviderRegistry.Register<AdsCreateOwnInput>(new AdsAction("ads.manager.create_own"), actions);
+            ProviderRegistry.Register<AdsCreateOwnInput>(new AdsAction("ads.ad_break.create_view"), actions);
             ProviderRegistry.Register<EmptyActionInput>(new AdsAction("ads.mediations.remove_duplicates"), actions);
             ProviderRegistry.Register<AdsMoveResourcesInput>(new AdsAction("ads.settings.move-resources"), actions);
             ProviderRegistry.Register<EmptyActionInput>(new AdsAction("ads.settings.clear-missing-types"), actions);
@@ -65,7 +66,7 @@ namespace RiseOn.Ads.Editor {
     }
     sealed class AdsAction : ICoreAction {
         public ActionDescriptor Descriptor { get; }
-        public AdsAction(string id) { var mutation = id is "ads.manager.adopt" or "ads.manager.create_own" or "ads.mediations.remove_duplicates" or "ads.settings.clear-missing-types" or "ads.issue.dismiss-created" or "ads.settings.move-resources"; Descriptor = new ActionDescriptor { id = id, requiresRequestId = id is "ads.manager.create_own" or "data.cloud.settings.create", description = mutation ? "Apply a typed Ads settings operation" : "Open the owning Ads or vendor setup step", kind = mutation ? ActionKind.Mutation : ActionKind.ExternalStep, sideEffects = mutation ? "Changes only the typed Ads settings model" : "Requires the owning vendor or editor UI", undo = mutation }; }
+        public AdsAction(string id) { var mutation = id is "ads.manager.adopt" or "ads.manager.create_own" or "ads.ad_break.create_view" or "ads.mediations.remove_duplicates" or "ads.settings.clear-missing-types" or "ads.issue.dismiss-created" or "ads.settings.move-resources"; Descriptor = new ActionDescriptor { id = id, requiresRequestId = id is "ads.manager.create_own" or "data.cloud.settings.create", description = mutation ? "Apply a typed Ads settings operation" : "Open the owning Ads or vendor setup step", kind = mutation ? ActionKind.Mutation : ActionKind.ExternalStep, sideEffects = mutation ? "Changes only the typed Ads settings model" : "Requires the owning vendor or editor UI", undo = mutation }; }
         public ActionPlan Preview(string inputJson) => new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current() };
         public ActionResult Apply(ActionPlan plan, string expectedRevision) {
             if (plan.revision != expectedRevision) return new ActionResult { status = "stalePlan", errorCode = "stalePlan" };
@@ -74,10 +75,18 @@ namespace RiseOn.Ads.Editor {
             if (Descriptor.id == "ads.mediations.remove_duplicates") { if (settings == null) return new ActionResult { status = "notFound", errorCode = "notFound" }; Undo.RecordObject(settings, "Remove duplicate ad mediations"); settings.RemoveExtraMediations(); EditorUtility.SetDirty(settings); AssetDatabase.SaveAssets(); return new ActionResult { status = "applied", changed = true, undo = true }; }
             if (Descriptor.id == "ads.manager.create_own") {
                 AdsCreateOwnInput input; try { input = ActionInput.Parse<AdsCreateOwnInput>(plan.inputJson); } catch (ArgumentException error) { return new ActionResult { status = "invalidInput", errorCode = "invalidInput", message = error.Message }; }
-                if (input == null || !TryProjectScriptPath(input.path, out var path)) return new ActionResult { status = "invalidInput", errorCode = "invalidInput", message = "path must be a project-relative Assets/*.cs path outside Editor folders." };
+                if (input == null || !TryProjectPath(input.path, ".cs", out var path)) return new ActionResult { status = "invalidInput", errorCode = "invalidInput", message = "path must be a project-relative Assets/*.cs path outside Editor folders." };
                 if (System.IO.File.Exists(path)) return new ActionResult { status = "needsInput", errorCode = "needsInput", message = "The target source already exists; choose an unused path." };
                 if (!AdsSettingsProvider.CreateOwnManager(path)) return new ActionResult { status = "partialFailure", errorCode = "createFailed", message = "The manager source could not be created at the supplied path." };
                 return new ActionResult { status = "applied", changed = true, requiresRecompile = true, undo = false };
+            }
+            if (Descriptor.id == "ads.ad_break.create_view") {
+                if (settings == null) return new ActionResult { status = "notFound", errorCode = "notFound", message = "Ads settings asset is missing." };
+                AdsCreateOwnInput input; try { input = ActionInput.Parse<AdsCreateOwnInput>(plan.inputJson); } catch (ArgumentException error) { return new ActionResult { status = "invalidInput", errorCode = "invalidInput", message = error.Message }; }
+                if (input == null || !TryProjectPath(input.path, ".prefab", out var path)) return new ActionResult { status = "invalidInput", errorCode = "invalidInput", message = "path must be a project-relative Assets/*.prefab path outside Editor folders." };
+                if (System.IO.File.Exists(path)) return new ActionResult { status = "needsInput", errorCode = "needsInput", message = "The target prefab already exists; choose an unused path." };
+                var failure = AdBreakSettingsDrawer.CreateOwn(settings, path);
+                return failure == null ? new ActionResult { status = "applied", changed = true, undo = false } : new ActionResult { status = "partialFailure", errorCode = "createFailed", message = failure };
             }
             if (Descriptor.id == "ads.settings.clear-missing-types") { if (settings == null) return new ActionResult { status = "notFound", errorCode = "notFound" }; Undo.RecordObject(settings, "Clear missing Ads managed references"); SerializationUtility.ClearAllManagedReferencesWithMissingTypes(settings); EditorUtility.SetDirty(settings); AssetDatabase.SaveAssets(); return new ActionResult { status = "applied", changed = true, undo = true }; }
             if (Descriptor.id == "ads.issue.dismiss-created") { SessionState.EraseString("RiseOn.Ads.CreatedManager"); SessionState.EraseString("RiseOn.Ads.ManagerCallers"); return new ActionResult { status = "applied", changed = true }; }
@@ -95,9 +104,9 @@ namespace RiseOn.Ads.Editor {
             return new ActionResult { status = "externalStepRequired", errorCode = "externalStepRequired", message = "Open the owning Ads or vendor settings page and complete this step." };
         }
 
-        static bool TryProjectScriptPath(string value, out string path) {
+        static bool TryProjectPath(string value, string extension, out string path) {
             path = value?.Replace('\\', '/');
-            if (string.IsNullOrWhiteSpace(path) || !path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) || !path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || path.Contains("..", StringComparison.Ordinal)) return false;
+            if (string.IsNullOrWhiteSpace(path) || !path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) || !path.EndsWith(extension, StringComparison.OrdinalIgnoreCase) || path.Contains("..", StringComparison.Ordinal)) return false;
             var full = System.IO.Path.GetFullPath(path).TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
             var root = System.IO.Path.GetFullPath(".").TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
             if (!full.StartsWith(root + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || path.Split('/').Any(part => part.Equals("Editor", StringComparison.OrdinalIgnoreCase))) return false;

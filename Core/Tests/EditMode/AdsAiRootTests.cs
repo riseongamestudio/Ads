@@ -86,6 +86,8 @@ namespace RiseOn.Ads.Tests {
             var create = IssueService.Preview("ads.settings.create", "{}"); IssueService.ApplyPlan(create, create.revision);
             var settings = AdsSettingsProvider.Find();
             var adopt = IssueService.Preview("ads.manager.adopt", "{}"); IssueService.ApplyPlan(adopt, adopt.revision);
+            // Bring a file from an older pack to the current format, which the rollback writes.
+            EditorUtility.SetDirty(settings); AssetDatabase.SaveAssetIfDirty(settings);
             var mediation = settings.Mediations.First();
             var before = EditorJsonUtility.ToJson(settings); var bytes = File.ReadAllBytes(SettingsPath);
             var jobPath = "Library/RiseOn/package-job.json";

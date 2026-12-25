@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:ads="RiseOn.Ads">
+    <Style src="AdBreak.uss" />
+    <ui:VisualElement name="scrim" />
+    <ui:VisualElement name="panel">
+        <ui:VisualElement name="hero">
+            <ui:VisualElement name="icon" />
+            <ui:VisualElement name="countdown">
+                <ads:AdBreakRing name="ring" />
+                <ui:Label name="seconds" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Label name="title" />
+        <ui:ScrollView name="scroll" horizontal-scroller-visibility="Hidden">
+            <ui:Label name="message" />
+        </ui:ScrollView>
+        <ui:VisualElement name="buttons">
+            <ui:Button name="skip" />
+            <ui:Button name="start" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

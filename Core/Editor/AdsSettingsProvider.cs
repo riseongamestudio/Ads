@@ -211,6 +211,10 @@ namespace RiseOn.Ads.Editor {
 
             foreach (var issue in AdsSetupIssues.Collect(settings)) yield return issue;
 
+            if (settings.adBreak.customView is var view && view != null && view.MissingParts().ToList() is { Count: > 0 } parts) {
+                yield return new IssueDescriptor("ads/ad-break/parts", "ads.ad-break.parts", IssueSeverity.Error, true, "all", $"Ad Break: {view.name} has no {string.Join(", ", parts)}. A call may ask for any part, so add them on the prefab's UI Document, or in its UXML.");
+            }
+
             var candidates = Candidates();
             if (candidates.Count > 1) {
                 yield return new IssueDescriptor("ads/manager/duplicate", "ads.manager.duplicate", IssueSeverity.Error, true, "all", $"{string.Join(", ", candidates.Select(type => type.FullName))} all implement IAdsManager, so none runs; keep one.");

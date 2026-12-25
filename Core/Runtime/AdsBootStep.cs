@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using RiseOn.Bootstrap;
 using RiseOn.Consent;
+using RiseOn.Core.Network;
 #if ADS_SUPPORT_REMOTECONFIG
 using RiseOn.RemoteConfig;
 #endif
@@ -27,11 +28,16 @@ namespace RiseOn.Ads {
 #endif
             declaration.Stages<AdsBootStage>();
         }
+        // Long enough for a slow connection. A dead one answers well before.
+        private const float OnlineTimeoutSeconds = 10;
+        internal static async UniTask<bool> IsOnlineAsync(CancellationToken token) => Connectivity.IsNetworkReachable && await Connectivity.HasNetworkAsync(OnlineTimeoutSeconds, token);
         public override async UniTask<BootResult> ExecuteAsync(BootContext context, CancellationToken token) {
             try {
                 context?.Begin(AdsBootStage.Initialize);
                 context?.Indeterminate();
                 token.ThrowIfCancellationRequested();
+                // The SDKs start without internet too, and then no ad ever shows.
+                if (ConsentSdk.State is { CanRequestAds: true } && !await IsOnlineAsync(token)) return BootResult.Failed(new BootFailure("RiseOn.Ads", "Offline", "Initialize", "Ads could not start", "There is no internet connection.", offline: true));
                 return await AdsSdk.StartAsync(token);
             } catch (OperationCanceledException) {
                 AdsSdk.StopStartup();

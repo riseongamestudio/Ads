@@ -513,6 +513,9 @@ namespace RiseOn.Ads {
           , _                           => default
         };
 
+        AdBreakView IAdChainHost.BreakView => settings.adBreak.View;
+        AdBreakNotice IAdChainHost.BreakNotice(AdBreakOptions options, bool rewarding) => settings.adBreak.Notice(options, rewarding);
+
         AdCloseSettings IAdCollapsibleHost.CollapsibleClose => settings.Formats.NativeCollapsible.Close;
 
         void IAdChainHost.Displayed(AdFormat format, string placement) {

@@ -59,7 +59,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads": "13.1.0"
+    "com.riseon.ads": "13.2.0"
   }
 }
 ```
@@ -75,7 +75,7 @@ Each adapter needs the registry of its SDK. Copy the block from the adapter's RE
 
 - `AdsSdk.Boot` initializes the mediation SDKs. It requires Consent, and waits for Remote Config when that pack is installed. It completes once the SDKs are initialized, without waiting for ads to load; mediations initialize in parallel.
 - `AdsSdk.IsReady` is true once Boot has started ads; `await AdsSdk.Boot.WhenReady(token)` waits for Boot to finish. Until then, `Show...Async` calls and chains show nothing, as when no ad is loaded; `CanShow`, `CanShowCollapsible` and `Serves` are `false` and `SecondsSinceDisplay` is `null`; `ShowBanner` and `ShowMRec` are remembered and applied at the start; creating a native slot throws `InvalidOperationException`.
-- Boot results: `Succeeded` when the SDKs are initialized, `Degraded` when some of them fail (it names them), `Failed` with the original exception when all fail, `Skipped` with a reason when consent does not allow ads or no format has a mediation, and `NotApplicable` on platforms other than Android and iOS. **On failure** in the Ads step in **Project Settings > RiseOn > Bootstrap** decides what happens next: by default the player is asked to try again and, from the third failure, may continue without ads. When privacy choices change, the pack only updates the consent of the running SDKs; it does not initialize them.
+- Boot results: `Succeeded` when the SDKs are initialized, `Degraded` when some of them fail (it names them), `Failed` with the original exception when all fail, `Skipped` with a reason when consent does not allow ads or no format has a mediation, and `NotApplicable` on platforms other than Android and iOS. **On failure** in the Ads step in **Project Settings > RiseOn > Bootstrap** decides what happens next: by default the player is asked to try again and, from the third failure, may continue without ads. Without internet the step fails and the popup offers only **Retry**, so nobody plays without ads by going offline. When privacy choices change, the pack only updates the consent of the running SDKs; it does not initialize them.
 - **Manager class**: a project has at most one `partial` class implementing `IAdsManager`, where your game's ad rules live. Its fields appear in the Manager section of the page. The pack creates the instance in `AdsSdk.Boot` and calls `Started` once mediation is ready. Without your own class the pack runs `DefaultAdsManager`, with the rules most of the studio's games use (see [DefaultAdsManager](#defaultadsmanager)); if your game needs another rule, copy it into your own class.
 - **Tools for your rules**: `AdPacing` (spacing of a format, a field of the manager), `AdCollapsiblePlan` and `AdCollapsiblePlan.Pick` (ways to run the collapsible, picked by weight), `AdsSdk.SetSuppressed` (blocks a format, for example when the player buys remove-ads), `AdsSdk.Launches` (number of launches on this device), `AdsSdk.SecondsSinceDisplay` (seconds since a format last showed), `AdRemoteSetting<T>` (a value set on the page that a Remote Config key can replace).
 - **Mediation**: one advertising SDK, a plain C# class implementing the format interfaces it serves (`IAdMediationBanner`, `IAdMediationFullScreen`, `IAdMediationNativeCollapsible` ...). Every mediation class in the project has an entry in the page's Mediations list.
@@ -121,6 +121,7 @@ the slot size. Unsubscribe when the layout is disabled.
 |---|---|
 | `ShowInterstitialAsync(placement)`, `ShowAppOpenAsync`, `ShowNativeInterstitialAsync`, `ShowNativeAppOpenAsync`, `ShowNativeEndCardAsync` | Shows an ad of the format; returns `true` when it appears. A native ad closes as the format's **Close** in the Formats section says |
 | `ShowNativeInterstitialAsync(close, placement)`, `ShowNativeAppOpenAsync(close, …)`, `ShowNativeEndCardAsync(close, …)` | Same, but the ad closes as the `close` you pass says, not the page's **Close** |
+| `ShowInterstitialAsync(notice, placement)`, `ShowNativeInterstitialAsync(notice, …)`, `ShowRewardedInterstitialAsync(notice, …)` | Same as without `notice`, after a popup that announces the ad (see [Ad break](#ad-break)) |
 | `ShowRewardedAsync(placement)`, `ShowRewardedInterstitialAsync` | Same, but returns `true` when the player earns the reward |
 | `ShowAsync(format, placement, onDisplayed)`, `ShowAsync(format, close, placement, onDisplayed)` | For a full-screen format only known at runtime; returns `AdChainResult`. A native ad closes as `close` says if you pass it, else as **Close** on the page; non-native formats ignore `close` |
 | `CanShow(format)`, `CanShowCollapsible` | A started mediation in the format's list has an ad ready, and the format is not blocked |
@@ -147,6 +148,33 @@ the slot size. Unsubscribe when the layout is disabled.
 
 A placement is a name your game gives to the spot where an ad shows (like `revive`, `level_end`). It reaches the `Displayed` event, `AdImpression.Placement` of `Paid`, and SDKs that accept a placement at show time (MAX).
 
+### Ad break
+
+Pass `AdBreakOptions` to an interstitial or a rewarded interstitial and a popup announces the ad first. What an option leaves null comes from **Ad Break** on the settings page.
+
+```csharp
+// "Ad break", 3 seconds, then the interstitial
+await DefaultAdsManager.Ins.ShowInterstitialAsync(new AdBreakOptions(), "mid_level", level);
+
+// Says what the player gets; "No, thanks" leaves the ad and the reward
+if (await DefaultAdsManager.Ins.ShowRewardedInterstitialAsync(new AdBreakOptions { Message = "Watch a short ad to get 50 coins.", Icon = coins }, "bonus")) AddCoins(50);
+```
+
+| Option | Meaning |
+|---|---|
+| `Start` | `Countdown` (default): the ad opens by itself after `Seconds`. `Button`: it opens when the player presses the button with `StartText` |
+| `Title` | An empty title is left out |
+| `Icon` | The picture of the reward, above the title. The countdown runs around it. It keeps its shape and is sized by its real outline when the sprite's **Mesh Type** is Tight, Unity's default |
+| `Message` | Before a rewarded interstitial, what the player gets: every call must pass it |
+| `SkipText` | The button that leaves the ad. It shows only before a rewarded interstitial, where [Google requires it](https://developers.google.com/admob/unity/rewarded-interstitial) |
+
+- The popup looks like the dialogs of iOS on iOS and of Android on Android, in the device's light or dark mode. In the Editor it follows the active build target and the Editor's theme. It is UI Toolkit and needs no EventSystem.
+- The popup opens only when the ad is ready, so it never announces one that does not come. If the ad then fails to show, the game goes on.
+- The game is paused, and the banner hidden, from the popup until the last ad is gone. No other full-screen ad opens meanwhile.
+- To tell a skipped ad from one that did not show, use `ShowAsync(format, notice, …)`: its result's `Skip` is `AdChainSkip.Declined`. `AdChain.Run(notice)` does the same for a chain of your own.
+
+**Your own popup**: click **Create Own** in **Ad Break** on the settings page. It copies the pack's prefab, UXML and USS into your game and uses them; restyle them freely. The pack fills the elements by name: `title`, `message`, `countdown` with `seconds`, `icon`, `start`, `skip`. Keep every one, since any call may ask for it: the page turns red and the build stops when one is missing. The root has the classes `riseon-ios` or `riseon-android`, and `riseon-light` or `riseon-dark`, plus `riseon-icon` with a picture and `riseon-countdown` with a countdown, for your own styles. On `icon`, the style `--fit-circle: true` sizes the picture to a round place by its real outline instead of its rectangle. Derive from `AdBreakView` to change the way in and out or animate the parts.
+
 ## Project settings
 
 Open the page with the menu **RiseOn > Ads**, or Edit > Project Settings > RiseOn > Ads. It does not create the settings file by opening: click **Create Ads settings** when there is none. Click **Open Bootstrap** to edit the Ads step in Bootstrap. **Debugger Order** (20000–29999) orders the window of `AdsDebugger.Show()`, which you open from your development menu; it receives touches even before your game has an EventSystem, which stays yours. The debugger follows the Editor's or the device's light or dark theme and scrolls on small screens.
@@ -159,6 +187,7 @@ The settings are saved in `Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset`:
 | Manager | Your manager class: its script on the bar (read only), its fields inside. If the class has no fields, the row does not fold |
 | Mediations | The advertising SDKs (details below) |
 | Formats | One section per format (details below) |
+| Ad Break | The popup that announces an ad (see [Ad break](#ad-break)): **Custom View** with **Create Own**, and for each format **Start**, **Seconds** or **Start Text**, and the texts. `ads.ad_break.create_view` with a prefab `path` does the same as **Create Own** from the CLI |
 
 **Mediations**
 
@@ -195,6 +224,7 @@ The page turns red and the build stops when:
 | The settings do not hold the manager class, usually because it was created while scripts failed to compile | Click **Fix** |
 | A class the settings hold (a mediation, or an old manager) was renamed or deleted | Click **Fix** |
 | Two mediations have the same id, usually after merging the settings file | Click **Fix** |
+| The ad break's **Custom View** has no object for one of its parts | Assign it on the prefab's `AdBreakView` |
 | A format's Remote Config key is no longer a string key of Remote Config (deleted or changed); its box says **Missing** | Select another key or **No Remote Key** |
 | The key of an `AdRemoteSetting` field in the manager class (**First After**, **Min Interval** of `AdPacing`, the **Weight** of a plan ...) is no longer a key of the same type (deleted or retyped); its box says **Missing** | Select another key or **No Remote Key** |
 
@@ -271,6 +301,8 @@ The page's fields and defaults, in page order. Rules that apply to several forma
 | Pacing: After Rewarded | 0 | The studio preset adds no wait after a reward; set one that fits your game's rhythm |
 | Banner: Auto Show | On | The studio's games show the banner from the start; if yours hides it on some levels, turn this off and call `ShowBanner` and `HideBanner` yourself |
 | Interstitial: From Level | 1 | The studio preset shows interstitials from level 1; raise it to protect a tutorial. Applies only to calls that pass `level` |
+| Ad Break Rules: Enabled | On | Off: interstitials that pass `AdBreakOptions` do not show. Can follow a Remote Config key |
+| Ad Break Rules: Pacing | First After 45, Min Interval 120 | It interrupts play, so it is further apart than an interstitial at a break. The interval counts from the last full-screen ad of any format, the rewarded included |
 | App Open: Format | Native App Open, else App Open | The studio preset prefers the native app open ad on Remote Config |
 | App Open: From Launch | 1 | The studio preset shows the app open ad from the first launch; raise it if needed |
 | App Open: On Launch | On | Most studio games show it on the loading screen at launch; Google [documents this](https://developers.google.com/admob/android/app-open#cold_starts_and_loading_screens) for cold starts |
@@ -289,6 +321,8 @@ The end card follows the previous ad with its own spacing: until that has passed
 | Call | Behavior |
 |---|---|
 | `ShowInterstitialAsync(placement, level)`, `ShowNativeInterstitialAsync` | Shows if the format is not blocked, spacing allows it and `level` (if passed) has reached **From Level**; adds an end card as the End Card section says; returns `true` when the ad appears |
+| `ShowInterstitialAsync(notice, placement, level)`, `ShowNativeInterstitialAsync(notice, …)`, `ShowRewardedInterstitialAsync(notice, …)`, `ShowAsync(format, notice, …)` | The same after an [ad break](#ad-break) popup. An interstitial then follows **Ad Break Rules** in place of its pacing |
+| `CanShowAdBreak(level, format)` | **Ad Break Rules** and **From Level** allow it and an interstitial is ready |
 | `CanShowInterstitial(level)`, `CanShowNativeInterstitial(level)` | Spacing and From Level allow it and an ad is ready |
 | `ShowRewardedAsync(placement)`, `ShowRewardedInterstitialAsync` | Same, returns `true` when the player earns the reward; a blocked format gives the reward without showing an ad |
 | `CanShowRewarded`, `CanShowRewardedInterstitial` | An ad is ready (Rewarded Interstitial also needs spacing to allow it), or the format is blocked, so the reward needs no ad. Use it to enable your watch-ad button |

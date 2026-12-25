@@ -160,31 +160,42 @@ namespace RiseOn.Ads {
         /// <summary>True when an ad displayed.</summary>
         public static UniTask<bool> ShowInterstitialAsync(string placement = null) => DisplayedAsync(AdFullScreenFormat.Interstitial, placement);
 
+        /// <summary>As <see cref="ShowInterstitialAsync(string)"/>, after a notice that pauses the game. There is no notice when no ad is ready.</summary>
+        public static UniTask<bool> ShowInterstitialAsync(AdBreakOptions notice, string placement = null) => NoticedAsync(AdFullScreenFormat.Interstitial, notice, placement);
+
+        /// <summary>As <see cref="ShowInterstitialAsync(AdBreakOptions, string)"/>.</summary>
+        public static UniTask<bool> ShowNativeInterstitialAsync(AdBreakOptions notice, string placement = null) => NoticedAsync(AdFullScreenFormat.NativeInterstitial, notice, placement);
+
+        /// <summary>As <see cref="ShowRewardedInterstitialAsync(string)"/>, after a notice the player may skip the ad from, as Google requires for this format. There is no notice when no ad is ready.</summary>
+        public static async UniTask<bool> ShowRewardedInterstitialAsync(AdBreakOptions notice, string placement = null) => (await Chain().Then(AdFullScreenFormat.RewardedInterstitial, placement).Run(notice)).Rewarded;
+
+        private static async UniTask<bool> NoticedAsync(AdFullScreenFormat format, AdBreakOptions notice, string placement) => (await Chain().Then(format, placement).Run(notice)).AnyDisplayed;
+
         /// <summary>True when the player earned the reward; also while the format is suppressed, which rewards with no ad.</summary>
         public static UniTask<bool> ShowRewardedAsync(string placement = null) => RewardedAsync(AdFullScreenFormat.Rewarded, placement);
 
         /// <summary>As <see cref="ShowRewardedAsync"/>.</summary>
         public static UniTask<bool> ShowRewardedInterstitialAsync(string placement = null) => RewardedAsync(AdFullScreenFormat.RewardedInterstitial, placement);
 
-        /// <summary>As <see cref="ShowInterstitialAsync"/>.</summary>
+        /// <summary>As <see cref="ShowInterstitialAsync(string)"/>.</summary>
         public static UniTask<bool> ShowAppOpenAsync(string placement = null) => DisplayedAsync(AdFullScreenFormat.AppOpen, placement);
 
-        /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as the page's Formats section says.</summary>
+        /// <summary>As <see cref="ShowInterstitialAsync(string)"/>; the ad closes as the page's Formats section says.</summary>
         public static UniTask<bool> ShowNativeInterstitialAsync(string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeInterstitial, placement);
 
-        /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as <paramref name="close"/> says.</summary>
+        /// <summary>As <see cref="ShowInterstitialAsync(string)"/>; the ad closes as <paramref name="close"/> says.</summary>
         public static UniTask<bool> ShowNativeInterstitialAsync(in AdCloseSettings close, string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeInterstitial, close, placement);
 
-        /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as the page's Formats section says.</summary>
+        /// <summary>As <see cref="ShowInterstitialAsync(string)"/>; the ad closes as the page's Formats section says.</summary>
         public static UniTask<bool> ShowNativeAppOpenAsync(string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeAppOpen, placement);
 
-        /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as <paramref name="close"/> says.</summary>
+        /// <summary>As <see cref="ShowInterstitialAsync(string)"/>; the ad closes as <paramref name="close"/> says.</summary>
         public static UniTask<bool> ShowNativeAppOpenAsync(in AdCloseSettings close, string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeAppOpen, close, placement);
 
-        /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as the page's Formats section says.</summary>
+        /// <summary>As <see cref="ShowInterstitialAsync(string)"/>; the ad closes as the page's Formats section says.</summary>
         public static UniTask<bool> ShowNativeEndCardAsync(string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeEndCard, placement);
 
-        /// <summary>As <see cref="ShowInterstitialAsync"/>; the ad closes as <paramref name="close"/> says.</summary>
+        /// <summary>As <see cref="ShowInterstitialAsync(string)"/>; the ad closes as <paramref name="close"/> says.</summary>
         public static UniTask<bool> ShowNativeEndCardAsync(in AdCloseSettings close, string placement = null) => DisplayedAsync(AdFullScreenFormat.NativeEndCard, close, placement);
 
         private static async UniTask<bool> DisplayedAsync(AdFullScreenFormat format, string placement) => (await ShowAsync(format, placement)).AnyDisplayed;

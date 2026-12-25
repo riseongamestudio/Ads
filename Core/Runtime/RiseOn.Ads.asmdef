@@ -10,7 +10,8 @@
     "UnityEngine.UI",
     "RiseOn.Bootstrap",
     "RiseOn.Core.Pause",
-    "RiseOn.Platform"
+    "RiseOn.Platform",
+    "RiseOn.Core.Network"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

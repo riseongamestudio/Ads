@@ -61,6 +61,15 @@ namespace RiseOn.Ads {
         [Tooltip("The interstitials show from this level on, for a show that names its level: 1 from the first.")]
         private AdRemoteSetting<float> interstitialFromLevel = new(1);
 
+        // Ad Break: an interstitial with a notice, in the middle of play, so further apart than the interstitials at a break.
+        [SerializeField, SectionGroup("Ad Break Rules", Foldable = true), LabelText("Enabled")]
+        [Tooltip("Off: the interstitials that pass AdBreakOptions do not show.")]
+        private AdRemoteSetting<bool> adBreakEnabled = new(true);
+
+        [SerializeField, SectionGroup("Ad Break Rules"), LabelText("Pacing")]
+        [Tooltip("The interval counts from the last full-screen ad of any format, the rewarded included.")]
+        private AdPacing adBreakPacing = new(45, 120);
+
         // App Open and Native App Open, the ad on return to the game.
         // As most of the studio's games run it: the native one when loaded, else the network's.
         [SerializeField, SectionGroup("App Open", Foldable = true), LabelText("Format")]
@@ -174,8 +183,31 @@ namespace RiseOn.Ads {
         /// <summary>As <see cref="CanShowInterstitial"/>.</summary>
         public bool CanShowNativeInterstitial(int? level = null) => Allows(AdFullScreenFormat.NativeInterstitial, level) && AdsSdk.CanShow(AdFullScreenFormat.NativeInterstitial);
 
-        /// <summary>As <see cref="ShowInterstitialAsync"/>.</summary>
+        /// <summary>As <see cref="ShowInterstitialAsync(string, int?)"/>.</summary>
         public UniTask<bool> ShowNativeInterstitialAsync(string placement = null, int? level = null) => DisplayedAsync(AdFullScreenFormat.NativeInterstitial, placement, level);
+
+        /// <summary>An interstitial with a notice may show now: Ad Break Rules and, given the level, From Level allow it, and an ad of <paramref name="format"/> is loaded.</summary>
+        public bool CanShowAdBreak(int? level = null, AdFullScreenFormat format = AdFullScreenFormat.Interstitial) => AllowsNoticed(format, level) && AdsSdk.CanShow(format);
+
+        /// <summary>An interstitial after a notice that pauses the game, under the rules of <see cref="CanShowAdBreak"/>. Nothing shows, the notice included, when they do not allow it.</summary>
+        public async UniTask<bool> ShowInterstitialAsync(AdBreakOptions notice, string placement = null, int? level = null) => (await ShowAsync(AdFullScreenFormat.Interstitial, notice, placement, level)).AnyDisplayed;
+
+        /// <summary>As <see cref="ShowInterstitialAsync(AdBreakOptions, string, int?)"/>.</summary>
+        public async UniTask<bool> ShowNativeInterstitialAsync(AdBreakOptions notice, string placement = null, int? level = null) => (await ShowAsync(AdFullScreenFormat.NativeInterstitial, notice, placement, level)).AnyDisplayed;
+
+        /// <summary>As <see cref="ShowRewardedInterstitialAsync(string)"/>, after a notice the player may skip the ad from, as Google requires for this format.</summary>
+        public async UniTask<bool> ShowRewardedInterstitialAsync(AdBreakOptions notice, string placement = null) => (await ShowAsync(AdFullScreenFormat.RewardedInterstitial, notice, placement)).Rewarded;
+
+        /// <summary>As <see cref="ShowAsync(AdFullScreenFormat, string, int?)"/>, after a notice; an interstitial then follows Ad Break Rules in place of its pacing. <see cref="AdChainSkip.Declined"/> tells that the player skipped a rewarded interstitial.</summary>
+        public UniTask<AdChainResult> ShowAsync(AdFullScreenFormat format, AdBreakOptions notice, string placement = null, int? level = null) {
+            if (!AdsSdk.IsSuppressed(format.ToFormat()) && !AllowsNoticed(format, level)) return UniTask.FromResult(default(AdChainResult));
+
+            return Prepare(format, placement).Run(notice);
+        }
+
+        private bool AllowsNoticed(AdFullScreenFormat format, int? level) => format is AdFullScreenFormat.Interstitial or AdFullScreenFormat.NativeInterstitial
+            ? adBreakEnabled.Value && !(level < interstitialFromLevel.Value) && adBreakPacing.AllowsAfterAnyAd()
+            : Allows(format, level);
 
         /// <summary>Also true while suppressed, which rewards with no ad.</summary>
         public bool CanShowRewarded => AdsSdk.IsSuppressed(AdFormat.Rewarded) || AdsSdk.CanShow(AdFullScreenFormat.Rewarded);
@@ -192,15 +224,18 @@ namespace RiseOn.Ads {
         /// A suppressed rewarding format rewards with no ad, as AdsSdk does.
         /// </summary>
         public UniTask<AdChainResult> ShowAsync(AdFullScreenFormat format, string placement = null, int? level = null) {
-            var suppressed = AdsSdk.IsSuppressed(format.ToFormat());
-            if (!suppressed) {
-                if (!Allows(format, level)) return UniTask.FromResult(default(AdChainResult));
+            if (!AdsSdk.IsSuppressed(format.ToFormat()) && !Allows(format, level)) return UniTask.FromResult(default(AdChainResult));
 
-                Opportunity?.Invoke(format.ToFormat(), placement);
-            }
+            return Prepare(format, placement).Run();
+        }
+
+        // The ad the rules let through, and its end card.
+        private AdChain Prepare(AdFullScreenFormat format, string placement) {
+            var suppressed = AdsSdk.IsSuppressed(format.ToFormat());
+            if (!suppressed) Opportunity?.Invoke(format.ToFormat(), placement);
 
             var endCard = EndCardAfter(this, format) && !suppressed && Allows(AdFullScreenFormat.NativeEndCard);
-            return AdsSdk.Chain().Then(format, placement).ThenIf(endCard, AdFullScreenFormat.NativeEndCard, placement).Run();
+            return AdsSdk.Chain().Then(format, placement).ThenIf(endCard, AdFullScreenFormat.NativeEndCard, placement);
 
             static bool EndCardAfter(DefaultAdsManager context, AdFullScreenFormat format) {
                 return format switch {
