@@ -30,6 +30,7 @@ namespace RiseOn.Ads.Editor {
 
         /// <summary>Copies the pack's popup to <paramref name="path"/> and selects it; the error when it cannot.</summary>
         internal static string CreateOwn(AdsSettings settings, string path) {
+            IssueService.RequireMutation();
             var source = AssetDatabase.GetAssetPath(Resources.Load<AdBreakView>(AdBreakSettings.DefaultView));
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
             AssetDatabase.Refresh();
