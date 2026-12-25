@@ -1,5 +1,12 @@
 # Change log
 
+## [8.0.1] - 2026-12-25
+
+- In the Editor, pressing the ad preview or its AdChoices opens the page inside the Game view, as on a phone, not in the computer's browser.
+- The preview's sorting order now goes from 30000 to 30999, below the device's own screens. A higher saved value counts as 30999.
+- iOS: the pause around a full-screen ad uses Unity's current function in place of the deprecated one.
+- iOS: a build no longer stops at `cannot use '@throw' with Objective-C exceptions disabled` in a project where no other SDK turns exceptions on.
+
 ## [8.0.0] - 2026-12-23
 
 - **Breaking:** needs RiseOn.Ads 13, and with it RiseOn.Bootstrap 9.

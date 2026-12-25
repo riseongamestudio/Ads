@@ -36,7 +36,7 @@ Create ads after the `SubsystemRegistration` bootstrap and after the Google SDK 
 
 The pack's views follow the [layer table](../README.md#layer-order). On Android, add a cover for a half screen ad before the ad, then only hide and show it to keep the order. iOS uses `layer.name` ranks; in the Editor, keep your canvases below the `NativeAdEditorLayers` values.
 
-An Android full-screen ad is an Activity, so the system pauses Unity; iOS uses `UnityPause(1/0)`. `UnityPause` does not count owners, so add your own pause if something else must keep the game paused. The preview does not change `Time.timeScale`; panels and rect slots do not pause. A panel raises `Displayed` when it has finished sliding, and the cooldown starts then. A `RedirectOnClose` close hides at once while the SDK screen opens; wait for the event instead of guessing from the touch. The pack adds no click behavior of its own that the SDK does not support.
+An Android full-screen ad is an Activity, so the system pauses Unity; iOS uses `UnitySetPlayerPause`. `UnitySetPlayerPause` does not count owners, so add your own pause if something else must keep the game paused. The preview does not change `Time.timeScale`; panels and rect slots do not pause. A panel raises `Displayed` when it has finished sliding, and the cooldown starts then. A `RedirectOnClose` close hides at once while the SDK screen opens; wait for the event instead of guessing from the touch. The pack adds no click behavior of its own that the SDK does not support.
 
 ## Integration
 

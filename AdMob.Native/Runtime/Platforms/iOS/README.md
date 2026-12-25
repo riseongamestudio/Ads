@@ -14,7 +14,7 @@ Revenue comes from `GADAdValue.value`, already in currency units: do not divide 
 
 Asset views are registered after they are added to the `GADNativeAdView`; views that are not attached are not registered. Asset views turn off their own touch handling so the SDK can handle the click. The SDK draws AdChoices into the view assigned to it before the native ad is bound; creative, visibility and control follow the safe area as in the main README. Keep views managed by the SDK's Auto Layout out of the pack's manual frames.
 
-Subviews are inserted with `layer.name = riseon.layer.<rank>` according to the layer table in the main README; a full-screen ad presents a controller over Unity, a panel or rect is a subview. A full-screen ad calls `UnityPause(1)` when it shows and `UnityPause(0)` when it closes; keep your game's other pause reasons, because this flag does not count owners. Panels and rects do not pause.
+Subviews are inserted with `layer.name = riseon.layer.<rank>` according to the layer table in the main README; a full-screen ad presents a controller over Unity, a panel or rect is a subview. A full-screen ad calls `UnitySetPlayerPause` when it shows and `UnitySetPlayerPause` when it closes; keep your game's other pause reasons, because this flag does not count owners. Panels and rects do not pause.
 
 ## When repairing bridges
 

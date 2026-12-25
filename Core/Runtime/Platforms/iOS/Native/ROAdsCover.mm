@@ -1,11 +1,5 @@
 #import <UIKit/UIKit.h>
-
-// Unity's own entry points. Declared here rather than pulled in from
-// UnityInterface.h for the same reason the Google SDK declares them: the
-// trampoline headers are not on a plugin's include path.
-extern "C" UIViewController *UnityGetGLViewController(void);
-extern "C" void UnityPause(int pause);
-extern "C" int UnityIsPaused(void);
+#import "UnityInterface.h"
 
 static NSString *const kROAdsTag = @"Cover";
 
@@ -80,7 +74,7 @@ static void ROAdsInsertSubviewAtTier(UIView *host, UIView *view, NSInteger tier)
 // The full-screen cover is the one thing here that stops the game, and it
 // holds that stop against everyone else.
 //
-// UnityPause is a FLAG, not a counter, and every full-screen ad writes it: it
+// UnitySetPlayerPause is a FLAG, not a counter, and every full-screen ad writes it: it
 // pauses when its ad opens and RESUMES when its ad closes. The cover goes up
 // before such an ad and comes down after it, so the ad's resume lands in the
 // middle, leaving an opaque cover on screen with the game free to render and
@@ -106,7 +100,7 @@ static BOOL ROAdsPauseCorrectionLogged;
 @implementation ROAdsPauseGuard
 
 - (void)roads_tick {
-    if (!ROAdsCoverHoldsPause || UnityIsPaused() != 0) return;
+    if (!ROAdsCoverHoldsPause || UnityIsPaused()) return;
 
     // Once per cover, not once per frame: the correction repeats every frame
     // until whoever cleared the flag stops doing so.
@@ -115,7 +109,7 @@ static BOOL ROAdsPauseCorrectionLogged;
         NSLog(@"%@: the game was resumed from elsewhere while the full-screen "
                "cover was up; pausing it again", kROAdsTag);
     }
-    UnityPause(1);
+    UnitySetPlayerPause(kUnityPauseModePause);
 }
 
 @end
@@ -141,7 +135,7 @@ static void ROAdsSetPauseGuardRunning(BOOL running) {
 
 static void ROAdsHoldPause(BOOL hold) {
     ROAdsCoverHoldsPause = hold;
-    UnityPause(hold ? 1 : 0);
+    UnitySetPlayerPause(hold ? kUnityPauseModePause : kUnityPauseModeResume);
     ROAdsSetPauseGuardRunning(hold);
 }
 

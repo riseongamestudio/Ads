@@ -467,7 +467,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 });
                 surface.Icon = ad.Icon; surface.Surface = colors.Surface; surface.Ink = colors.Ink; surface.Gray = colors.Gray; surface.Primary = colors.Primary;
                 EditorNativeSurface.Set((RectTransform)surface.transform, new(0, 0, 300, 250)); surface.Apply();
-                surface.Click = () => { if (!string.IsNullOrEmpty(ad.Url)) Application.OpenURL(ad.Url); };
+                surface.Click = () => EditorAdPage.Open(ad.Url);
                 return box.root.gameObject;
             }
         });
@@ -491,7 +491,7 @@ namespace RiseOn.Ads.Platforms.Editor {
                 Headline = Headline, Advertiser = ad.Advertiser, Body = ad.Body, Action = Install
             });
             surface.Icon = ad.Icon; surface.Surface = colors.Surface; surface.Ink = colors.Ink; surface.Gray = colors.Gray; surface.Primary = colors.Primary;
-            surface.Click = () => { if (!string.IsNullOrEmpty(ad.Url)) Application.OpenURL(ad.Url); };
+            surface.Click = () => EditorAdPage.Open(ad.Url);
             var pixels = root.GetComponent<Canvas>().scaleFactor;
             Responsive(root, _ => {
                 var input = surface.Input;
@@ -607,9 +607,7 @@ namespace RiseOn.Ads.Platforms.Editor {
 
             // A press on the call to action opens the site, as a real ad's opens its store or page; the ad stays up.
             static void Opens(Button button, string url) {
-                if (string.IsNullOrEmpty(url)) return;
-
-                button.onClick.AddListener(() => Application.OpenURL(url));
+                if (!string.IsNullOrEmpty(url)) button.onClick.AddListener(() => EditorAdPage.Open(url));
             }
         }
 
@@ -794,7 +792,7 @@ namespace RiseOn.Ads.Platforms.Editor {
         private bool copying;
         private float seconds, startAt, pausedAt;
         private int shownSecond = int.MinValue;
-        private bool paused, closed, rewarded;
+        private bool paused, pausedByPage, closed, rewarded;
 
         // Capture the page before the end card appears.
         private const float CopyLead = .25f;
@@ -849,8 +847,12 @@ namespace RiseOn.Ads.Platforms.Editor {
         internal bool TogglePause() {
             var now = Time.realtimeSinceStartup;
             if (!paused && now - startAt >= seconds) return false;
-            if (paused) startAt += now - pausedAt; else pausedAt = now;
-            paused = !paused; Update(); return paused;
+            Pause(!paused); Update(); return paused;
+        }
+        private void Pause(bool value) {
+            var now = Time.realtimeSinceStartup;
+            if (value) pausedAt = now; else startAt += now - pausedAt;
+            paused = value;
         }
         internal void ToggleSound() {
             muted = !muted;
@@ -874,6 +876,11 @@ namespace RiseOn.Ads.Platforms.Editor {
         }
         private void Update() {
             if (listener is null || closed) return;
+            // The ad waits under its own page. A video the player paused stays paused after it.
+            if (EditorAdPage.IsOpen ? !paused : pausedByPage) {
+                pausedByPage = EditorAdPage.IsOpen;
+                Pause(pausedByPage);
+            }
             var left = seconds - ((paused ? pausedAt : Time.realtimeSinceStartup) - startAt);
             var done = left <= 0; button.interactable = done;
             UpdateAudio(done);

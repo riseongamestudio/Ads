@@ -22,13 +22,13 @@ namespace RiseOn.Ads.Editor {
         static AdsAuthoringRegistration() { ProviderRegistry.Register<AdsAuthoringInput>(new AdsAuthoringAction()); }
     }
     internal sealed class AdsAuthoringAction : ICoreAction {
-        public ActionDescriptor Descriptor { get; } = new() { id = "ads.settings.set", description = "Apply typed Ads authoring", kind = ActionKind.Mutation, undo = true, inputSchema = "{\"editorSortingOrder\":\"30000..32767\",\"debuggerSortingOrder\":\"20000..29999\",\"manager\":\"typed IAdsManager\",\"mediations\":\"typed mediation list\",\"formats\":\"typed AdFormatSetup\",\"adBreak\":\"typed AdBreakSettings\"}" };
+        public ActionDescriptor Descriptor { get; } = new() { id = "ads.settings.set", description = "Apply typed Ads authoring", kind = ActionKind.Mutation, undo = true, inputSchema = "{\"editorSortingOrder\":\"30000..30999\",\"debuggerSortingOrder\":\"20000..29999\",\"manager\":\"typed IAdsManager\",\"mediations\":\"typed mediation list\",\"formats\":\"typed AdFormatSetup\",\"adBreak\":\"typed AdBreakSettings\"}" };
         public ActionPlan Preview(string inputJson) {
             Parse(inputJson); return new ActionPlan { actionId = Descriptor.id, inputJson = inputJson, revision = Revision.Current() };
         }
         static AdsAuthoringInput Parse(string inputJson) {
             var input = ActionInput.Parse<AdsAuthoringInput>(inputJson);
-            if (input == null || input.editorSortingOrder < 30000 || input.editorSortingOrder > 32767 || input.debuggerSortingOrder < 20000 || input.debuggerSortingOrder > 29999 || input.mediations == null || input.formats == null || input.adBreak?.interstitial == null || input.adBreak.rewarded == null || !(input.adBreak.interstitial.seconds >= AdBreakDefaults.ShortestSeconds) || !(input.adBreak.rewarded.seconds >= AdBreakDefaults.ShortestSeconds)) throw new ArgumentException("Provide the complete typed Ads authoring model with valid sorting orders.");
+            if (input == null || input.editorSortingOrder < 30000 || input.editorSortingOrder > AdsSettings.HighestEditorOrder || input.debuggerSortingOrder < 20000 || input.debuggerSortingOrder > 29999 || input.mediations == null || input.formats == null || input.adBreak?.interstitial == null || input.adBreak.rewarded == null || !(input.adBreak.interstitial.seconds >= AdBreakDefaults.ShortestSeconds) || !(input.adBreak.rewarded.seconds >= AdBreakDefaults.ShortestSeconds)) throw new ArgumentException("Provide the complete typed Ads authoring model with valid sorting orders.");
             var ids = input.mediations.Where(value => value.Value != null).Select(value => value.Value.Id).ToArray();
             if (ids.Distinct(StringComparer.Ordinal).Count() != ids.Length) throw new ArgumentException("Mediation IDs must be unique.");
             return input;

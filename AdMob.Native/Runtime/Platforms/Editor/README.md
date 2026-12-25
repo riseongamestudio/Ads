@@ -10,7 +10,7 @@ The preview is a runtime assembly constrained to `UNITY_EDITOR` and `ODIN_INSPEC
 
 ## Layering
 
-Keep your game canvases below the smallest value in `NativeAdEditorLayers`, or set the three fields before you create the ad (values from 30000 to 32762):
+Keep your game canvases below the smallest value in `NativeAdEditorLayers`, or set the three fields before you create the ad (values from 30000 to 30999):
 
 | Layer | Field | Default |
 |---|---|---|
@@ -24,6 +24,6 @@ With the defaults the preview sits in the OS range, below Consent (31000) and th
 
 Colors follow the Editor theme. The Ad badge is square; the app icon on the return bar has rounded corners for an iOS build target and is round otherwise. The made-up creative has gradients, bright discs and lettering; the blur comes from the same image and keeps its brightness. Only the content stays inside the safe area; the background or blur covers the outside. The CTA and narrow rows use the same order as the native forms: headline, then advertiser or star rating, then body. The app icon appears in a square or rounded box and in the compact row; a small slot has no tiny media area. Multi-line text shows only whole lines; single-line text scrolls in its box when there is no room for another line. When the timer ends, its space is given back to the content; marks and controls do not overlap.
 
-Click the CTA to open the AdMob page, and AdChoices to open its explanation page. The background and empty space do nothing. While the panel slides in or out, its visible part blocks touches so your UI underneath does not get them; ad actions work only after the slide-in. A hidden panel blocks nothing. When you rotate a full-screen preview, the card is rebuilt with new click areas; the control and app return bar keep their own lifecycle. All of this checks Editor integration and creates no real ad impressions.
+Click the CTA to open the AdMob page inside the Game view, and AdChoices to open its explanation page; the countdown waits until you close the page. The background and empty space do nothing. While the panel slides in or out, its visible part blocks touches so your UI underneath does not get them; ad actions work only after the slide-in. A hidden panel blocks nothing. When you rotate a full-screen preview, the card is rebuilt with new click areas; the control and app return bar keep their own lifecycle. All of this checks Editor integration and creates no real ad impressions.
 
 The round close control looks the same on every form, including over blur. It takes space only while active; when the timer ends, the content is laid out again in that space. If the control would overlap the creative in a stacked layout, a strip of 46 units is reserved for it, and it never moves onto the creative. The icon is aspect-fitted to its slot and is not limited by its bitmap size. When a still image is the background, a scrim dims the whole panel.

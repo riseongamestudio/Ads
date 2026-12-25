@@ -59,7 +59,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads": "13.2.0"
+    "com.riseon.ads": "13.2.1"
   }
 }
 ```
@@ -183,7 +183,7 @@ The settings are saved in `Assets/RiseOn/Ads/Resources/RiseOnAdsSettings.asset`:
 
 | Item | Meaning |
 |---|---|
-| **Sorting Order** | **Editor Previews**: the sorting order of the fake ads and native previews in the Editor, default **30000**, range **30000–32767**. Keep your game canvases below it; open the item to see each canvas. An out-of-range value in the asset is reported as an error for you to fix. **Debugger Order** is also here |
+| **Sorting Order** | **Editor Previews**: the sorting order of the fake ads and native previews in the Editor, default **30000**, range **30000–30999**. Keep your game canvases below it; open the item to see each canvas. An out-of-range value in the asset is reported as an error for you to fix. **Debugger Order** is also here |
 | Manager | Your manager class: its script on the bar (read only), its fields inside. If the class has no fields, the row does not fold |
 | Mediations | The advertising SDKs (details below) |
 | Formats | One section per format (details below) |
@@ -347,11 +347,13 @@ Play mode does not call the SDKs for banner, MRec and full-screen ads. With list
 - App open: a top bar with the game's icon and name, a spinner for 2 seconds, then "Continue to app"; click the bar to close. Below it, a rounded card (same content as the interstitial) over a darkened game.
 - Banner 320×50 points (**Adaptive**: as wide as the safe area, as high as the Google Mobile Ads SDK's anchored adaptive banner for that width, 50–90 points and at most 15% of the screen height) and MRec 300×250 points, each at its position from the Formats section; if both are in the same place they overlap, as on a device. The MRec has Ad and AdChoices badges on the picture's top corners, and its advertiser line aligns with the headline; the banner has no picture, so its Ad badge comes before the advertiser line.
 
+Pressing an ad opens its mediation's site inside the Game view, as on a phone; the ad's countdown and video wait until you close the page.
+
 The blurred copy is made as on a device: the fake picture (gradient, light disc, text) is drawn at 48px on its long side, then box-blurred 3 times with a 2px radius, at its original brightness.
 
 The Ad and AdChoices badges follow the build target: square for Android, rounded for iOS. The Editor's theme (light or dark) colors all fake ads. Sizes are as on a phone 360 points wide. In a landscape Game view, the interstitial and the app open card put the picture left and the text right, and rewarded puts the video left and the store page right. The Install button opens the page of the mediation serving the ad (AdMob, MAX, LevelPlay), as a real ad opens the advertiser's page; the ad stays on screen. Native formats use the mediation's own preview, so a mediation serving native still starts its SDK for them.
 
-Keep your game canvases below **Editor Previews**. The fake ads' Screen Space Overlay canvases use this number directly, default **30000**, range **30000–32767**:
+Keep your game canvases below **Editor Previews**. The fake ads' Screen Space Overlay canvases use this number directly, default **30000**, range **30000–30999**:
 
 | Canvas | Sorting order |
 |---|---|

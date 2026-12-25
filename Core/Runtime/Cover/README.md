@@ -53,7 +53,7 @@ On Android and iOS the layer order is native, as in the table. In the Editor the
 | View without a rank (e.g. another SDK's banner) | `0` | `OverGame` | |
 | In-feed slot, native MRec | `-1000` | `NativeRect` | window `TYPE_APPLICATION_PANEL` |
 
-Set **Editor Previews** (under **Sorting Order** on the Ads page) in the range **30000–32767**, default **30000**, and keep your game's canvases below it. All the Screen Space Overlay canvases in the table (banner, native MRec, ads and covers) use this number directly. `AdsEditorLayers.Step` is **0**, so there is no room to put game UI between the ad layers. The Editor's half-screen cover follows the Editor's theme (Light or Dark).
+Set **Editor Previews** (under **Sorting Order** on the Ads page) in the range **30000–30999**, default **30000**, and keep your game's canvases below it. All the Screen Space Overlay canvases in the table (banner, native MRec, ads and covers) use this number directly. `AdsEditorLayers.Step` is **0**, so there is no room to put game UI between the ad layers. The Editor's half-screen cover follows the Editor's theme (Light or Dark).
 
 ## Android
 
@@ -76,7 +76,7 @@ Set **Editor Previews** (under **Sorting Order** on the Ads page) in the range *
   - Not a `UIWindow`: `windowLevel` ranks above **everything**, including the ads the mediation SDK presents.
   - Not presented: a view controller can present only one thing, and the cover would take that slot just when the SDK needs it for the ad.
 - The half cover is a container over the whole host view whose `hitTest:` returns "not me" everywhere outside the panel. The panel is `panelHeight` high (points, fractions kept; rounds to ⅓pt on a 3x screen). `Prepare` adds it with `hidden = YES`.
-- **Pause**: the full-screen cover calls `UnityPause(1)` and **keeps** it. `UnityPause` is a flag, not a counter, and every full-screen ad (of every SDK, RiseOn's native ads included) pauses when it opens and **resumes when it closes**, while the cover is still up. No event reports that, so `ROAdsPauseGuard`, a `CADisplayLink` (common run loop modes) that lives only while the cover is up, reads `UnityIsPaused()` every frame and pauses again if it was cleared (logged once per cover). **One frame** of the game may run after the ad closes, hidden behind the cover. `Hide` without a cover leaves the flag alone, so it cannot resume a game that an ad is holding.
+- **Pause**: the full-screen cover calls `UnitySetPlayerPause` and **keeps** it. `UnitySetPlayerPause` is a flag, not a counter, and every full-screen ad (of every SDK, RiseOn's native ads included) pauses when it opens and **resumes when it closes**, while the cover is still up. No event reports that, so `ROAdsPauseGuard`, a `CADisplayLink` (common run loop modes) that lives only while the cover is up, reads `UnityIsPaused()` every frame and pauses again if it was cleared (logged once per cover). **One frame** of the game may run after the ad closes, hidden behind the cover. `Hide` without a cover leaves the flag alone, so it cannot resume a game that an ad is holding.
 
 ## Editor
 

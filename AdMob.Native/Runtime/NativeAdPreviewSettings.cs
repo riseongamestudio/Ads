@@ -5,7 +5,7 @@ namespace RiseOn.Ads.AdMob.Native {
     public sealed class NativeAdPreviewSettings : ScriptableObject {
         public const string ResourceName = "NativeAdMobPreviewSettings";
         public const int MinimumOrder = 30000;
-        public const int MaximumOrder = 32762;
+        public const int MaximumOrder = 30999;
 
         [SerializeField] int sortingOrder = MinimumOrder;
 

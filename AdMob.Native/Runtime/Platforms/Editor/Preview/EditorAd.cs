@@ -17,7 +17,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private EditorNativeSurface surface;
         private Slide slide;
         private float slideElapsed, countdownRemaining;
-        private bool slideOutOnClose, dismissed, externalUrlOpening, externalUrlFocusLost;
+        private bool slideOutOnClose, dismissed;
         private bool closeOnLeft, timerOnLeft, previewPicture = true, previewIcon = true, previewVideo;
         private string headlineSource = "Test Ad", advertiserSource = "AdMob";
         private string bodySource = "This native test ad stands in for AdMob's. On a device, the real ad shows here.";
@@ -47,12 +47,12 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             ad.surface = EditorNativeSurface.Create(ad.panel, new NativeLayoutInput());
             var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(EditorAd).Assembly);
             ad.surface.Icon = package != null ? UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(package.assetPath + "/Editor/AdMobIcon.png") : null;
-            ad.surface.Click = () => ad.TryOpenUrl(TestAdClickUrl, "Native preview click");
+            ad.surface.Click = () => EditorAdPage.Open(TestAdClickUrl);
             ad.surface.Close = () => ad.Close();
             ad.RefreshResponsiveLayout(true);
             ad.closeButton = ad.surface.Control; ad.appBar = ad.surface.ReturnPill;
             ad.AddAction(ad.surface.Action, ad.surface.Click);
-            ad.AddAction(ad.surface.Choices, () => ad.TryOpenUrl("https://support.google.com/My-Ad-Center-Help/answer/12155764", "Native AdChoices preview click"));
+            ad.AddAction(ad.surface.Choices, () => EditorAdPage.Open("https://support.google.com/My-Ad-Center-Help/answer/12155764"));
             ad.AddAction(ad.closeButton, ad.Close); ad.AddAction(ad.appBar, ad.Close);
             CreateInput(ad);
             if (config.Mode == EditorAdMode.Collapsible && slideIn) ad.BeginSlide(Slide.In);
@@ -82,7 +82,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         internal void Dismiss(bool slideOut) { if (slideOut && config.Mode == EditorAdMode.Collapsible) StartSlideOut(); else Finish(true); }
         private void Close() {
             if (countdownRemaining > 0) return;
-            if (config.Close.RedirectOnClose) { TryOpenUrl(TestAdClickUrl, "Native preview close"); Finish(true); }
+            if (config.Close.RedirectOnClose) { EditorAdPage.Open(TestAdClickUrl); Finish(true); }
             else Dismiss(slideOutOnClose);
         }
         // A ratio under the floors still shows the panel, at the floors, with one warning per ratio: the safe part keeps one mark,
@@ -209,29 +209,8 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
         private void LateUpdate() { RefreshResponsiveLayout(false); ApplySlideOffset(); SyncInput(); }
         private void Update() {
             if (slide != Slide.None) { AdvanceSlide(); return; }
-            if (!externalUrlOpening && countdownRemaining > 0) countdownRemaining = Mathf.Max(0, countdownRemaining - Time.unscaledDeltaTime);
+            if (!EditorAdPage.IsOpen && countdownRemaining > 0) countdownRemaining = Mathf.Max(0, countdownRemaining - Time.unscaledDeltaTime);
         }
-        private void TryOpenUrl(string url, string logMessage) {
-            if (externalUrlOpening) return;
-
-            externalUrlOpening = true;
-            externalUrlFocusLost = false;
-            Debug.Log($"{logMessage}: {url}");
-            Application.OpenURL(url);
-        }
-
-        private void OnApplicationFocus(bool hasFocus) {
-            if (!externalUrlOpening) return;
-            if (!hasFocus) {
-                externalUrlFocusLost = true;
-                return;
-            }
-            if (!externalUrlFocusLost) return;
-
-            externalUrlOpening = false;
-            externalUrlFocusLost = false;
-        }
-
         private void Finish(bool notify) {
             if (!this || dismissed) return;
             dismissed = true; var callback = notify ? onDismissed : null; onDismissed = onDisplayed = null;

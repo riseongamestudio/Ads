@@ -50,7 +50,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "8.0.0"
+    "com.riseon.ads.admob.native": "8.0.1"
   }
 }
 ```
@@ -177,7 +177,7 @@ public sealed class PanelExample : MonoBehaviour {
 
 ### Pause
 
-Full-screen ads behave like any ad SDK: on Android the ad is an Activity, so the system pauses Unity; on iOS the pack calls `UnityPause(1)` when the ad shows and `UnityPause(0)` when it closes. `UnityPause` is a flag, not a counter: if something else must keep the game paused through the ad, it must hold its own pause and restore it after the ad closes. The Editor preview does not change `Time.timeScale`. Half screen ads and rect slots never pause.
+Full-screen ads behave like any ad SDK: on Android the ad is an Activity, so the system pauses Unity; on iOS the pack calls `UnitySetPlayerPause` when the ad shows and `UnitySetPlayerPause` when it closes. `UnitySetPlayerPause` is a flag, not a counter: if something else must keep the game paused through the ad, it must hold its own pause and restore it after the ad closes. The Editor preview does not change `Time.timeScale`. Half screen ads and rect slots never pause.
 
 ### Callback thread
 
@@ -216,7 +216,7 @@ public sealed class RectExample : MonoBehaviour {
 
 ### In the Editor
 
-The preview takes clicks through UIDocument/UI Toolkit; your game needs no EventSystem. It draws with a uGUI Screen Space Overlay canvas whose sorting order comes from `NativeAdEditorLayers` (see [Layer order](#layer-order)); the input panel sits just above that canvas (+0.5). Keep your game canvases below the smallest of those values. Clicking the CTA opens AdMob, and AdChoices opens its explanation page. Touching the creative or icon in the preview opens nothing, and neither do the background and empty space: check on a device that touching a video opens the store or link. Details: [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md).
+The preview takes clicks through UIDocument/UI Toolkit; your game needs no EventSystem. It draws with a uGUI Screen Space Overlay canvas whose sorting order comes from `NativeAdEditorLayers` (see [Layer order](#layer-order)); the input panel sits just above that canvas (+0.5). Keep your game canvases below the smallest of those values. Clicking the CTA opens AdMob's site inside the Game view, and AdChoices its explanation page; the ad's countdown waits until you close the page. Touching the creative or icon in the preview opens nothing, and neither do the background and empty space: check on a device that touching a video opens the store or link. Details: [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md).
 
 ### Headless authoring
 
@@ -243,7 +243,7 @@ Many packages draw over Unity (this pack, another package's screen, another SDK'
 
 - **iOS**: every layer is a direct subview of the Unity view. Set `layer.name = @"riseon.layer.<rank>"` and insert the view just below the first subview, counting from the bottom, that has a **higher** rank; if there is none, `addSubview`. An unmarked view counts as rank `0`. Within one rank, the later view is on top. Each package writes its own insert function (here `RANLayerOrder.h`).
 - **Android**: windows are sorted by type, then by the order they were added; there is no insert API. The two half-screen layers have the same type, so a window that must stay under the half screen ad has to be **added before** the ad's `Show`, and from then until it is removed it can only be hidden and shown, not added again. The coordinator keeps this contract.
-- **Editor**: put your game canvases below the values in `NativeAdEditorLayers`. `FullScreen`, `HalfScreen` and `RectAd` default to **30000**. The AdMob adapter sets them from Ads Core's layers; if you use only the renderer, you can set the three fields before you create a preview (values from 30000 to 32762). The default preview is below the Consent box (**31000**) and the fake store IAP (**32000**).
+- **Editor**: put your game canvases below the values in `NativeAdEditorLayers`. `FullScreen`, `HalfScreen` and `RectAd` default to **30000**. The AdMob adapter sets them from Ads Core's layers; if you use only the renderer, you can set the three fields before you create a preview (values from 30000 to 30999). The default preview is below the Consent box (**31000**) and the fake store IAP (**32000**).
 
 ## Components
 
@@ -251,7 +251,7 @@ Many packages draw over Unity (this pack, another package's screen, another SDK'
 |---|---|
 | [Runtime/README.md](Runtime/README.md) | Integration contract: threads, callbacks, cache, errors, build, layering and coordinates |
 | [Runtime/Platforms/Android/README.md](Runtime/Platforms/Android/README.md) | Android only: Activity, window types, event flow, repairing the bridge |
-| [Runtime/Platforms/iOS/README.md](Runtime/Platforms/iOS/README.md) | iOS: ABI, pt/px, UIKit, revenue, subviews and `UnityPause` |
+| [Runtime/Platforms/iOS/README.md](Runtime/Platforms/iOS/README.md) | iOS: ABI, pt/px, UIKit, revenue, subviews and `UnitySetPlayerPause` |
 | [Runtime/Platforms/Editor/README.md](Runtime/Platforms/Editor/README.md) | Editor preview: UI Toolkit input, uGUI drawing, theme, controls and sorting order |
 
 ## Change log

@@ -49,12 +49,12 @@ namespace RiseOn.Ads.Editor {
     [Serializable] internal sealed class AdsRemoteValueInput { [JsonProperty(Required = Required.Always)] public string propertyPath; [JsonProperty(Required = Required.Always)] public string valueType; public bool boolValue; public float floatValue; }
     sealed class AdsSettingsSetAction : ICoreAction {
         public ActionDescriptor Descriptor { get; } = new() { id = "ads.settings.sorting_order", description = "Set the Ads editor sorting order", kind = ActionKind.Mutation, sideEffects = "Changes the typed Ads settings sorting order", undo = true };
-        public ActionPlan Preview(string inputJson) { var input = ActionInput.Parse<AdsSortingInput>(inputJson); if (input.value < 30000 || input.value > 32767) throw new ArgumentException("value must be between 30000 and 32767."); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current(), changes = AdsSettingsProvider.PlannedChanges() }; }
+        public ActionPlan Preview(string inputJson) { var input = ActionInput.Parse<AdsSortingInput>(inputJson); if (input.value < 30000 || input.value > AdsSettings.HighestEditorOrder) throw new ArgumentException("value must be between 30000 and 30999."); return new() { actionId = Descriptor.id, inputJson = inputJson ?? "{}", revision = Revision.Current(), changes = AdsSettingsProvider.PlannedChanges() }; }
         public ActionResult Apply(ActionPlan plan, string expectedRevision) {
             if (plan.revision != expectedRevision) return new ActionResult { status = "stalePlan", errorCode = "stalePlan" };
             var settings = AdsSettingsProvider.Find(); if (settings == null) return new ActionResult { status = "notFound", errorCode = "notFound", message = "Ads settings asset is missing." };
             AdsSortingInput input; try { input = ActionInput.Parse<AdsSortingInput>(plan.inputJson); } catch (ArgumentException error) { return new ActionResult { status = "invalidInput", errorCode = "invalidInput", message = error.Message }; }
-            if (input == null || input.value < 30000 || input.value > 32767) return new ActionResult { status = "invalidInput", errorCode = "invalidInput", message = "value must be between 30000 and 32767." };
+            if (input == null || input.value < 30000 || input.value > AdsSettings.HighestEditorOrder) return new ActionResult { status = "invalidInput", errorCode = "invalidInput", message = "value must be between 30000 and 30999." };
             if (settings.EditorSortingOrder == input.value) return new ActionResult { status = "noOp", changed = false };
             Undo.RecordObject(settings, "Set Ads editor sorting order"); var so = new SerializedObject(settings); so.FindProperty("editorSortingOrder").intValue = input.value; so.ApplyModifiedProperties(); EditorUtility.SetDirty(settings); AssetDatabase.SaveAssets(); return new ActionResult { status = "applied", changed = true, undo = true };
         }

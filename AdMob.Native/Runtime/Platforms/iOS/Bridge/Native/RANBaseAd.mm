@@ -1,9 +1,7 @@
 #import "RANBaseAd.h"
+#import "UnityInterface.h"
 
 #include <stdatomic.h>
-
-// Provided by Unity's iOS trampoline at link time.
-extern "C" UIViewController* UnityGetGLViewController(void);
 
 const int32_t RANNativeAdInternalLoadError = -1;
 const int32_t RANNativeAdPoolStalledError = -3;

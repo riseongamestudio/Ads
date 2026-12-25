@@ -1,5 +1,11 @@
 # Change log
 
+## [13.2.1] - 2026-12-25
+
+- In the Editor, pressing a fake ad opens its page inside the Game view, as on a phone, not in the computer's browser. The ad's countdown and video wait until the page is closed.
+- **Editor Previews**, the fake ads' sorting order, now goes from 30000 to 30999, so Consent's dialogs and the device's own screens always draw over the ads.
+- iOS: a build with Unity 6000.7 no longer stops at `conflicting types for 'UnityIsPaused'`.
+
 ## [13.2.0] - 2026-12-25
 
 - Ad break: pass `AdBreakOptions` to `ShowInterstitialAsync` or `ShowNativeInterstitialAsync` and a popup announces the ad, in the look of iOS or Android and in the device's light or dark mode. The settings page has its texts and takes the game's own popup; `DefaultAdsManager` has its own on/off and pacing for it.

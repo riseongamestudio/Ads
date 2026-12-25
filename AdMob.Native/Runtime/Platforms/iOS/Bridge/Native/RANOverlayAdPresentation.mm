@@ -2,11 +2,7 @@
 
 #import "RANLayerOrder.h"
 #import "RANOverlayAdContentView.h"
-
-// Unity's own entry point. Declared here rather than pulled in from
-// UnityInterface.h for the same reason the Google SDK declares it: the
-// trampoline headers are not on a plugin's include path.
-extern "C" void UnityPause(int pause);
+#import "UnityInterface.h"
 
 static NSString *const kRANTag = @"Overlay";
 
@@ -200,11 +196,11 @@ static const NSTimeInterval kRANSlideDuration = 0.25;
         if (host.presentedViewController != nil) return NO;
 
         // The pause every full-screen ad SDK takes: Unity stops while the
-        // ad is up and resumes when it goes. UnityPause is a flag, not a
+        // ad is up and resumes when it goes. UnitySetPlayerPause sets a flag, not a
         // count, so whatever else wants the game stopped across this ad has
         // to hold its own pause and put it back after the resume below.
         _askedForPause = YES;
-        UnityPause(1);
+        UnitySetPlayerPause(kUnityPauseModePause);
         [host presentViewController:_presentedController
                            animated:NO
                          completion:nil];
@@ -375,7 +371,7 @@ static const NSTimeInterval kRANSlideDuration = 0.25;
     // full-screen ad - or anything else - is holding stopped.
     if (_askedForPause) {
         _askedForPause = NO;
-        UnityPause(0);
+        UnitySetPlayerPause(kUnityPauseModeResume);
     }
     if (presented != nil && presented.presentingViewController != nil) {
         [presented dismissViewControllerAnimated:NO completion:nil];

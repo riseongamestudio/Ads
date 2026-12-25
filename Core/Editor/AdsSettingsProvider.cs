@@ -206,7 +206,7 @@ namespace RiseOn.Ads.Editor {
             if (settings == null) yield break;
 
             if (!settings.HasValidEditorSortingOrder) {
-                yield return new IssueDescriptor("ads/settings/sorting-order", "ads.settings.sorting-order", IssueSeverity.Error, true, "all", "Editor Previews, under Sorting Order on the Ads page, must be between 30000 and 32767.", new IssueEditLocator(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(settings)), nameof(AdsSettings.editorSortingOrder), PagePath), new[] { new IssueFix("ads.settings.sorting_order", IssueFixKind.EditRequired) });
+                yield return new IssueDescriptor("ads/settings/sorting-order", "ads.settings.sorting-order", IssueSeverity.Error, true, "all", "Editor Previews, under Sorting Order on the Ads page, must be between 30000 and 30999.", new IssueEditLocator(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(settings)), nameof(AdsSettings.editorSortingOrder), PagePath), new[] { new IssueFix("ads.settings.sorting_order", IssueFixKind.EditRequired) });
             }
 
             foreach (var issue in AdsSetupIssues.Collect(settings)) yield return issue;

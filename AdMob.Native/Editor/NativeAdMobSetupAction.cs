@@ -140,7 +140,7 @@ namespace RiseOn.Ads.AdMob.Native.Editor {
                 using var serialized = new SerializedObject(settings);
                 var order = serialized.FindProperty("sortingOrder");
                 if (order == null || order.intValue < NativeAdPreviewSettings.MinimumOrder || order.intValue > NativeAdPreviewSettings.MaximumOrder)
-                    throw new InvalidOperationException("Native AdMob preview order must be between 30000 and 32762.");
+                    throw new InvalidOperationException("Native AdMob preview order must be between 30000 and 30999.");
             }
             return new List<FileChange>();
         }

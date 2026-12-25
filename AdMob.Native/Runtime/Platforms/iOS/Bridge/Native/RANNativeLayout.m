@@ -83,8 +83,8 @@ static bool Cut(double dx, double dy, double r);
 static NativeLayoutResult *Fail(NativeLayoutResult *result, NSString *reason);
 static NativeLayoutResult *Clone(NativeLayoutResult *shell);
         static NativeLayoutResult *Layout(NativeLayoutInput *input, id<INativeTextMeasure> measure) {
-            if (input == nil) @throw [NSException exceptionWithName:NSInvalidArgumentException reason:@"input" userInfo:nil];
-            if (measure == nil) @throw [NSException exceptionWithName:NSInvalidArgumentException reason:@"measure" userInfo:nil];
+            if (input == nil) [NSException raise:NSInvalidArgumentException format:@"input"];
+            if (measure == nil) [NSException raise:NSInvalidArgumentException format:@"measure"];
             if (input->Form < 0 || input->Form >= (sizeof(recipes)/sizeof(recipes[0])) || !Positive(input->Width) || !Positive(input->Height)
                 || !Size(input->InsetLeft) || !Size(input->InsetTop) || !Size(input->InsetRight) || !Size(input->InsetBottom)
                 || !Size(input->MediaAspect) || !Size(input->IconAspect) || !Size(input->ReturnWidth)) {

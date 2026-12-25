@@ -19,9 +19,12 @@ namespace RiseOn.Ads {
         public const string ResourceName = "RiseOnAdsSettings";
 
         [SerializeField, SectionGroup("Sorting Order"), LabelText("Editor Previews"), AdsEditorLayersTable]
-        [Tooltip("The sorting order of every Editor ad stub and its native preview (30000-32767). Keep game canvases below it. The preview layers below share this value.")]
-        [ValidateInput(nameof(HasValidEditorSortingOrder), "Editor Previews must be between 30000 and 32767.")]
+        [Tooltip("The sorting order of every Editor ad stub and its native preview (30000-30999). Keep game canvases below it. The preview layers below share this value.")]
+        [ValidateInput(nameof(HasValidEditorSortingOrder), "Editor Previews must be between 30000 and 30999.")]
         internal int editorSortingOrder = 30000;
+
+        // Over the ads come Consent's dialogs (31000) and the device's own screens (32000), such as the page an ad opens.
+        internal const int HighestEditorOrder = 30999;
 
         // The Editor keeps it an instance of the game's one manager class, so the page offers no type to pick; a game
         // without one has none.
@@ -103,7 +106,7 @@ namespace RiseOn.Ads {
 
         public int EditorSortingOrder => editorSortingOrder;
 
-        internal bool HasValidEditorSortingOrder => editorSortingOrder is >= 30000 and <= short.MaxValue;
+        internal bool HasValidEditorSortingOrder => editorSortingOrder is >= 30000 and <= HighestEditorOrder;
 
         /// <summary>The project's asset, or an empty setup when the project never saved one.</summary>
         public static AdsSettings Load() {

@@ -73,7 +73,7 @@ typedef struct { double X, Y, W, H; } NativeRect;
     body=body.replace('new int[1]', '&(int){0}').replace('int[] headLines', 'int *headLines').replace('int[] lines', 'int *lines').replace('int[] keptLines', 'int *keptLines')
     body=body.replace('Double.MAX_VALUE','DBL_MAX').replace('Double.isInfinite','isinf')
     for a,b in [('Math.max','fmax'),('Math.min','fmin'),('Math.floor','floor'),('Math.abs','fabs'),('Math.ceil','ceil')]: body=body.replace(a,b)
-    body=body.replace('throw new IllegalArgumentException("input")','@throw [NSException exceptionWithName:NSInvalidArgumentException reason:@"input" userInfo:nil]').replace('throw new IllegalArgumentException("measure")','@throw [NSException exceptionWithName:NSInvalidArgumentException reason:@"measure" userInfo:nil]')
+    body=body.replace('throw new IllegalArgumentException("input")','[NSException raise:NSInvalidArgumentException format:@"input"]').replace('throw new IllegalArgumentException("measure")','[NSException raise:NSInvalidArgumentException format:@"measure"]')
     body=body.replace('null','nil')
     # Rect instance operations become value functions, preserving struct value semantics.
     methods={'Right':'Right','Bottom':'Bottom','Empty':'Empty','Inset':'Inset','Below':'Below','Intersect':'Intersect','Fit':'Fit','Overlaps':'Overlaps','Set':'Set'}
