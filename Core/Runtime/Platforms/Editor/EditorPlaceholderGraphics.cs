@@ -359,11 +359,13 @@ namespace RiseOn.Ads.Platforms.Editor {
             mesh.Clear();
             var rect   = GetPixelAdjustedRect();
             var radius = Mathf.Min(rect.width, rect.height) * .4f;
-            EditorShapes.Arc(mesh, rect.center, radius, 0, 270, radius * .14f, color, 32, EditorShapes.Feather(this));
+            // The arc turns, not the transform, which would turn around its pivot.
+            var start = -(Time.realtimeSinceStartup % 1) * 360;
+            EditorShapes.Arc(mesh, rect.center, radius, start, start + 270, radius * .14f, color, 32, EditorShapes.Feather(this));
         }
 
         private void Update() {
-            rectTransform.localEulerAngles = new Vector3(0, 0, -Time.realtimeSinceStartup * 360 % 360);
+            SetVerticesDirty();
         }
     }
 

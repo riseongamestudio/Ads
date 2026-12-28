@@ -59,7 +59,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads": "13.2.1"
+    "com.riseon.ads": "13.2.2"
   }
 }
 ```
@@ -344,7 +344,7 @@ Play mode does not call the SDKs for banner, MRec and full-screen ads. With list
 
 - Interstitial: covers the whole screen in the theme's color, like a network's full-screen ad (picture, icon, name, advertiser, description, pill-shaped Install button at the bottom, Ad and AdChoices badges on the picture's corners), with a round close button top right.
 - Rewarded and rewarded interstitial: a store page (icon, name, rating, category, video, Install button at the bottom) with a "Reward in N seconds" label top right. The video has a pause button and a speaker button (white icons) in a 72×40 point rectangle shaded 30% black, flush with its bottom left corner, like a video ad player. Pause stops the reward countdown and turns into a play icon; press it again to resume. The speaker mutes and unmutes the video's sound. Ad and AdChoices badges sit in the video's top corners. On a tall screen the video band takes the height the page leaves, and the rest of the band is a blurred copy of the video, centered on it, not darkened; on a wide screen the blurred copy runs from the left edge of the screen to the video's right edge, at full screen height. After 5 seconds the label says "Reward granted", the reward is paid, the end card appears and you can close the ad. The end card lies over the slightly blurred store page (still recognizable), covered 60% black (about 40% brightness left), like Google's.
-- App open: a top bar with the game's icon and name, a spinner for 2 seconds, then "Continue to app"; click the bar to close. Below it, a rounded card (same content as the interstitial) over a darkened game.
+- App open: a top bar with the game's icon, its name (shortened on a narrow screen) and "Continue to app", ending in a spinner for 2 seconds, then an arrow; click the bar to close. Below it, a rounded card (same content as the interstitial) over a darkened game.
 - Banner 320×50 points (**Adaptive**: as wide as the safe area, as high as the Google Mobile Ads SDK's anchored adaptive banner for that width, 50–90 points and at most 15% of the screen height) and MRec 300×250 points, each at its position from the Formats section; if both are in the same place they overlap, as on a device. The MRec has Ad and AdChoices badges on the picture's top corners, and its advertiser line aligns with the headline; the banner has no picture, so its Ad badge comes before the advertiser line.
 
 Pressing an ad opens its mediation's site inside the Game view, as on a phone; the ad's countdown and video wait until you close the page.

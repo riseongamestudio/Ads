@@ -1,5 +1,10 @@
 # Change log
 
+## [13.2.2] - 2026-12-28
+
+- In the Editor, the fake App Open ad's spinner turns in place. Before, it circled its own corner and could leave the top of the screen.
+- In the Editor, the App Open bar always shows **Continue to app** in full, and shortens the game's name when the screen is narrow. Before, it could cut **Continue to app** even with room to spare.
+
 ## [13.2.1] - 2026-12-25
 
 - In the Editor, pressing a fake ad opens its page inside the Game view, as on a phone, not in the computer's browser. The ad's countdown and video wait until the page is closed.

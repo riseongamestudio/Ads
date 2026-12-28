@@ -1,5 +1,9 @@
 # Change log
 
+## [8.0.2] - 2026-12-28
+
+- Android and iOS: the App Open bar always shows **Continue to app** in full, and shortens the game's name when the screen is narrow. Before, a long name pushed it out.
+
 ## [8.0.1] - 2026-12-25
 
 - In the Editor, pressing the ad preview or its AdChoices opens the page inside the Game view, as on a phone, not in the computer's browser.

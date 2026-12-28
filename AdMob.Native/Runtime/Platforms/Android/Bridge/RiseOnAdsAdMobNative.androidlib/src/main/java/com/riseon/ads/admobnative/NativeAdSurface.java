@@ -24,6 +24,8 @@ final class NativeAdSurface extends FrameLayout {
     private final View blur, veil;
     private final ImageView picture, icon;
     private final MediaView video;
+    private static final String WAY_OUT = "   Continue to app";
+    private final String appName;
     private final TextView headline, advertiser, body, action, badge, control, returnPill;
     private final AdChoicesView choices;
     private CreativeBackdrop backdrop;
@@ -78,14 +80,14 @@ final class NativeAdSurface extends FrameLayout {
         control.setIncludeFontPadding(false); control.setTextSize(AdTheme.TIMER_DIGIT_SP);
         control.setTextColor(Color.WHITE); addView(control);
         returnPill = new TextView(context); returnPill.setGravity(Gravity.CENTER);
-        returnPill.setText(getContext().getApplicationInfo().loadLabel(getContext().getPackageManager())+"   Continue to app");
+        appName = getContext().getApplicationInfo().loadLabel(getContext().getPackageManager()).toString();
+        returnPill.setText(appName + WAY_OUT);
         returnPill.setTypeface(NativeTextMeasure.Font(NativeTextRole.Advertiser));
         returnPill.setSingleLine(true);
         returnPill.setEllipsize(TextUtils.TruncateAt.END);
         android.graphics.drawable.Drawable appIcon=getContext().getApplicationInfo().loadIcon(getContext().getPackageManager());
         int side=Math.round(26*density);appIcon.setBounds(0,0,side,side);
         returnPill.setCompoundDrawables(appIcon,null,null,null);returnPill.setCompoundDrawablePadding(Math.round(8*density));
-        returnPill.setPadding(Math.round(12*density),0,(int)Math.round((input.InsetRight+12)*density),0);
         returnPill.setTextColor(AdTheme.Ink(context)); returnPill.setTextSize(14);
         GradientDrawable pill = Shape(AdTheme.Surface(context), 0);
         float r = 24 * density;
@@ -93,8 +95,8 @@ final class NativeAdSurface extends FrameLayout {
         addView(returnPill);
         adView.setHeadlineView(headline); adView.setAdvertiserView(advertiser);
         adView.setBodyView(body); adView.setCallToActionView(action); adView.setIconView(icon);
-        // 12 padding + 26 icon + 8 gap + text + 8 gap + 20 glyph + 12 padding.
-        input.ReturnWidth=(Math.ceil(returnPill.getPaint().measureText(returnPill.getText().toString()))
+        // 12 padding + 26 icon + 8 gap + text + 8 gap + 20 glyph + 12 padding, and the pixel Place may round away.
+        input.ReturnWidth=(Math.ceil(returnPill.getPaint().measureText(appName + WAY_OUT))+1
                 +2*Math.round(12*density)+side+Math.round(20*density)+2*returnPill.getCompoundDrawablePadding())/density;
         Apply();
         adView.setNativeAd(ad);
@@ -184,11 +186,22 @@ final class NativeAdSurface extends FrameLayout {
         boolean timer = input.Control == NativeControl.Timer;
         Countdown(remaining);
         control.setBackground(new VectorControl(timer));
+        returnPill.setPadding(Math.round(12*density),0,(int)Math.round((input.InsetRight+12)*density),0);
+        returnPill.setText(ReturnLine(input.ReturnWidth + input.InsetRight - result.ReturnPill.W));
         Place(returnPill, result.ReturnPill, result.HasReturnPill, 0, 0);
         Drawable chevron=new VectorChevron(getContext(),timer);
         int edge=Math.round(20*density);chevron.setBounds(0,0,edge,edge);
         returnPill.setCompoundDrawables(returnPill.getCompoundDrawables()[0],null,chevron,null);
         requestLayout();
+    }
+
+    // A bar narrower than its line shortens the game's name, never the way out.
+    private String ReturnLine(double missing) {
+        // The widths are sums of fractions, equal but for their last digits.
+        if (missing < .01) return appName + WAY_OUT;
+        float room = (float) (returnPill.getPaint().measureText(appName) - missing * density);
+        String name = room <= 0 ? "" : TextUtils.ellipsize(appName, returnPill.getPaint(), room, TextUtils.TruncateAt.END).toString();
+        return name.isEmpty() ? WAY_OUT.trim() : name + WAY_OUT;
     }
 
     private void Label(TextView view, int role, NativeRect rect, boolean visible, double size, int lines, boolean scroll) {

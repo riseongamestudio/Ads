@@ -53,6 +53,7 @@ namespace RiseOn.Ads.Platforms.Editor {
 
     // One drawing tree for Core placeholders and the AdMob.Native preview. Only Apply assigns asset rects.
     internal sealed class EditorNativeSurface : MonoBehaviour {
+        private const string WayOut = "   Continue to app";
         internal NativeLayoutInput Input;
         internal NativeLayoutResult Result { get; private set; }
         internal RectTransform Control => control.rectTransform;
@@ -124,7 +125,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             returnPill.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (Input.Control == NativeControl.Close) Close?.Invoke(); });
             returnText = Label(returnPill.transform, "Return Label"); returnText.fontSize = 14; returnText.alignment = TextAnchor.MiddleLeft;
             returnText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            returnText.text = Application.productName + "   Continue to app";
+            returnText.text = Application.productName + WayOut;
             var target = UnityEditor.Build.NamedBuildTarget.FromBuildTargetGroup(UnityEditor.BuildPipeline.GetBuildTargetGroup(UnityEditor.EditorUserBuildSettings.activeBuildTarget));
             // The icon wears the device's app icon shape: iOS rounds its corners, a stock Android launcher draws a circle.
             appIcon = Glyph<EditorRoundedImage>(returnPill.transform, "App Icon");
@@ -175,7 +176,7 @@ namespace RiseOn.Ads.Platforms.Editor {
             var canvas = GetComponentInParent<Canvas>();
             var measure = new EditorNativeTextMeasure(canvas ? canvas.scaleFactor : 1);
             this.measure = measure;
-            Input.ReturnWidth = measure.Width(NativeTextRole.Advertiser, returnText.fontSize, Application.productName + "   Continue to app") + 82;
+            Input.ReturnWidth = measure.Width(NativeTextRole.Advertiser, returnText.fontSize, Application.productName + WayOut) + 82;
             Result = NativeLayout.Layout(Input, measure);
             var r = Result;
             var group = GetComponent<CanvasGroup>();
@@ -218,13 +219,23 @@ namespace RiseOn.Ads.Platforms.Editor {
             count.gameObject.SetActive(Input.Control == NativeControl.Timer); count.text = remaining.ToString(); Stretch(count.rectTransform);
             Paint(returnPill, r.ReturnPill, r.HasReturnPill, new(0, 0, 0, 0)); returnPill.color = Surface;
             returnText.color = Ink; Set(returnText.rectTransform, new(46, 0, Math.Max(0, r.ReturnPill.W - Input.InsetRight - 82), r.ReturnPill.H));
-            returnText.text = measure.Ellipsis(NativeTextRole.Advertiser, returnText.fontSize, Application.productName + "   Continue to app", returnText.rectTransform.rect.width, 1);
+            returnText.text = ReturnLine(measure, Input.ReturnWidth + Input.InsetRight - r.ReturnPill.W);
             Set(appIcon.rectTransform, new(12, 11, 26, 26));
             var chevron = returnPill.transform.Find("Chevron").GetComponent<Graphic>();
             chevron.color = Ink; chevron.gameObject.SetActive(Input.Control == NativeControl.Close);
             Set(chevron.rectTransform, new(r.ReturnPill.W - Input.InsetRight - 32, 14, 20, 20));
             spinner.gameObject.SetActive(Input.Control == NativeControl.Timer); spinner.color = Ink;
             Set(spinner.rectTransform, new(r.ReturnPill.W - Input.InsetRight - 32, 14, 20, 20));
+        }
+
+        // A bar narrower than its line shortens the game's name, never the way out.
+        private string ReturnLine(EditorNativeTextMeasure measure, double missing) {
+            var name = Application.productName;
+            // The widths are sums of fractions, equal but for their last digits.
+            if (missing < .01) return name + WayOut;
+
+            name = measure.Ellipsis(NativeTextRole.Advertiser, returnText.fontSize, name, measure.Width(NativeTextRole.Advertiser, returnText.fontSize, name) - missing, 1);
+            return name.Length == 0 ? WayOut.TrimStart() : name + WayOut;
         }
 
         private void LabelAt(Text view, NativeTextRole role, string text, NativeRect rect, bool visible, double size, int lines, bool scroll = false) {

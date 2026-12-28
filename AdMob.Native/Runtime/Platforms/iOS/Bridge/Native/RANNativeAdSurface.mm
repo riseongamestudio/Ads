@@ -63,6 +63,7 @@ static UIImage *Picture(GADNativeAd *ad) {
 }
 static double Aspect(UIImage *image) { return image.size.height>0 ? image.size.width/image.size.height : 0; }
 
+static NSString *const kRANWayOut=@"   Continue to app";
 static const NSInteger kRANTickerTag=0x7469636b;
 static const CGFloat kRANTickerSpeed=30;
 @implementation RANNativeAdSurface {
@@ -78,6 +79,7 @@ static const CGFloat kRANTickerSpeed=30;
     CAShapeLayer *_glyph,*_chevron;
     CAShapeLayer *_spinner;
     int64_t _remaining;
+    NSString *_appName;
 }
 + (NativeLayoutInput *)Input:(GADNativeAd *)ad form:(int)form width:(double)width height:(double)height {
     NativeLayoutInput *i=[NativeLayoutInput new]; i->Form=form; i->Width=width; i->Height=height;
@@ -110,8 +112,8 @@ static const CGFloat kRANTickerSpeed=30;
     _returnPill.layer.maskedCorners=kCALayerMinXMinYCorner|kCALayerMinXMaxYCorner;[_adView addSubview:_returnPill];
     _returnText=[UILabel new];_returnText.font=[UIFont systemFontOfSize:14];
     _returnText.numberOfLines=1;_returnText.lineBreakMode=NSLineBreakByTruncatingTail;
-    NSString *name=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleName"] ?: @"App";
-    _returnText.text=[name stringByAppendingString:@"   Continue to app"];[_returnPill addSubview:_returnText];
+    _appName=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleName"] ?: @"App";
+    _returnText.text=[_appName stringByAppendingString:kRANWayOut];[_returnPill addSubview:_returnText];
     NSDictionary *icons=[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleIcons"];
     NSString *file=[icons[@"CFBundlePrimaryIcon"][@"CFBundleIconFiles"] lastObject];
     _appIcon=[[UIImageView alloc] initWithImage:file ? [UIImage imageNamed:file] : nil];_appIcon.contentMode=UIViewContentModeScaleAspectFit;[_returnPill addSubview:_appIcon];
@@ -122,7 +124,7 @@ static const CGFloat kRANTickerSpeed=30;
     UIBezierPath *arc=[UIBezierPath bezierPathWithArcCenter:CGPointMake(10,10) radius:7 startAngle:0 endAngle:M_PI*1.5 clockwise:YES];
     _spinner.path=arc.CGPath;_spinner.fillColor=UIColor.clearColor.CGColor;_spinner.lineWidth=2;
     CABasicAnimation *spin=[CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];spin.fromValue=@0;spin.toValue=@(M_PI*2);spin.duration=1;spin.repeatCount=HUGE_VALF;[_spinner addAnimation:spin forKey:@"spin"];
-    input->ReturnWidth=[_returnText.text sizeWithAttributes:@{NSFontAttributeName:_returnText.font}].width+82;
+    input->ReturnWidth=ceil([_returnText.text sizeWithAttributes:@{NSFontAttributeName:_returnText.font}].width)+82;
     for(UIImageView *image in @[_picture,_icon,_appIcon]) {
         image.layer.magnificationFilter=kCAFilterLinear;image.layer.minificationFilter=kCAFilterTrilinear;
         image.layer.minificationFilterBias=0;
@@ -208,10 +210,19 @@ static const CGFloat kRANTickerSpeed=30;
     [self place:_returnPill rect:r->ReturnPill visible:r->HasReturnPill origin:origin];_returnPill.backgroundColor=Color(RANThemeSurface());
     double rightInset=_input->InsetRight;
     _appIcon.frame=CGRectMake(12,11,26,26);_returnText.frame=CGRectMake(46,0,MAX(0,r->ReturnPill.W-rightInset-82),48);_returnText.textColor=Color(RANThemeInk());
+    _returnText.text=[self returnLine:_input->ReturnWidth+rightInset-r->ReturnPill.W];
     double x=r->ReturnPill.W-rightInset-24;
     UIBezierPath *chevron=[UIBezierPath bezierPath];[chevron moveToPoint:CGPointMake(x-4,18)];[chevron addLineToPoint:CGPointMake(x+2,24)];[chevron addLineToPoint:CGPointMake(x-4,30)];
     _chevron.path=chevron.CGPath;_chevron.strokeColor=Color(RANThemeInk()).CGColor;_chevron.fillColor=UIColor.clearColor.CGColor;_chevron.lineWidth=2;_chevron.hidden=timer;
     _spinner.frame=CGRectMake(x-10,14,20,20);_spinner.hidden=!timer;_spinner.strokeColor=Color(RANThemeInk()).CGColor;
+}
+// A bar narrower than its line shortens the game's name, never the way out.
+- (NSString *)returnLine:(double)missing {
+    // The widths are sums of fractions, equal but for their last digits.
+    if(missing<.01) return [_appName stringByAppendingString:kRANWayOut];
+    double whole=[[RANNativeTextMeasure new] Width:NativeTextRole_Advertiser size:14 text:_appName];
+    NSString *name=[RANNativeTextMeasure Ellipsis:_appName role:NativeTextRole_Advertiser size:14 width:whole-missing lines:1];
+    return name.length ? [name stringByAppendingString:kRANWayOut] : [kRANWayOut stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
 }
 // The digit belongs to the timer; the close it turns into keeps a bare cross.
 // Kept across layouts, so a relayout never flashes a stale digit.
