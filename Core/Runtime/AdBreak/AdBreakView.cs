@@ -25,6 +25,10 @@ namespace RiseOn.Ads {
         private Label seconds;
         private List<AdBreakRing> rings;
         private float nextLookCheck;
+        private bool materialActions;
+        private bool androidStyled;
+        private bool? builtIn;
+        private AdBreakNotice currentNotice;
 
         private enum Answer { None, Start, Skip }
 
@@ -67,6 +71,7 @@ namespace RiseOn.Ads {
 
         /// <summary>Puts the notice into the parts and hides the ones it does not use.</summary>
         protected virtual void Fill(AdBreakNotice notice) {
+            currentNotice = notice;
             Write(Root.Q<Label>("title"), notice.Title);
             Write(Root.Q<Label>("message"), notice.Message);
             Write(Root.Q<Button>("start"), notice.StartText, notice.HasStart);
@@ -132,11 +137,73 @@ namespace RiseOn.Ads {
             Root.EnableInClassList("riseon-android", !PlatformSdk.IsIOS);
             Root.EnableInClassList("riseon-dark", PlatformSdk.IsDark);
             Root.EnableInClassList("riseon-light", !PlatformSdk.IsDark);
+            builtIn ??= GetComponent<UIDocument>().visualTreeAsset == Resources.Load<AdBreakView>(AdBreakSettings.DefaultView).GetComponent<UIDocument>().visualTreeAsset;
+            if (builtIn != true) return;
+            if (PlatformSdk.IsIOS) {
+                if (androidStyled) {
+                    androidStyled = false;
+                    PlatformDialogStyle.RestoreButton(Root.Q<Button>("start"));
+                    PlatformDialogStyle.RestoreButton(Root.Q<Button>("skip"));
+                    foreach (var name in new[] { "panel", "title", "message", "scrim", "seconds", "buttons", "ring" }) {
+                        var part = Root.Q(name);
+                        if (part == null) continue;
+                        part.style.backgroundColor = part.style.color = part.style.borderTopColor = StyleKeyword.Null;
+                        part.style.paddingLeft = part.style.paddingRight = part.style.paddingTop = part.style.paddingBottom = StyleKeyword.Null;
+                        part.style.borderTopLeftRadius = part.style.borderTopRightRadius = part.style.borderBottomLeftRadius = part.style.borderBottomRightRadius = StyleKeyword.Null;
+                        part.style.flexShrink = StyleKeyword.Null;
+                        part.style.fontSize = part.style.letterSpacing = StyleKeyword.Null;
+                        part.style.maxWidth = part.style.maxHeight = StyleKeyword.Null;
+                        part.style.unityFontDefinition = StyleKeyword.Null;
+                        part.style.unityTextAlign = StyleKeyword.Null;
+                        part.style.unityFontStyleAndWeight = StyleKeyword.Null;
+                        part.style.flexDirection = StyleKeyword.Null;
+                        part.style.alignItems = StyleKeyword.Null;
+                        part.style.justifyContent = StyleKeyword.Null;
+                        part.style.marginTop = StyleKeyword.Null;
+                    }
+                    Fill(currentNotice);
+                }
+                return;
+            }
+            ApplyAndroid(PlatformSdk.Colors);
+        }
+
+        internal void ApplyAndroid(PlatformColors colors) {
+            androidStyled = true;
+            PlatformDialogStyle.ScalePanel(GetComponent<UIDocument>().panelSettings);
+            var panel = Root.Q("panel");
+            if (panel != null) {
+                PlatformDialogStyle.Card(panel, colors);
+                if (Root.layout.width > 0) panel.style.maxWidth = Mathf.Min(560, Mathf.Max(0, Root.layout.width - 48));
+                if (Root.layout.height > 0) panel.style.maxHeight = Mathf.Max(0, Root.layout.height - 48);
+            }
+            Root.Q<ScrollView>("scroll").verticalScrollerVisibility = ScrollerVisibility.Hidden;
+            Root.Q("scrim").style.backgroundColor = new Color(colors.Scrim.r, colors.Scrim.g, colors.Scrim.b, .6f);
+            PlatformDialogStyle.Title(Root.Q<Label>("title"), colors);
+            PlatformDialogStyle.Body(Root.Q<Label>("message"), colors);
+            Root.Q<Label>("seconds").style.color = Root.ClassListContains("riseon-icon") ? colors.OnPrimary : colors.OnSurface;
+            if (Root.ClassListContains("riseon-icon")) Root.Q<Label>("seconds").style.backgroundColor = colors.Primary;
+            foreach (var ring in Root.Query<AdBreakRing>().ToList()) {
+                ring.style.color = colors.Primary;
+                ring.style.borderTopColor = colors.SecondaryContainer;
+            }
+            var start = Root.Q<Button>("start");
+            var skip = Root.Q<Button>("skip");
+            PlatformDialogStyle.StyleButton(start, colors, PlatformDialogStyle.ButtonRole.Main);
+            PlatformDialogStyle.StyleButton(skip, colors);
+            if (!materialActions) {
+                materialActions = true;
+                PlatformDialogStyle.Actions(Root.Q("buttons"), start, skip);
+            }
         }
 
         // Clear of the notch and of the system's bars.
         private void KeepSafe() {
             if (!(Root.layout.height > 0) || Screen.height == 0) return;
+            if (!PlatformSdk.IsIOS && builtIn == true && Root.Q("panel") is { } panel) {
+                panel.style.maxWidth = Mathf.Max(0, Root.layout.width - 48);
+                panel.style.maxHeight = Mathf.Max(0, Root.layout.height - 48);
+            }
             var points = Root.layout.height / Screen.height;
             var safe   = Screen.safeArea;
             Root.style.paddingTop    = (Screen.height - safe.yMax) * points;

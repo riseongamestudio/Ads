@@ -1,5 +1,11 @@
 # Change log
 
+## [13.3.0] - 2026-12-31
+
+### Changed
+
+- Android ad break cards use Platform semantic colors, Material typography and pill actions, with a Material circular countdown track. Ad eligibility, rewards and timing are unchanged.
+
 ## [13.2.2] - 2026-12-28
 
 - In the Editor, the fake App Open ad's spinner turns in place. Before, it circled its own corner and could leave the top of the screen.
