@@ -147,6 +147,7 @@ namespace RiseOn.Ads {
                     foreach (var name in new[] { "panel", "title", "message", "scrim", "seconds", "buttons", "ring" }) {
                         var part = Root.Q(name);
                         if (part == null) continue;
+                        part.languageDirection = LanguageDirection.Inherit;
                         part.style.backgroundColor = part.style.color = part.style.borderTopColor = StyleKeyword.Null;
                         part.style.paddingLeft = part.style.paddingRight = part.style.paddingTop = part.style.paddingBottom = StyleKeyword.Null;
                         part.style.borderTopLeftRadius = part.style.borderTopRightRadius = part.style.borderBottomLeftRadius = part.style.borderBottomRightRadius = StyleKeyword.Null;
