@@ -27,7 +27,7 @@ namespace RiseOn.Ads.LevelPlay {
                 this.events = events;
             }
 
-            public void onLoaded() => events.OnLoaded();
+            public void onLoaded(string network, string adId) => events.OnLoaded(network, adId);
             public void onLoadFailed(int code, string message) => events.OnLoadFailed(code, message);
             public void onDisplayed() => events.OnDisplayed();
             public void onDisplayFailed(int code, string message) => events.OnDisplayFailed(code, message);

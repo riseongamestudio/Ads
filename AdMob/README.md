@@ -45,7 +45,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads.admob": "5.0.0"
+    "com.riseon.ads.admob": "6.0.0"
   }
 }
 ```
@@ -56,6 +56,8 @@ Git: in Package Manager, choose **Add package from git URL** and enter `https://
 Local: set the dependency to a `file:` path, `"com.riseon.ads.admob": "file:D:/path/to/Ads/AdMob"`. Keep the registries above: the dependencies come from them.
 
 ## Overview
+
+Every successful load raises `AdsSdk.Loaded` with the loaded adapter's `AdSourceName` and the response's `GetResponseId()`, including banner refreshes, MRec, interstitial, rewarded, rewarded interstitial and app open. Native formats forward the snapshot from the native pool. A missing SDK value is an empty string. See [Google response info](https://developers.google.com/admob/unity/response-info).
 
 You use this adapter through Ads Core: Core waits for consent, picks a mediation in the order you set for each format, and starts the Ads manager. Maintainers change the settings conversion and SDK callbacks in Runtime.
 

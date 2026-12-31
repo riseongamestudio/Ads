@@ -185,5 +185,9 @@ namespace RiseOn.Ads.AdMob {
         private static void LogNoUnitId(AdFormat format) {
             Debug.LogError($"{LogTag}: no {format} unit id for {Application.platform}, it does not load");
         }
+
+        private static LoadedAd ReadLoaded(AdFormat format, GoogleMobileAds.Api.ResponseInfo response) {
+            return new LoadedAd(format, MediationId, response?.GetLoadedAdapterResponseInfo()?.AdSourceName, response?.GetResponseId());
+        }
     }
 }

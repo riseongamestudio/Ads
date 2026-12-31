@@ -7,7 +7,7 @@
             int errorCode
           , string errorMessage
           , int cachedCount
-          , int cacheSize);
+          , int cacheSize, string network, string adId);
         void HandleAdPaid(
             string source
           , string adUnitId

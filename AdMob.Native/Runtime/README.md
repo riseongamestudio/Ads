@@ -18,7 +18,7 @@ Keep a placeholder under a rect slot, because `Show` may have to wait for an ad.
 
 | Result | Meaning and what to do |
 |---|---|
-| `Loaded` | Loaded. `LoadedAdInfo` gives the cache counts if you need them. |
+| `Loaded` | Loaded. `LoadedAdInfo` gives the cache counts, network name and response id of the ad that just loaded. |
 | `LoadFailed`, SDK code other than 0 | The SDK code is kept; `Message` has the original error, pool status and retry delay. Not every error is a no-fill. |
 | `LoadFailed`, code -1 | Internal load error or SDK error code 0; an SDK error keeps its original code, and domain if any, in the message. |
 | `DisplayFailed`, code -2 or -1 | The native view failed to present, or the show was rejected. Read the message and check readiness before you try again. |

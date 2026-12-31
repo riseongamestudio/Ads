@@ -3,7 +3,7 @@ package com.riseon.ads.levelplay;
 // A full-screen ad's events, called on the pack's own event thread, never on Android's main thread nor through Unity's
 // player loop. Implemented in C# by an AndroidJavaProxy, which dispatches by name: keep these in step with it.
 public interface FullScreenAdListener {
-    void onLoaded();
+    void onLoaded(String network, String adId);
 
     void onLoadFailed(int code, String message);
 

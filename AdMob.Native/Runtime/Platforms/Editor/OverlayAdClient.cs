@@ -46,7 +46,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
             adLoading = false;
             adReady   = true;
             callbacks.OnStateChanged(true, false);
-            callbacks.OnLoadingCompleted(0, string.Empty, 1, 1);
+            callbacks.OnLoadingCompleted(0, string.Empty, 1, 1, "Editor Stand-in", "");
         }
 
         public void Show(int showId, bool slideIn, bool slideOutOnClose) {

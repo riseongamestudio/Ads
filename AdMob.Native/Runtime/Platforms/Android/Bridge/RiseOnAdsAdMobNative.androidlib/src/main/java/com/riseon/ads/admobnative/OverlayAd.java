@@ -289,7 +289,7 @@ public final class OverlayAd extends BaseAd implements NativeAdPool.Consumer {
 
     private void NotifyLoadingCompleted(
             int errorCode
-          , String errorMessage) {
+          , String errorMessage, String network, String adId) {
         NativeAdLoadListener listener = loadListener;
         if (listener == null) return;
         // The unit's pool, as every format on the unit reports it.
@@ -301,7 +301,7 @@ public final class OverlayAd extends BaseAd implements NativeAdPool.Consumer {
                         errorCode
                       , errorMessage
                       , cachedCountNow
-                      , cacheSizeNow);
+                      , cacheSizeNow, network, adId);
             } catch (RuntimeException exception) {
                 Log.e(TAG, "OnLoadingCompleted callback failed", exception);
             }
@@ -603,12 +603,12 @@ public final class OverlayAd extends BaseAd implements NativeAdPool.Consumer {
     public void OnLoadCompleted(
             int code
           , String message
-          , long retryDelayMs) {
+          , long retryDelayMs, String network, String adId) {
         isAdLoading = false;
         NotifyCurrentState();
         NotifyLoadingCompleted(
                 code
-              , code == 0 ? "" : BuildFailureMessage(message, retryDelayMs));
+              , code == 0 ? "" : BuildFailureMessage(message, retryDelayMs), network, adId);
     }
 
     @Override

@@ -46,7 +46,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "AppLovin MAX", "url": "https://unity.packages.applovin.com/", "scopes": ["com.applovin"] }
   ],
   "dependencies": {
-    "com.riseon.ads.max": "5.0.0"
+    "com.riseon.ads.max": "6.0.0"
   }
 }
 ```
@@ -57,6 +57,8 @@ Git: in Package Manager, choose **Add package from git URL** and enter `https://
 Local: set the dependency to a `file:` path, `"com.riseon.ads.max": "file:D:/path/to/Ads/Max"`. Keep the registries above: the dependencies come from them.
 
 ## Overview
+
+Every successful banner load or refresh, MRec, interstitial, rewarded and app open load raises `AdsSdk.Loaded` with `AdInfo.NetworkName` and `CreativeIdentifier`. The id is empty when the mediated network does not supply a creative id; support varies by network and format. See [MAX creative identifiers](https://legacy-support.axon.ai/en/max/unity/overview/advanced-settings/#creative-id-and-network-name).
 
 You use this adapter through Ads Core: Core waits for consent, picks a mediation in the order you set for each format, and starts the Ads manager. Maintainers change the settings conversion and SDK callbacks in Runtime.
 

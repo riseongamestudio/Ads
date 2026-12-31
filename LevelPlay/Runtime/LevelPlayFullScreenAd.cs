@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace RiseOn.Ads.LevelPlay {
     internal interface ILevelPlayFullScreenEvents {
-        void OnLoaded();
+        void OnLoaded(string network, string adId);
         void OnLoadFailed(int code, string message);
         void OnDisplayed();
         void OnDisplayFailed(int code, string message);

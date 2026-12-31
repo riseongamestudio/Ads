@@ -11,7 +11,12 @@
         /// <summary>How many the pool keeps warm when it is full: the most any of its formats wants.</summary>
         public int CacheSize { get; }
 
-        internal LoadedAdInfo(int cachedCount, int cacheSize) {
+        public string Network { get; }
+        public string AdId { get; }
+
+        internal LoadedAdInfo(int cachedCount, int cacheSize, string network, string adId) {
+            Network = network;
+            AdId = adId;
             CachedCount = cachedCount;
             CacheSize = cacheSize;
         }

@@ -9,7 +9,7 @@ public interface NativeAdLoadListener {
             int errorCode
           , String errorMessage
           , int cachedCount
-          , int cacheSize);
+          , int cacheSize, String network, String adId);
     void OnLoadingStarted();
     void OnAdPaid(
         String adSource

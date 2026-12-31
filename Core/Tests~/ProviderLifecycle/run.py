@@ -103,12 +103,12 @@ def main():
         private GoogleMobileAds.Api.AdRequest NewRequest()=>new();
         private void RetryLater(ref int n,Action a){Trace.Retry.Add(a);}
         private void StartNativeInFeed(){} private void StartNativeMRec(){} private void StartNativeCollapsible(){} private void StartFullScreen(AdFormat f){}
-'''+startup.replace('START','StartFormat(AdFormat.Banner); StartFormat(AdFormat.MRec);')+methods(ar,a,['public void Dispose()', 'private void StartFormat(AdFormat format)'])+'}}'
+'''+startup.replace('START','StartFormat(AdFormat.Banner); StartFormat(AdFormat.MRec);')+methods(ar,a,['public void Dispose()', 'private void StartFormat(AdFormat format)', 'private static LoadedAd ReadLoaded('])+'}}'
     level = common+'''namespace RiseOn.Ads.LevelPlay { internal sealed class LevelPlayMediation : IProbe {
         private IAdMediationContext context; private CancellationTokenSource lifetime; public bool IsInitialized;
         private LevelPlayBannerAd bannerAd,mRecAd; private LevelPlayFullScreenAd interstitialAd,rewardedAd;
         private AdUnitId banner,mRec,interstitial,rewarded; private bool bannerShown;
-        private const string LogTag="LevelPlay";
+        private const string LogTag="LevelPlay"; private const string MediationId="levelplay";
         private static RiseOn.Core.ResultError Failure(string o,int c,string m)=>new(o,m);
         public LevelPlayMediation(){Trace.Provider="LevelPlay";}
         private void ReportPaid(AdFormat f,string n,string u,double v){}

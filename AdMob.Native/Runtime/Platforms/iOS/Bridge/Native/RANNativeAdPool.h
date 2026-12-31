@@ -52,7 +52,7 @@ NSTimeInterval RANNativeAdPoolNow(void);
 - (void)poolDidStartLoading;
 - (void)poolDidCompleteLoadingWithCode:(int32_t)code
                                message:(NSString *)message
-                            retryDelay:(NSTimeInterval)retryDelay;
+                            retryDelay:(NSTimeInterval)retryDelay loadedAd:(GADNativeAd * _Nullable)loadedAd;
 // A click on an ad it holds.
 - (void)poolAdDidRecordClick:(GADNativeAd *)ad;
 @optional

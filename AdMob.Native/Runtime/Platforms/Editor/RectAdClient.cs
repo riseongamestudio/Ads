@@ -61,7 +61,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Editor {
                 EditorAdSuccessCode
               , string.Empty
               , 1
-              , 1);
+              , 1, "Editor Stand-in", "");
             callbacks.OnDisplayed(generation);
         }
 

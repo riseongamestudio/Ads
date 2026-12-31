@@ -38,7 +38,7 @@ namespace RiseOn.Ads.LevelPlay {
             }
 
             switch (ev) {
-                case 0: events.OnLoaded(); break;
+                case 0: events.OnLoaded(first, second); break;
                 case 1: events.OnLoadFailed(code, first); break;
                 case 2: events.OnDisplayed(); break;
                 case 3: events.OnDisplayFailed(code, first); break;

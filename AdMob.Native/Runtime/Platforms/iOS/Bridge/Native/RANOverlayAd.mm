@@ -477,7 +477,7 @@ static const int64_t kRANPanelSizeTag = 1LL << 62;
 
 - (void)poolDidCompleteLoadingWithCode:(int32_t)code
                                message:(NSString *)message
-                            retryDelay:(NSTimeInterval)retryDelay {
+                            retryDelay:(NSTimeInterval)retryDelay loadedAd:(GADNativeAd * _Nullable)loadedAd {
     _isAdLoading = NO;
     [self ran_notifyCurrentState];
     NSString *failure = code == kRANLoadSuccessCode
@@ -493,7 +493,9 @@ static const int64_t kRANPanelSizeTag = 1LL << 62;
     [self notifyLoadingCompletedWithCode:code
                                 message:failure
                             cachedCount:(int32_t)(_pool != nil ? _pool.cachedCount : 0)
-                              cacheSize:(int32_t)(_pool != nil ? _pool.capacity : _cacheSize)];
+                              cacheSize:(int32_t)(_pool != nil ? _pool.capacity : _cacheSize)
+                                network:loadedAd.responseInfo.loadedAdNetworkResponseInfo.adSourceName
+                                   adId:loadedAd.responseInfo.responseIdentifier];
 }
 
 - (void)poolAdDidRecordClick:(GADNativeAd *)ad {

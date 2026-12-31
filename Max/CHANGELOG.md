@@ -1,5 +1,11 @@
 # Change log
 
+## [6.0.0] - 2026-12-31
+
+### Changed
+
+- **Breaking:** requires the Ads Core loaded-ad contract. `AdsSdk.Loaded` now carries format, mediation, network and the SDK's per-ad identifier.
+
 ## [5.0.0] - 2026-12-23
 
 - **Breaking:** needs RiseOn.Ads 13, and with it RiseOn.Bootstrap 9.

@@ -113,7 +113,7 @@ extern const int32_t RANNativeAdPoolStalledError;          // -3, same as Java
 - (void)notifyLoadingCompletedWithCode:(int32_t)errorCode
                                message:(NSString *_Nullable)errorMessage
                            cachedCount:(int32_t)cachedCount
-                             cacheSize:(int32_t)cacheSize;
+                             cacheSize:(int32_t)cacheSize network:(NSString * _Nullable)network adId:(NSString * _Nullable)adId;
 - (void)notifyStateChangedWithReady:(BOOL)isReady loading:(BOOL)isLoading;
 - (void)notifyShowNotReady;
 - (void)notifyDisplayed;

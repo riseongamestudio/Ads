@@ -23,12 +23,12 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.Android {
             int errorCode
           , string errorMessage
           , int cachedCount
-          , int cacheSize)
+          , int cacheSize, string network, string adId)
             => callbacks.OnLoadingCompleted(
                 errorCode
               , errorMessage
               , cachedCount
-              , cacheSize);
+              , cacheSize, network, adId);
 
         // Nothing downstream listens for a load beginning, and neither
         // AdMob nor MAX reports one. The native contract still calls it.

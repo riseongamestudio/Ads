@@ -236,7 +236,7 @@ namespace RiseOn.Ads.AdMob {
                 ad      = loaded;
                 age.Restart();
                 Subscribe(loaded);
-                owner.context?.ReportLoaded(format);
+                owner.context?.ReportLoaded(ReadLoaded(format, ResponseOf(loaded)));
             }
 
             private void Replace() {

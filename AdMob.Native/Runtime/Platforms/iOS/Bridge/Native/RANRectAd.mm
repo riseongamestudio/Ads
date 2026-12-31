@@ -250,12 +250,14 @@ NSTimeInterval RANRectAdBackoffDelay(
 
 - (void)poolDidCompleteLoadingWithCode:(int32_t)code
                                message:(NSString *)message
-                            retryDelay:(NSTimeInterval)retryDelay {
+                            retryDelay:(NSTimeInterval)retryDelay loadedAd:(GADNativeAd * _Nullable)loadedAd {
     [self ran_notifyLoadingCompletedWithCode:code
                                     message:code == kRANLoadSuccessCode
                                             ? @""
                                             : [self ran_failureMessage:message
-                                                            retryDelay:retryDelay]];
+                                                            retryDelay:retryDelay]
+                                    network:loadedAd.responseInfo.loadedAdNetworkResponseInfo.adSourceName
+                                       adId:loadedAd.responseInfo.responseIdentifier];
 }
 
 - (void)poolAdDidRecordClick:(GADNativeAd *)ad {
@@ -282,7 +284,7 @@ NSTimeInterval RANRectAdBackoffDelay(
 }
 
 - (void)ran_notifyLoadingCompletedWithCode:(int32_t)errorCode
-                                  message:(NSString *)errorMessage {
+                                  message:(NSString *)errorMessage network:(NSString *)network adId:(NSString *)adId {
     RANRectAdListenerCallbacks callbacks =
             [self ran_currentRectAdCallbacks];
     if (callbacks.loadingCompleted == NULL) return;
@@ -291,7 +293,9 @@ NSTimeInterval RANRectAdBackoffDelay(
           , errorCode
           , (errorMessage ?: @"").UTF8String
           , (int32_t)(_pool != nil ? _pool.cachedCount : 0)
-          , (int32_t)(_pool != nil ? _pool.capacity : _cacheSize));
+          , (int32_t)(_pool != nil ? _pool.capacity : _cacheSize)
+          , network.UTF8String
+          , adId.UTF8String);
 }
 
 // The base's paid binding delivers through this hook.

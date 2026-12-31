@@ -80,12 +80,12 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
             int errorCode
           , string errorMessage
           , int cachedCount
-          , int cacheSize)
+          , int cacheSize, string network, string adId)
             => callbacks.OnLoadingCompleted(
                 errorCode
               , errorMessage
               , cachedCount
-              , cacheSize);
+              , cacheSize, network, adId);
 
         void INativeAdSharedHandlers.HandleAdPaid(
             string source

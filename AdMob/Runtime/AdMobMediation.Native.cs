@@ -97,7 +97,7 @@ namespace RiseOn.Ads.AdMob {
                 this.ad = ad;
                 ad.RaisesEventsOnNativeThread = true;
 
-                ad.Loaded     += _ => owner.context?.ReportLoaded(format);
+                ad.Loaded     += info => owner.context?.ReportLoaded(new LoadedAd(format, MediationId, info.Network, info.AdId));
                 ad.LoadFailed += error => owner.context?.ReportLoadFailed(format, ToCore("Load", error));
                 ad.Paid       += info => owner.ReportNativePaid(format, info);
                 ad.Displayed  += () => Volatile.Read(ref listener)?.OnDisplayed();
@@ -164,7 +164,7 @@ namespace RiseOn.Ads.AdMob {
                 ad.RaisesEventsOnNativeThread = true;
 
                 const AdFormat Format = AdFormat.NativeCollapsible;
-                ad.Loaded        += _ => owner.context?.ReportLoaded(Format);
+                ad.Loaded        += info => owner.context?.ReportLoaded(new LoadedAd(Format, MediationId, info.Network, info.AdId));
                 ad.LoadFailed    += error => owner.context?.ReportLoadFailed(Format, ToCore("Load", error));
                 ad.Paid          += info => owner.ReportNativePaid(Format, info);
                 ad.Displayed     += () => Volatile.Read(ref listener)?.OnDisplayed();
@@ -216,7 +216,7 @@ namespace RiseOn.Ads.AdMob {
             return warmer;
 
             static void ReportLoads(AdMobMediation context, AdFormat format, Native.BaseAd ad) {
-                ad.Loaded     += _ => context.context?.ReportLoaded(format);
+                ad.Loaded     += info => context.context?.ReportLoaded(new LoadedAd(format, MediationId, info.Network, info.AdId));
                 ad.LoadFailed += error => context.context?.ReportLoadFailed(format, ToCore("Load", error));
             }
         }

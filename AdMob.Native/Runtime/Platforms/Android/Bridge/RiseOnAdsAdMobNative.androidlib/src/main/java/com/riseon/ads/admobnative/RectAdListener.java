@@ -9,7 +9,7 @@ public interface RectAdListener {
             int errorCode
           , String errorMessage
           , int cachedCount
-          , int cacheSize);
+          , int cacheSize, String network, String adId);
     void OnAdPaid(
         String adSource
       , String adUnitId

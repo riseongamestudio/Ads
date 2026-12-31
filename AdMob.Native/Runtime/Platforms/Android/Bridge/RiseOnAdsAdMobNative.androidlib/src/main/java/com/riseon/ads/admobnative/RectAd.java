@@ -249,12 +249,12 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
     public void OnLoadCompleted(
             int code
           , String message
-          , long retryDelayMs) {
+          , long retryDelayMs, String network, String adId) {
         NotifyLoadingCompleted(
                 code
               , code == LOAD_SUCCESS_CODE
                         ? ""
-                        : BuildFailureMessage(message, retryDelayMs));
+                        : BuildFailureMessage(message, retryDelayMs), network, adId);
     }
 
     @Override
@@ -303,7 +303,7 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
 
     private void NotifyLoadingCompleted(
             int errorCode
-          , String errorMessage) {
+          , String errorMessage, String network, String adId) {
         RectAdListener current = listener;
         if (current == null) return;
         // The unit's pool, as every format on the unit reports it.
@@ -315,7 +315,7 @@ public final class RectAd extends BaseAd implements NativeAdPool.Consumer {
                         errorCode
                       , errorMessage
                       , cachedCountNow
-                      , cacheSizeNow);
+                      , cacheSizeNow, network, adId);
             } catch (RuntimeException exception) {
                 Log.e(TAG, "OnLoadingCompleted callback failed", exception);
             }

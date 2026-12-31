@@ -45,7 +45,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads.levelplay": "5.0.0"
+    "com.riseon.ads.levelplay": "6.0.0"
   }
 }
 ```
@@ -56,6 +56,8 @@ Git: in Package Manager, choose **Add package from git URL** and enter `https://
 Local: set the dependency to a `file:` path, `"com.riseon.ads.levelplay": "file:D:/path/to/Ads/LevelPlay"`. Keep the registries above: the dependencies come from them.
 
 ## Overview
+
+Every successful banner load or refresh, MRec, interstitial and rewarded load raises `AdsSdk.Loaded` with the ad network and creative id. The Unity SDK's banner bridge omits `creativeId` from its serialized `LevelPlayAdInfo`, so banner and MRec ids are empty with that bridge. Full-screen ads use the native callback's creative id, which is empty when the network supplies none. See [LevelPlay AdInfo](https://docs.unity.com/en-us/grow/levelplay/sdk/unity/levelplay-listener-adinfo-integration).
 
 You use this adapter through Ads Core: Core waits for consent, picks a mediation in the order you set for each format, and starts the Ads manager. Maintainers change the settings conversion and SDK callbacks in Runtime.
 

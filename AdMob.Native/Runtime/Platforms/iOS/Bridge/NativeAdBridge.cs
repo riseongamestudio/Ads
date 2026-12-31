@@ -14,7 +14,7 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
           , int errorCode
           , string errorMessage
           , int cachedCount
-          , int cacheSize);
+          , int cacheSize, string network, string adId);
         internal delegate void AdPaidDelegate(
             int instanceId
           , string source
@@ -185,13 +185,13 @@ namespace RiseOn.Ads.AdMob.Native.Platforms.IOS {
           , int errorCode
           , string errorMessage
           , int cachedCount
-          , int cacheSize)
+          , int cacheSize, string network, string adId)
             => (Find(instanceId) as INativeAdSharedHandlers)
                 ?.HandleLoadingCompleted(
                     errorCode
                   , errorMessage
                   , cachedCount
-                  , cacheSize);
+                  , cacheSize, network, adId);
 
         [MonoPInvokeCallback(typeof(AdPaidDelegate))]
         private static void OnAdPaid(

@@ -172,13 +172,13 @@ namespace RiseOn.Ads.AdMob.Native {
             int errorCode
           , string errorMessage
           , int cachedCount
-          , int cacheSize)
+          , int cacheSize, string network, string adId)
             => DispatchFromNative(
                 () => RaiseLoadingCompleted(
                     errorCode
                   , errorMessage
                   , cachedCount
-                  , cacheSize));
+                  , cacheSize, network, adId));
 
         void IOverlayAdCallbacks.OnAdPaid(
             string source

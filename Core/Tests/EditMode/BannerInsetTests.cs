@@ -91,7 +91,7 @@ namespace RiseOn.Ads.Tests.EditMode {
             Assert.That(snapshot.HeightPx, Is.Zero);
         }
 
-        [UnityTest]
+        [UnityTest, Timeout(10000)]
         public IEnumerator MarshalsWorkerReportsAndDropsQueuedViewportReports() {
             var mediation = new Mediation("first");
             var context = host.BeginMediation(mediation);
@@ -102,12 +102,16 @@ namespace RiseOn.Ads.Tests.EditMode {
             Assert.That(snapshot.HeightPx, Is.Zero);
             // Invalidate a queued report as a viewport change does, before Unity drains its queue.
             Interlocked.Increment(ref context.revision);
-            yield return null;
+            var drained = false;
+            UniTask.Post(() => drained = true);
+            while (!drained) yield return null;
             Assert.That(snapshot.HeightPx, Is.Zero);
             thread = new Thread(() => context.ReportBannerHeight(240));
             thread.Start();
             thread.Join();
-            yield return null;
+            drained = false;
+            UniTask.Post(() => drained = true);
+            while (!drained) yield return null;
             Assert.That(snapshot.HeightPx, Is.EqualTo(240));
         }
 

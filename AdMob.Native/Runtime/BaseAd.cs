@@ -64,12 +64,12 @@ namespace RiseOn.Ads.AdMob.Native {
             int errorCode
           , string errorMessage
           , int cachedCount
-          , int cacheSize) {
+          , int cacheSize, string network, string adId) {
             if (errorCode is LoadSuccessCode) {
                 var loaded = Loaded;
                 if (loaded == null) return;
 
-                LoadedAdInfo info = new(cachedCount, cacheSize);
+                LoadedAdInfo info = new(cachedCount, cacheSize, network, adId);
                 InvokeSafely(() => loaded(info));
                 return;
             }

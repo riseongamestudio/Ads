@@ -29,7 +29,7 @@ public static class Trace {
 public class Context:IAdMediationContext {
     public AdFormatSettings Formats {get;}=new();
     public void ReportBannerHeight(float? h){}
-    public void ReportLoaded(AdFormat f){}
+    public void ReportLoaded(in LoadedAd ad){}
     public void ReportLoadFailed(AdFormat f,RiseOn.Core.ResultError e){}
 }
 namespace RiseOn.Core {public class ResultError{public ResultError(string operation,string message,string vendorDomain=null,string vendorCode=null){}}}
@@ -46,9 +46,10 @@ namespace RiseOn.Ads {
     public class AdUnitTestAttribute:Attribute{public AdUnitTestAttribute(string a,string b){}}
     public class AdFormatSectionAttribute:Attribute{public AdFormatSectionAttribute(string a,string b){}}
     public struct AdUnitId{public bool IsEmpty=>false;public string Value=>"test-unit";}
+    public readonly struct LoadedAd{public LoadedAd(AdFormat f,string m,string n,string id){}}
     public enum AdFormat{Banner,MRec,Interstitial,Rewarded,RewardedInterstitial,AppOpen,NativeInFeed,NativeMRec,NativeCollapsible,NativeInterstitial,NativeAppOpen,NativeEndCard}
     public enum AdScreenPosition{TopLeft,Top,TopRight,Center,BottomLeft,Bottom,BottomRight}
-    public interface IAdMediationContext{AdFormatSettings Formats{get;}void ReportBannerHeight(float? h);void ReportLoaded(AdFormat f);void ReportLoadFailed(AdFormat f,RiseOn.Core.ResultError e);}
+    public interface IAdMediationContext{AdFormatSettings Formats{get;}void ReportBannerHeight(float? h);void ReportLoaded(in LoadedAd ad);void ReportLoadFailed(AdFormat f,RiseOn.Core.ResultError e);}
     public class AdFormatSettings{public BannerSettings Banner=new();public MRecSettings MRec=new();}
     public class BannerSettings{public bool Adaptive=true;public AdScreenPosition Position=AdScreenPosition.Bottom;}
     public class MRecSettings{public AdScreenPosition Position=AdScreenPosition.Top;}
@@ -56,7 +57,8 @@ namespace RiseOn.Ads {
 }
 namespace GoogleMobileAds.Api {
     public class AdRequest{}
-    public class ResponseInfo{}
+    public class ResponseInfo{public AdapterResponseInfo GetLoadedAdapterResponseInfo()=>new();public string GetResponseId()=>"response-id";}
+    public class AdapterResponseInfo{public string AdSourceName=>"Test network";}
     public class AdValue{}
     public class LoadAdError{public int GetCode()=>1;public string GetMessage()=>"load failure";}
     public class AdSize{
@@ -81,7 +83,7 @@ namespace Unity.Services.LevelPlay {
         public static LevelPlayAdSize BANNER=new(),MEDIUM_RECTANGLE=new(){Kind="MRec"};
         public static LevelPlayAdSize CreateAdaptiveAdSize(int w)=>new();
     }
-    public class AdInfo{}
+    public class AdInfo{public string AdNetwork,CreativeId;}
     public class ErrorInfo{public int ErrorCode;public string ErrorMessage;}
     public class Impression{public string AdNetwork,MediationAdUnitId;public double? Revenue;}
     public class LevelPlayBannerAd:View {

@@ -5,7 +5,7 @@
             int errorCode
           , string errorMessage
           , int cachedCount
-          , int cacheSize);
+          , int cacheSize, string network, string adId);
         void OnAdPaid(
             string source
           , string adUnitId

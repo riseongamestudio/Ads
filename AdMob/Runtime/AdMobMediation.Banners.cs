@@ -146,7 +146,10 @@ namespace RiseOn.Ads.AdMob {
                 }
 
                 var loading = view;
-                loading.OnBannerAdLoaded     += () => UniTask.Post(() => HandleLoaded(loading));
+                loading.OnBannerAdLoaded     += () => {
+                    var ad = ReadLoaded(format, loading.GetResponseInfo());
+                    UniTask.Post(() => HandleLoaded(loading, ad));
+                };
                 loading.OnBannerAdLoadFailed += error => UniTask.Post(() => HandleLoadFailed(loading, error));
                 loading.OnAdPaid             += value => owner.ReportPaid(format, unitId, value, loading.GetResponseInfo());
 
@@ -166,12 +169,12 @@ namespace RiseOn.Ads.AdMob {
                 view = null;
             }
 
-            private void HandleLoaded(BannerView loaded) {
+            private void HandleLoaded(BannerView loaded, LoadedAd ad) {
                 if (loaded != view) return;
 
                 attempt = 0;
                 if (!shown) loaded.Hide();
-                owner.context?.ReportLoaded(format);
+                owner.context?.ReportLoaded(ad);
             }
 
             private void HandleLoadFailed(BannerView failed, LoadAdError error) {

@@ -102,7 +102,7 @@ static const int64_t ROLevelPlayRewardGraceNs = 1 * NSEC_PER_SEC;
 #pragma mark - Both formats
 
 - (void)didLoadAdWithAdInfo:(LPMAdInfo *)adInfo {
-    dispatch_async(_events, ^{ [self send:ROLevelPlayEventLoaded code:0 first:nil second:nil revenue:0]; });
+    dispatch_async(_events, ^{ [self send:ROLevelPlayEventLoaded code:0 first:adInfo.adNetwork second:adInfo.creativeId revenue:0]; });
 }
 
 - (void)didFailToLoadAdWithAdUnitId:(NSString *)adUnitId error:(NSError *)error {

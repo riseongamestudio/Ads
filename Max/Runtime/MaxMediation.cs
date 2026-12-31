@@ -408,8 +408,8 @@ namespace RiseOn.Ads.Max {
 
         // ---- Events, on the SDK's thread
 
-        private void HandleBannerLoaded(string unitId, MaxSdkBase.AdInfo info) => context?.ReportLoaded(AdFormat.Banner);
-        private void HandleMRecLoaded(string unitId, MaxSdkBase.AdInfo info) => context?.ReportLoaded(AdFormat.MRec);
+        private void HandleBannerLoaded(string unitId, MaxSdkBase.AdInfo info) => context?.ReportLoaded(new LoadedAd(AdFormat.Banner, MediationId, info.NetworkName, info.CreativeIdentifier));
+        private void HandleMRecLoaded(string unitId, MaxSdkBase.AdInfo info) => context?.ReportLoaded(new LoadedAd(AdFormat.MRec, MediationId, info.NetworkName, info.CreativeIdentifier));
         private static ResultError Failure(string operation, MaxSdkBase.ErrorInfo error) {
             return new(operation, string.IsNullOrWhiteSpace(error.Message) ? "The ad failed with no message; look the vendor code up." : error.Message, MediationId, ((int) error.Code).ToString());
         }
@@ -430,7 +430,7 @@ namespace RiseOn.Ads.Max {
             if (unit == null) return;
 
             unit.Attempt = 0;
-            context?.ReportLoaded(unit.Format);
+            context?.ReportLoaded(new LoadedAd(unit.Format, MediationId, info.NetworkName, info.CreativeIdentifier));
         }
 
         private void HandleLoadFailed(string unitId, MaxSdkBase.ErrorInfo error) {

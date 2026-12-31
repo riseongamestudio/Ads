@@ -35,7 +35,9 @@ typedef void (*RANNativeAdLoadingCompletedCallback)(
       , int32_t errorCode
       , const char* errorMessage
       , int32_t cachedCount
-      , int32_t cacheSize);
+      , int32_t cacheSize
+      , const char* network
+      , const char* adId);
 typedef void (*RANNativeAdPaidCallback)(
         int32_t instanceID
       , const char* source

@@ -1,5 +1,12 @@
 # Change log
 
+## [9.0.0] - 2026-12-31
+
+### Changed
+
+- **Breaking:** requires the Ads Core loaded-ad contract. `AdsSdk.Loaded` now carries format, mediation, network and the SDK's per-ad identifier.
+- `LoadedAdInfo` carries `Network` and `AdId` snapshots for every native pool completion, including preloads. Android and iOS forward the loaded response's ad source name and response id; the Editor uses `Editor Stand-in`.
+
 ## [8.0.2] - 2026-12-28
 
 - Android and iOS: the App Open bar always shows **Continue to app** in full, and shortens the game's name when the screen is narrow. Before, a long name pushed it out.

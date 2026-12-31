@@ -75,7 +75,7 @@ final class NativeAdPool {
         // Ads arrived or came back; it may take one.
         void OnPoolChanged();
         void OnLoadStarted();
-        void OnLoadCompleted(int code, String message, long retryDelayMs);
+        void OnLoadCompleted(int code, String message, long retryDelayMs, String network, String adId);
         // A click on an ad it holds.
         void OnAdClicked(NativeAd ad);
     }
@@ -297,7 +297,7 @@ final class NativeAdPool {
         NotifyLoadCompleted(
                 BaseAd.POOL_STALLED_ERROR
               , message
-              , NO_RETRY_SCHEDULED_MS);
+              , NO_RETRY_SCHEDULED_MS, null);
     }
 
     private void ResumeForSize(long sizeKey) {
@@ -446,7 +446,7 @@ final class NativeAdPool {
                             NotifyLoadCompleted(
                                     LoadFailureCode(error.getCode())
                                   , "AdMob load error " + error.getCode() + ": " + error.getMessage()
-                                  , retryDelayMs);
+                                  , retryDelayMs, null);
                         }
 
                         @Override
@@ -457,7 +457,7 @@ final class NativeAdPool {
 
                             isAdLoading = false;
                             noFillStreak = 0;
-                            NotifyLoadCompleted(0, "", NO_RETRY_SCHEDULED_MS);
+                            NotifyLoadCompleted(0, "", NO_RETRY_SCHEDULED_MS, loaded[0]);
                             NotifyPoolChanged();
                             StartLoad();
                         }
@@ -483,7 +483,7 @@ final class NativeAdPool {
                     BaseAd.INTERNAL_LOAD_ERROR
                   , "Failed to load ad: "
                             + String.valueOf(exception.getMessage())
-                  , retryDelayMs);
+                  , retryDelayMs, null);
             return false;
         }
     }
@@ -496,9 +496,13 @@ final class NativeAdPool {
     private void NotifyLoadCompleted(
             int code
           , String message
-          , long retryDelayMs) {
+          , long retryDelayMs, NativeAd loadedAd) {
+        com.google.android.gms.ads.ResponseInfo response = loadedAd == null ? null : loadedAd.getResponseInfo();
+        com.google.android.gms.ads.AdapterResponseInfo adapter = response == null ? null : response.getLoadedAdapterResponseInfo();
+        String network = adapter == null ? null : adapter.getAdSourceName();
+        String adId = response == null ? null : response.getResponseId();
         for (Consumer consumer : new ArrayList<>(consumers)) {
-            consumer.OnLoadCompleted(code, message, retryDelayMs);
+            consumer.OnLoadCompleted(code, message, retryDelayMs, network, adId);
         }
     }
 

@@ -182,7 +182,7 @@ namespace RiseOn.Ads.LevelPlay {
 
             // A banner refreshes and retries by itself.
             var ad = new LevelPlayBannerAd(unitId, config.Build());
-            ad.OnAdLoaded              += _ => context.context?.ReportLoaded(format);
+            ad.OnAdLoaded              += info => context.context?.ReportLoaded(new LoadedAd(format, MediationId, info.AdNetwork, info.CreativeId));
             ad.OnAdLoadFailed          += error => context.context?.ReportLoadFailed(format, Failure("Load", error.ErrorCode, error.ErrorMessage));
             ad.OnAdImpressionDataReady += data => context.ReportPaid(format, data.AdNetwork, data.MediationAdUnitId, data.Revenue ?? 0);
             ad.LoadAd();
@@ -315,9 +315,9 @@ namespace RiseOn.Ads.LevelPlay {
 
             private LevelPlayFullScreenAd Ad => mediation.Ad(format);
 
-            public void OnLoaded() {
+            public void OnLoaded(string network, string adId) {
                 attempt = 0;
-                mediation.context?.ReportLoaded(format);
+                mediation.context?.ReportLoaded(new LoadedAd(format, MediationId, network, adId));
             }
 
             public void OnLoadFailed(int code, string message) {

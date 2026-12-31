@@ -97,8 +97,10 @@ public final class FullScreenAd {
         current.post(event);
     }
 
-    private void loaded() {
-        emit(listener::onLoaded);
+    private void loaded(LevelPlayAdInfo info) {
+        final String network = info.getAdNetwork();
+        final String adId = info.getCreativeId();
+        emit(() -> listener.onLoaded(network, adId));
     }
 
     private void loadFailed(LevelPlayAdError error) {
@@ -147,7 +149,7 @@ public final class FullScreenAd {
     }
 
     private final class InterstitialListener implements LevelPlayInterstitialAdListener {
-        @Override public void onAdLoaded(LevelPlayAdInfo info) { loaded(); }
+        @Override public void onAdLoaded(LevelPlayAdInfo info) { loaded(info); }
         @Override public void onAdLoadFailed(LevelPlayAdError error) { loadFailed(error); }
         @Override public void onAdDisplayed(LevelPlayAdInfo info) { displayed(); }
         @Override public void onAdDisplayFailed(LevelPlayAdError error, LevelPlayAdInfo info) { displayFailed(error); }
@@ -155,7 +157,7 @@ public final class FullScreenAd {
     }
 
     private final class RewardedListener implements LevelPlayRewardedAdListener {
-        @Override public void onAdLoaded(LevelPlayAdInfo info) { loaded(); }
+        @Override public void onAdLoaded(LevelPlayAdInfo info) { loaded(info); }
         @Override public void onAdLoadFailed(LevelPlayAdError error) { loadFailed(error); }
         @Override public void onAdDisplayed(LevelPlayAdInfo info) { displayed(); }
         @Override public void onAdDisplayFailed(LevelPlayAdError error, LevelPlayAdInfo info) { displayFailed(error); }

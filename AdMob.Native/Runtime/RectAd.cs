@@ -101,8 +101,8 @@ namespace RiseOn.Ads.AdMob.Native {
             releasedClient?.Release();
         }
 
-        void IRectAdCallbacks.OnLoadingCompleted(int errorCode, string errorMessage, int cachedCount, int cacheSize)
-            => DispatchFromNative(() => RaiseLoadingCompleted(errorCode, errorMessage, cachedCount, cacheSize));
+        void IRectAdCallbacks.OnLoadingCompleted(int errorCode, string errorMessage, int cachedCount, int cacheSize, string network, string adId)
+            => DispatchFromNative(() => RaiseLoadingCompleted(errorCode, errorMessage, cachedCount, cacheSize, network, adId));
 
         void IRectAdCallbacks.OnAdPaid(string source, string adUnitId, double value, string currencyCode)
             => DispatchFromNative(() => RaiseAdPaid(source, adUnitId, value, currencyCode));

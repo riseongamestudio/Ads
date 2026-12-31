@@ -254,7 +254,7 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
     NSLog(@"%@: ERROR %@", kRANTag, message);
     [self ran_notifyLoadCompletedWithCode:RANNativeAdPoolStalledError
                                   message:message
-                               retryDelay:kRANNativeAdPoolNoRetryScheduled];
+                               retryDelay:kRANNativeAdPoolNoRetryScheduled loadedAd:nil];
 }
 
 - (void)ran_resumeForSizeKey:(int64_t)sizeKey {
@@ -379,7 +379,7 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
         self->_isAdLoading = NO;
         [self ran_notifyLoadCompletedWithCode:0
                                       message:@""
-                                   retryDelay:kRANNativeAdPoolNoRetryScheduled];
+                                   retryDelay:kRANNativeAdPoolNoRetryScheduled loadedAd:nativeAd];
         [self ran_notifyPoolChanged];
         [self ran_startLoad];
     }];
@@ -395,7 +395,7 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
         [self ran_notifyLoadCompletedWithCode:error.code == 0 ? RANNativeAdInternalLoadError : (int32_t)error.code
                                       message:[NSString stringWithFormat:@"AdMob load error %@/%ld: %@",
                                               error.domain, (long)error.code, error.localizedDescription ?: @""]
-                                   retryDelay:retryDelay];
+                                   retryDelay:retryDelay loadedAd:nil];
     }];
 }
 
@@ -427,11 +427,11 @@ static NSMutableDictionary<NSString *, RANNativeAdPool *> *RANPools(void) {
 
 - (void)ran_notifyLoadCompletedWithCode:(int32_t)code
                                 message:(NSString *)message
-                             retryDelay:(NSTimeInterval)retryDelay {
+                             retryDelay:(NSTimeInterval)retryDelay loadedAd:(GADNativeAd * _Nullable)loadedAd {
     for (id<RANNativeAdPoolConsumer> consumer in _consumers.allObjects) {
         [consumer poolDidCompleteLoadingWithCode:code
                                          message:message
-                                      retryDelay:retryDelay];
+                                      retryDelay:retryDelay loadedAd:loadedAd];
     }
 }
 

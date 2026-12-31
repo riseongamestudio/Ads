@@ -1,4 +1,4 @@
-﻿# RiseOn.Ads.AdMob.Native
+# RiseOn.Ads.AdMob.Native
 
 AdMob native ads in three styles: full screen, half screen (collapsible) and a rect slot that your game places (a list item or an MRec). Runs on Android and iOS, with a preview in the Editor.
 
@@ -50,7 +50,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads.admob.native": "8.0.2"
+    "com.riseon.ads.admob.native": "9.0.0"
   }
 }
 ```
@@ -61,6 +61,8 @@ Git: in Package Manager, choose **Add package from git URL** and enter `https://
 Local: set the dependency to a `file:` path, `"com.riseon.ads.admob.native": "file:D:/path/to/Ads/AdMob.Native"`. Keep the registries above: the dependencies come from them.
 
 ## Overview
+
+`LoadedAdInfo.Network` and `AdId` snapshot the ad source name and response id of the native ad that just loaded, before the pool starts the next request. This applies to full-screen, app open, end card, collapsible, MRec and in-feed, including preloads. The Editor reports `Editor Stand-in` and an empty id. The AdMob mediation forwards these values through `AdsSdk.Loaded`. See [Google response info](https://developers.google.com/admob/unity/response-info).
 
 | Type | Class | Purpose |
 |---|---|---|

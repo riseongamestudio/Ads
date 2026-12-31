@@ -121,7 +121,7 @@ const int32_t RANNativeAdInternalPresentationError = -2;
 - (void)notifyLoadingCompletedWithCode:(int32_t)errorCode
                                message:(NSString *)errorMessage
                            cachedCount:(int32_t)cachedCount
-                             cacheSize:(int32_t)cacheSize {
+                             cacheSize:(int32_t)cacheSize network:(NSString * _Nullable)network adId:(NSString * _Nullable)adId {
     RANNativeAdListenerCallbacks callbacks = [self currentCallbacks];
     if (callbacks.loadingCompleted == NULL) return;
     callbacks.loadingCompleted(
@@ -129,7 +129,9 @@ const int32_t RANNativeAdInternalPresentationError = -2;
           , errorCode
           , (errorMessage ?: @"").UTF8String
           , cachedCount
-          , cacheSize);
+          , cacheSize
+          , network.UTF8String
+          , adId.UTF8String);
 }
 
 - (void)notifyAdPaidWithSource:(NSString *)source
