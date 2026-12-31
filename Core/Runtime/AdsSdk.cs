@@ -119,8 +119,8 @@ namespace RiseOn.Ads {
         /// <summary>A native collapsible ad slid in or swapped in, from any collapsible chain.</summary>
         public static event Action CollapsibleDisplayed;
 
-        /// <summary>A mediation, by id, loaded an ad of the format.</summary>
-        public static event Action<AdFormat, string> Loaded;
+        /// <summary>The network and identifier of every loaded ad, from every mediation and format.</summary>
+        public static event Action<LoadedAd> Loaded;
 
         /// <summary>A mediation, by id, failed to load an ad of the format; the error carries the id and the SDK's own code.</summary>
         public static event Action<AdFormat, string, ResultError> LoadFailed;
@@ -349,7 +349,7 @@ namespace RiseOn.Ads {
 
         internal static void RaiseCollapsibleDisplayed() => Raise(CollapsibleDisplayed, handler => handler());
 
-        internal static void RaiseLoaded(AdFormat format, string mediationId) => Raise(Loaded, handler => handler(format, mediationId));
+        internal static void RaiseLoaded(LoadedAd ad) => Raise(Loaded, handler => handler(ad));
 
         internal static void RaiseLoadFailed(AdFormat format, string mediationId, ResultError error) => Raise(LoadFailed, handler => handler(format, mediationId, error));
 

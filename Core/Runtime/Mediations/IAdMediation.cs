@@ -47,7 +47,7 @@ namespace RiseOn.Ads {
         /// <summary>Reports the banner slot in Unity screen pixels, excluding safe margins. Pass null when unavailable.</summary>
         void ReportBannerHeight(float? heightPx);
         void ReportPaid(in AdImpression impression);
-        void ReportLoaded(AdFormat format);
+        void ReportLoaded(in LoadedAd ad);
         void ReportLoadFailed(AdFormat format, ResultError error);
     }
 }

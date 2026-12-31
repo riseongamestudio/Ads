@@ -1,6 +1,11 @@
 # Change log
 
-## [13.3.0] - 2026-12-31
+## [14.0.0] - 2026-12-31
+
+### Breaking
+
+- `AdsSdk.Loaded` passes one `LoadedAd` containing format, mediation, network and the SDK's per-ad id. Update handlers to accept that value.
+- Custom mediations must call `ReportLoaded(in LoadedAd ad)` for each load and refresh; the format-only signature is removed. Null network names and ids become empty strings in the constructor.
 
 ### Changed
 

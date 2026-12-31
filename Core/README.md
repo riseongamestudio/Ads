@@ -59,7 +59,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.google", "com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ads": "13.3.0"
+    "com.riseon.ads": "14.0.0"
   }
 }
 ```
@@ -142,7 +142,8 @@ the slot size. Unsubscribe when the layout is disabled.
 | `Paid` | Revenue of each impression, from all mediations and formats, with `Placement`. It is logged to analytics automatically when `com.riseon.analytics` is installed and the **Link RiseOn Ads** box on the Ad Revenue row of the Standard Events table on the Analytics page is ticked (default). |
 | `Displayed` | A full-screen ad appears on screen, from any chain, with the placement passed to the show |
 | `CollapsibleDisplayed` | A collapsible ad slides in or replaces another, from any chain |
-| `Loaded`, `LoadFailed` | A mediation (by id) loaded an ad of a format, or failed to; `LoadFailed` passes a `ResultError` with the mediation id in `VendorDomain` and the SDK's code in `VendorCode` |
+| `Loaded` | A `LoadedAd` with `Format`, `Mediation`, `Network` and `AdId` for each loaded ad, including refreshes. The id is empty when the SDK supplies none |
+| `LoadFailed` | A format and mediation id, with a `ResultError` carrying the mediation id in `VendorDomain` and the SDK's code in `VendorCode` |
 | `PlayerLeft`, `PlayerReturned` | Android and iOS report a trip to the background. A matched return after initialization carries the seconds away. Full-screen ads and the Ads debugger do not count. In the Editor these events use paired Unity pauses. |
 | `UnityResumed` | A paired Unity pause and resume, including interruptions that leave the application visible. Focus changes alone do not qualify. Subscribe to just one return source. |
 
@@ -367,6 +368,8 @@ Keep your game canvases below **Editor Previews**. The fake ads' Screen Space Ov
 `AdsEditorLayers` gives the number of each canvas. They are all equal (`AdsEditorLayers.Step` is **0**), so you cannot put game canvases between ad layers. The AdMob adapter passes the same number to the native preview; used on its own, the native pack also defaults to **30000**. The debugger uses **Debugger Order** (default **25000**), below the ad canvases. By default the previews are under the Consent dialog (**31000**) and the fake store of IAP (**32000**); check that order if you pick another number. An old asset with an out-of-range number keeps its value and reports an error; edit **Editor Previews** on the Ads page. You never have to move your game canvas.
 
 Use the fake ads to check your game flow; native AdMob has its own preview in `com.riseon.ads.admob.native`. Android and iOS builds show the SDK's or native interface, so a fake picture does not certify what the network's creatives will look like. In the preview, the creative and information stay in the safe area and the background or blur covers the rest; text, close button, timer and AdChoices keep the space the current layout gives them. An adaptive banner uses the safe area width, 50–90pt high and at most 15% of the height; the MRec has a single Ad badge.
+
+For a custom mediation, call `IAdMediationContext.ReportLoaded(in LoadedAd ad)` for every successful load, including banner refreshes and each preloaded ad. Pass your mediation `Id`, the SDK's network name and its identifier for that specific ad, rather than the configured ad unit id. `LoadedAd` converts null network names and ids to empty strings. The Editor stand-in reports `Editor Stand-in` as its network.
 
 ## Other platforms
 

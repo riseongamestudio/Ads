@@ -378,7 +378,7 @@ namespace RiseOn.Ads {
                 if (Application.isEditor) {
                     context.standIns[mediation] = new EditorStandIn(mediation, mediationContext);
                     foreach (var format in formats) {
-                        if (!format.IsNative() && format.IsServedBy(mediation)) mediationContext.ReportLoaded(format);
+                        if (!format.IsNative() && format.IsServedBy(mediation)) mediationContext.ReportLoaded(new LoadedAd(format, mediation.Id, "Editor Stand-in", ""));
                     }
                 }
 
@@ -712,8 +712,9 @@ namespace RiseOn.Ads {
                 UniTask.Post(() => AdsSdk.RaisePaid(copy));
             }
 
-            public void ReportLoaded(AdFormat format) {
-                UniTask.Post(() => AdsSdk.RaiseLoaded(format, MediationId));
+            public void ReportLoaded(in LoadedAd ad) {
+                var copy = ad;
+                UniTask.Post(() => AdsSdk.RaiseLoaded(copy));
             }
 
             public void ReportLoadFailed(AdFormat format, ResultError error) {
